@@ -4,56 +4,108 @@
   let s = null;
   const FRAG = `
 uniform float Z,YAW,PITCH,GLOW;
+#define VS 8.5
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
-float hs(float n){return fract(sin(n*12.9898)*43758.5453);}
-float map(vec3 p){
+float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
+float bx(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
+vec2 U(vec2 a,vec2 b){return a.x<b.x?a:b;}
+float vaultIn(vec3 p){return 5.-length(vec2(abs(p.x)+1.8,max(p.y-VS,0.)));}
+vec2 map(vec3 p){
   float ax=abs(p.x);
-  float fl=p.y+2.;
-  float vault=6.-length(vec2(ax+2.,p.y-2.5));
-  float wall=6.5-ax;
-  vec3 c=p;c.z=mod(c.z,4.)-2.;
-  float col=length(vec2(abs(c.x)-3.2,c.z))-.32-.04*sin(p.y*6.);
-  float rib=max(abs(c.z)-.12,abs(length(vec2(ax+2.,p.y-2.5))-5.75)-.18);
-  float d=min(min(fl,vault),wall);
-  d=min(d,col);d=min(d,rib);
-  if(p.z>48.)d=min(d,54.-p.z);
-  return d;
+  float nave=vaultIn(p),aisle=min(6.5-ax,4.6-p.y);
+  float sp=max(nave,aisle);
+  vec2 r=vec2(sp,p.y>4.55&&ax<3.25?4.:2.);
+  r=U(r,vec2(p.y,1.));
+  r=U(r,vec2(min(54.-p.z,p.z+6.),2.));
+  float cz=mod(p.z,4.)-2.;vec2 cp=vec2(ax-3.2,cz);
+  float colm=min(length(cp)-.3,min(length(cp-vec2(-.3,0.)),length(vec2(cp.x,abs(cp.y)-.3)))-.11);
+  colm=max(colm,p.y-VS);
+  r=U(r,vec2(colm,3.));
+  float az=mod(p.z+2.,4.)-2.;
+  float archIn=1.95-length(vec2(abs(az)+.4,max(p.y-2.8,0.)));
+  float spand=max(max(abs(ax-3.2)-.25,archIn),p.y-4.65);
+  r=U(r,vec2(spand,2.));
+  float vi=vaultIn(p);
+  float rib=max(max(abs(cz)-.13,abs(vi)-.16),VS-.1-p.y);
+  float rib2=max(max(abs(abs(cz)-2.*(1.-ax/3.2))*.75-.1,abs(vi)-.13),VS-.1-p.y);
+  r=U(r,vec2(min(rib,rib2),5.));
+  float pz=mod(p.z,1.35)-.675;
+  float pew=min(bx(vec3(ax-1.8,p.y-.45,pz),vec3(1.1,.035,.24)),bx(vec3(ax-1.8,p.y-.78,pz-.24),vec3(1.1,.33,.035)));
+  pew=min(pew,bx(vec3(ax-2.92,p.y-.55,pz),vec3(.05,.55,.28)));
+  pew=max(pew,max(3.-p.z,p.z-43.));
+  r=U(r,vec2(pew,6.));
+  float alt=min(bx(p-vec3(0.,.15,49.5),vec3(3.,.15,1.6)),bx(p-vec3(0.,.45,50.),vec3(2.,.15,1.1)));
+  alt=min(alt,bx(p-vec3(0.,1.,50.3),vec3(1.1,.45,.45))-.02);
+  r=U(r,vec2(alt,7.));
+  r=U(r,vec2(max(length(vec2(abs(p.x)-.75,p.z-50.3))-.04,abs(p.y-1.62)-.17),8.));
+  return r;
 }
-vec3 nor(vec3 p){vec2 e=vec2(.003,0);return normalize(vec3(map(p+e.xyy)-map(p-e.xyy),map(p+e.yxy)-map(p-e.yxy),map(p+e.yyx)-map(p-e.yyx)));}
-vec3 glass(float id){float k=hs(id);return k<.33?vec3(.9,.15,.2):k<.66?vec3(.15,.3,.95):vec3(1.,.75,.25);}
+vec3 nor(vec3 p){vec2 e=vec2(.003,0);return normalize(vec3(map(p+e.xyy).x-map(p-e.xyy).x,map(p+e.yxy).x-map(p-e.yxy).x,map(p+e.yyx).x-map(p-e.yyx).x));}
+vec3 pal(float k){return k<.3?vec3(.1,.2,.9):k<.55?vec3(.85,.08,.12):k<.75?vec3(1.,.72,.15):k<.88?vec3(.1,.6,.3):vec3(.6,.15,.7);}
+// a lancet window: w in local coords (x across, y up from bottom), returns glass color or -1
+vec4 lancet(vec2 w,float id){
+  if(abs(w.x)>.62||w.y<0.)return vec4(0);
+  if(length(vec2(abs(w.x)+.62,max(w.y-2.,0.)))>1.24)return vec4(0);
+  vec2 c=floor(vec2(w.x*8.,w.y*7.));vec2 f=fract(vec2(w.x*8.,w.y*7.));
+  float lead=step(.88,max(abs(f.x-.5),abs(f.y-.5))*2.)+step(.58,abs(w.x)/.62*.94)*0.;
+  if(abs(w.x)<.03)lead=1.;
+  vec3 g=pal(h2(c+id*7.3))*(.75+.5*h2(c+3.1));
+  float med=length(vec2(w.x,w.y-1.6));if(med<.42)g=mix(g,pal(fract(id*.37+.5))*1.2,.7);if(abs(med-.42)<.03)lead=1.;
+  return vec4(g*(1.-min(lead,1.)*.92),1.);
+}
+vec4 window(vec3 p){
+  float cz=mod(p.z,4.);float id=floor(p.z/4.)+sign(p.x)*13.;
+  if(abs(p.x)>3.1&&p.y>4.9&&p.y<VS){vec4 l=lancet(vec2(cz-2.,p.y-5.),id);if(l.w>0.)return l;}
+  if(abs(p.x)>6.4&&p.y>1.&&p.y<4.3){vec4 l=lancet(vec2((cz-2.)*1.3,(p.y-1.2)*1.3),id+40.);if(l.w>0.)return vec4(l.rgb*.8,1.);}
+  return vec4(0);
+}
+const vec3 LD=normalize(vec3(-.52,-.62,.22));
+vec3 sunAt(vec3 p){float k=(3.18-p.x)/(-LD.x);vec3 w=p-LD*k;vec4 g=window(vec3(3.2,w.y,w.z));return g.w>0.?g.rgb:vec3(0.);}
+vec3 rose(vec2 q){float r=length(q),a=atan(q.y,q.x);if(r>3.3)return vec3(-1.);
+  float rn=r/3.3;float seg=rn<.28?6.:rn<.64?12.:24.;float sa=a/6.2832*seg;float fs=fract(sa);
+  float lead=step(.9,abs(fs-.5)*2.)+step(abs(rn-.28),.012)+step(abs(rn-.64),.012)+step(.975,rn);
+  float pet=.5+.5*cos(a*seg);if(rn>.64&&rn<.97&&abs(fract(sa)-.5)<.38&&abs(rn-.8)<.12*(.6+.4*pet))lead*=.0;
+  vec3 g=pal(h2(vec2(floor(sa),floor(rn*6.))+1.3))*(.8+.4*h2(vec2(floor(sa*3.),floor(rn*14.))));
+  if(rn<.08)g=vec3(1.,.85,.4)*1.5;
+  return g*(1.-min(lead,1.)*.9);}
 void main(){
   vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
-  vec3 ro=vec3(sin(Z*.1)*.3,0.,Z),rd=normalize(vec3(uv,1.2));
+  vec3 ro=vec3(sin(Z*.1)*.3,1.7,Z),rd=normalize(vec3(uv,1.15));
   rd.yz*=rot(PITCH);rd.xz*=rot(YAW);
-  float t=0.;
-  for(int i=0;i<96;i++){float d=map(ro+rd*t);if(d<.002||t>90.)break;t+=d*.9;}
-  vec3 p=ro+rd*t,n=nor(p);
-  vec3 L=normalize(vec3(-.55,.6,.25));
-  float sky=max(dot(n,L),0.);
-  vec3 col=vec3(.72,.66,.58)*(.22+.4*max(n.y,0.)+.35*sky);
-  // windows in the high walls
-  if(abs(p.x)>6.4&&p.y>2.&&p.y<5.5){vec2 w=vec2(mod(p.z,4.)-2.,p.y-3.7);if(abs(w.x)<.6&&length(vec2(w.x,max(w.y-1.,0.)))<.6)col=glass(floor(p.z/4.)+sign(p.x)*7.)*1.6;}
-  // rose window at the end
-  if(p.z>53.9){vec2 r=p.xy-vec2(0.,3.);float rr=length(r);
-    if(rr<3.2){float pet=.5+.5*cos(atan(r.y,r.x)*12.);col=mix(vec3(.9,.7,.3),vec3(.5,.1,.6),pet)*(1.2-rr*.25)*(1.+GLOW*2.);
-      col*=step(.06,abs(fract(rr*2.)-.5)*2.);}}
-  // shafts of colored light through the air
-  vec3 acc=vec3(0.);
-  float tm=min(t,40.);
-  for(int i=0;i<28;i++){
-    float st=(float(i)+hs(uv.x*91.+uv.y*317.+T))*tm/28.;
-    vec3 q=ro+rd*st;
-    float k=(6.4-q.x)/(-L.x);
-    vec3 w=q+L*k;
-    vec2 ww=vec2(mod(w.z,4.)-2.,w.y-3.7);
-    if(k>0.&&abs(ww.x)<.55&&abs(ww.y)<1.4)acc+=glass(floor(w.z/4.)+7.)*.055*exp(-st*.03);
-  }
-  col+=acc;
-  // dust
-  vec2 g=uv*60.+vec2(T*.3,T*.7);col+=step(.993,hs(floor(g.x)+floor(g.y)*157.))*.25*smoothstep(.0,.4,length(acc));
-  col=mix(col,vec3(.16,.13,.1),1.-exp(-t*.03));
-  col*=1.-.4*length(uv);
-  gl_FragColor=vec4(pow(max(col,0.),vec3(.8)),1.);
+  float t=0.;vec2 hm;
+  for(int i=0;i<130;i++){hm=map(ro+rd*t);if(abs(hm.x)<.0015*t||t>80.)break;t+=hm.x*.9;}
+  vec3 p=ro+rd*t,n=nor(p),alb=vec3(.62,.58,.52),emit=vec3(0);float m=hm.y,spec=0.;
+  if(m==1.){vec2 c=floor(p.xz/.9);alb=mix(vec3(.55,.52,.47),vec3(.38,.36,.33),mod(c.x+c.y,2.))*(.85+.2*n2(p.xz*3.));spec=.25;
+    if(abs(p.x)<.9&&p.z>2.&&p.z<48.)alb=vec3(.35,.08,.07)*(.8+.2*n2(p.xz*30.));}
+  else if(m==2.||m==3.||m==4.){vec2 tc=abs(n.x)>.5?p.zy:p.xy;if(m==4.)tc=vec2(p.z,p.y*1.3+abs(p.x));
+    float row=floor(tc.y/.45);vec2 bl=vec2(tc.x/.9+row*.5,tc.y/.45);vec2 f=fract(bl);
+    alb=vec3(.66,.61,.54)*(.82+.25*h2(floor(bl)))*(.9+.1*n2(tc*7.));alb*=1.-.35*step(.93,max(f.x,f.y));
+    if(m==3.)alb=vec3(.6,.56,.5)*(.88+.12*n2(vec2(atan(p.z,p.x)*8.,p.y*.5)));
+    vec4 wg=window(p);if(wg.w>0.){alb=vec3(0.);emit=wg.rgb*(1.6+.4*GLOW);}
+    if(p.z>53.9){vec3 rg=rose(p.xy-vec2(0.,10.2));if(rg.x>=0.){alb=vec3(0.);emit=rg*(1.4+GLOW*2.2);}
+      vec4 l=lancet(vec2(mod(p.x+3.,1.5)-.75,(p.y-4.6)*1.0)*1.4,floor(p.x/1.5)+90.);if(abs(p.x)<3.&&p.y>4.6&&p.y<6.6&&l.w>0.){alb=vec3(0.);emit=l.rgb*(1.2+GLOW);}}}
+  else if(m==5.){alb=vec3(.7,.65,.57);}
+  else if(m==6.){alb=vec3(.28,.16,.09)*(.85+.25*n2(vec2(p.x*20.,p.y*2.+p.z*2.)));spec=.3;}
+  else if(m==7.){alb=vec3(.75,.72,.66);if(p.y>1.4&&p.y<1.47&&abs(p.x)<1.1)alb=vec3(.85,.82,.75);if(p.y>.55&&p.y<1.42&&abs(p.x)<1.05&&p.z<49.9)alb=mix(vec3(.5,.06,.08),vec3(.8,.6,.2),step(.94,fract(p.x*3.)));}
+  else if(m==8.){alb=vec3(.9,.88,.8);if(p.y>1.77)emit=vec3(1.,.7,.3)*3.;}
+  vec3 L=vec3(.2,.19,.22)+vec3(.08,.07,.08)*max(n.y,0.)+vec3(.12,.1,.14)*smoothstep(2.,10.,p.y);
+  vec3 sl=sunAt(p);L+=sl*max(dot(n,-LD),0.)*2.2;
+  for(int k=0;k<2;k++){vec3 cpos=vec3(float(k)*1.5-.75,1.9,50.3);vec3 cl=cpos-p;float cd=length(cl);L+=vec3(1.,.65,.3)*.9*max(dot(n,cl/cd),0.)/(1.+cd*cd*1.5);}
+  L+=vec3(.5,.45,.6)*.12*GLOW*max(n.z*-1.,0.)*smoothstep(30.,54.,p.z);
+  float ao=0.;for(int j=1;j<5;j++){float s2=float(j)*.12;ao+=(s2-map(p+n*s2).x)/s2;}ao=clamp(1.-ao*.16,0.,1.);
+  vec3 col=alb*L*ao+emit;
+  col+=spec*sunAt(p+n*.01)*pow(max(dot(reflect(rd,n),-LD),0.),20.)*.5;
+  vec3 acc=vec3(0.);float tm=min(t,45.);
+  for(int i=0;i<40;i++){float stp=(float(i)+h2(gl_FragCoord.xy+fract(T)))*tm/40.;vec3 q=ro+rd*stp;
+    if(q.y<VS+1.&&q.x<3.1)acc+=sunAt(q)*.045*exp(-stp*.02)*tm/40.;}
+  col+=acc*2.2;
+  float dn=step(.995,h2(floor(uv*vec2(160.,90.)+vec2(T*.6,-T*1.4))));col+=dn*length(acc)*.6;
+  col=mix(col,vec3(.2,.19,.23),1.-exp(-t*.02));
+  col=col/(1.+col*.35);col=pow(col,vec3(.85));
+  col+=(h2(gl_FragCoord.xy+fract(T*7.))-.5)*.025;
+  col*=1.-.35*dot(uv,uv);
+  gl_FragColor=vec4(col,1.);
 }`;
   const VOWEL = [[800, 1150, 2900], [400, 1600, 2700], [350, 600, 2400]];
   const CH = [[146.8, 220, 293.7, 370], [130.8, 196, 261.6, 329.6], [110, 164.8, 220, 277.2], [123.5, 185, 246.9, 311.1]];
@@ -62,7 +114,7 @@ void main(){
     enter() {
       s = null;
       const st = { z: 0, yaw: 0, pitch: 0, up: 0, down: 0, gone: false };
-      const g = H.shader(FRAG, { scale: .45 });
+      const g = H.shader(FRAG, { scale: .55 });
       const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
       H.loop(dt => {
         st.z = Math.min(46, st.z + dt * (P.down ? 3.2 : .8));
