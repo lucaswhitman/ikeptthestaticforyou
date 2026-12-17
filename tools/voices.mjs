@@ -2,6 +2,7 @@
 // The key is read from your environment and never written anywhere:
 //   ELEVENLABS_API_KEY=... node tools/voices.mjs           (skips clips that already exist)
 //   ELEVENLABS_API_KEY=... node tools/voices.mjs --force   (regenerates everything)
+//   ELEVENLABS_API_KEY=... node tools/voices.mjs --redo=drive_   (regenerates clips whose names start with drive_)
 // Edit the lists below and rerun to add more. Places fall back to the browser's own voice for any clip missing here.
 import { writeFile, readFile, readdir, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -15,8 +16,8 @@ const API = 'https://api.elevenlabs.io/v1';
 const CAST = {
   mother: ['Matilda', 'Grace', 'Dorothy', 'Sarah', 'Rachel'],
   announcer: ['Daniel', 'George', 'Brian', 'Adam'],
-  driver: ['Brian', 'Bill', 'George', 'Adam'],
-  passenger: ['Sarah', 'Lily', 'Alice', 'Rachel'],
+  driver: ['Chris', 'Eric', 'Will', 'Brian'],
+  passenger: ['Jessica', 'Sarah', 'Lily'],
   low: ['Callum', 'Clyde', 'Adam'],
   eye: ['River', 'Charlotte', 'Lily', 'Alice'],
 };
@@ -24,11 +25,12 @@ const CAST = {
 const LINES = [
   ['kitchen_voicemail', 'mother', 'Hi sweetheart. It\u2019s just me. ... I was thinking about you. Call me back when you can, okay? ... I love you.', .35],
   ['waiting_called', 'announcer', 'Now serving... number one. Please proceed to the window.', .8],
-  ['drive_0', 'passenger', '(whispering) Are they asleep?', .4],
-  ['drive_1', 'driver', '(quietly) Yeah. Finally.', .4],
-  ['drive_2', 'passenger', '(softly) We\u2019ll be home soon.', .4],
-  ['drive_3', 'driver', '(quietly) Do you remember when we used to drive all night?', .35],
-  ['drive_4', 'passenger', '(whispering) Don\u2019t wake them.', .4],
+  // [bracketed] directions are acted, not read, by the v3 model (used for any line that has them)
+  ['drive_0', 'passenger', '[whispers] Are they asleep?', 0],
+  ['drive_1', 'driver', '[whispers] [sighs] Yeah. Finally.', 0],
+  ['drive_2', 'passenger', '[whispers] We\u2019ll be home soon.', 0],
+  ['drive_3', 'driver', '[whispers] Do you remember... when we used to drive all night?', 0],
+  ['drive_4', 'passenger', '[whispers] Shh. Don\u2019t wake them.', 0],
   ['radio_notsupposed', 'low', 'You are not supposed to be here.', .3],
 ];
 // the eye: every answer it can give, read straight out of site/places/oracle.js so the two never drift
@@ -54,7 +56,8 @@ const post = async (path, body) => {
   return Buffer.from(await r.arrayBuffer());
 };
 await mkdir(OUT, { recursive: true });
-const todo = name => FORCE || !existsSync(new URL(name + '.mp3', OUT));
+const REDO = process.argv.find(a => a.startsWith('--redo='))?.slice(7);
+const todo = name => FORCE || (REDO && name.startsWith(REDO)) || !existsSync(new URL(name + '.mp3', OUT));
 
 const vr = await fetch(API + '/voices', { headers: { 'xi-api-key': KEY } });
 if (!vr.ok) { console.error('could not list voices:', vr.status, (await vr.text()).slice(0, 200)); process.exit(1) }
@@ -68,7 +71,7 @@ let failed = 0;
 for (const [file, who, text, stability] of LINES) {
   if (!todo(file)) { console.log('have', file); continue }
   try {
-    await writeFile(new URL(file + '.mp3', OUT), await post(`/text-to-speech/${cast[who]}?output_format=mp3_44100_128`, { text, model_id: 'eleven_multilingual_v2', voice_settings: { stability, similarity_boost: .75, style: .3 } }));
+    await writeFile(new URL(file + '.mp3', OUT), await post(`/text-to-speech/${cast[who]}?output_format=mp3_44100_128`, text.includes('[') ? { text, model_id: 'eleven_v3', voice_settings: { stability: [0, .5, 1].reduce((a, b) => Math.abs(b - stability) < Math.abs(a - stability) ? b : a) } } : { text, model_id: 'eleven_multilingual_v2', voice_settings: { stability, similarity_boost: .75, style: .3 } }));
     console.log('made', file);
   } catch (e) { failed++; console.error('FAILED', e.message) }
 }
