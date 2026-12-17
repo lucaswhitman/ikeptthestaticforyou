@@ -43,6 +43,28 @@
       list.onclick = () => { list.style.display = 'none' };
       let flying = null, gone = false, folded = false;
       ear.onpointerdown = e => { e.preventDefault(); send.onclick() };
+      // or take it by an edge and pull: the paper bends after your hand, and past a point it folds
+      let pull = null;
+      H.on(wrap, 'pointerdown', e => {
+        const r = wrap.getBoundingClientRect(), b = 34, x = e.clientX - r.left, y = e.clientY - r.top;
+        if (folded || !paper.value.trim() || e.target === ear || (x > b && x < r.width - b && y > b && y < r.height - b)) return;   // the middle is for writing
+        e.preventDefault(); wrap.setPointerCapture(e.pointerId); wrap.style.transition = 'none';
+        pull = { x0: e.clientX, y0: e.clientY, sx: Math.sign(x - r.width / 2), sy: Math.sign(y - r.height / 2) };
+      });
+      H.on(wrap, 'pointermove', e => {
+        if (!pull) return;
+        const dx = e.clientX - pull.x0, dy = e.clientY - pull.y0, d = Math.hypot(dx, dy);
+        pull.d = d; wrap.style.transform = `perspective(1100px) rotate(${-1 + dx * .02}deg) translate(${dx * .25}px,${dy * .25}px) rotateY(${H.clamp(-dx * pull.sx * .12, -60, 60) * pull.sx}deg) rotateX(${H.clamp(dy * pull.sy * .1, -50, 50) * -pull.sy}deg)`;
+      });
+      const letgo = () => {
+        if (!pull) return; const far = pull.d > 140; pull = null;
+        wrap.style.transition = 'transform 1.6s cubic-bezier(.6,0,.4,1),opacity 1.6s'; if (far) send.onclick(); else wrap.style.transform = 'rotate(-1deg)';
+      };
+      H.on(window, 'pointerup', letgo); H.on(wrap, 'lostpointercapture', letgo);
+      H.on(wrap, 'mousemove', e => {   // the edge tells you it can be held
+        const r = wrap.getBoundingClientRect(), b = 34, x = e.clientX - r.left, y = e.clientY - r.top;
+        paper.style.cursor = paper.value.trim() && (x < b || x > r.width - b || y < b || y > r.height - b) ? 'grab' : '';
+      });
       paper.onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send.onclick() } };
       send.onclick = () => {
         const t = paper.value.trim(); if (!t || flying || folded) return; folded = true;
