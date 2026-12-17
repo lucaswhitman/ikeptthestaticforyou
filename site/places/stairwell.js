@@ -145,6 +145,16 @@ void main(){
         return r() < .1 ? 'YOU' : r() < .2 ? String(j * -1) : H.pick(['4', '13', '?', 'B2', '0', '44', '\u00bd', String(new Date().getDate())], r);
       };
       const ov = H.canvas2d(), ox = ov.x;
+      // the numbers are painted on, not floating: a coarse copy of the concrete decides what the eye can see
+      const md = (a, b) => ((a % b) + b) % b, stH = q => H.clamp((Math.floor(q / .24) + 1) * .15, .15, 1.5);
+      const solid = ([x, y, z]) => {
+        const y1 = md(y - 1.5 + .5, 3) - .5, y2 = md(y + .5, 3) - .5, y0 = md(y + .8, 3) - .8, ym = md(y - 1.5 + .8, 3) - .8;
+        if (x < -1.2 && ym > -.3 && ym < 0) return 1;                       // half-landing slab
+        if (x > 1.2 && y0 > -.3 && y0 < 0) return 1;                        // main landing slab
+        const f = (q, yy) => q > 0 && q < 2.4 && yy > q * .625 - .32 && yy < stH(q);
+        return Math.abs(x) < 1.2 && ((z > .36 && f(x + 1.2, y1)) || (z < -.36 && f(1.2 - x, y2)));
+      };
+      const seen = q => { const [ro] = cam(); for (let k = 2; k < 48; k++) { const t = k / 48; if (solid([ro[0] + (q[0] - ro[0]) * t, ro[1] + (q[1] - ro[1]) * t, ro[2] + (q[2] - ro[2]) * t])) return 0 } return 1 };
       const landingY = j => 1.5 - 3 * j;   // half-landings, numbered from the first one below you
       H.on(window, 'wheel', e => { st.v += e.deltaY * .0015 }, { passive: true });
       const keys = {}; H.on(window, 'keydown', e => keys[e.key] = 1); H.on(window, 'keyup', e => keys[e.key] = 0);
@@ -191,7 +201,9 @@ void main(){
           const y = landingY(j);
           const A = proj([-2.395, y + 1.75, .7]), B = proj([-2.395, y + 1.75, 1.7]), C = proj([-2.395, y + 1.05, .7]);
           if (A[2] < .4 || B[2] < .4 || C[2] < .4) continue;
-          const fade = Math.exp(-Math.max(0, A[2] - 3) * .18);
+          const vis = (seen([-2.38, y + 1.4, .75]) + seen([-2.38, y + 1.4, 1.2]) + seen([-2.38, y + 1.4, 1.65])) / 3;
+          if (!vis) continue;
+          const fade = Math.exp(-Math.max(0, A[2] - 3) * .18) * vis;
           ox.save(); ox.setTransform((B[0] - A[0]) * dd, (B[1] - A[1]) * dd, (C[0] - A[0]) * dd, (C[1] - A[1]) * dd, A[0] * dd, A[1] * dd);
           const t = label(j); ox.font = `900 ${t.length > 2 ? .62 : .9}px Impact, "Arial Black", sans-serif`; ox.textAlign = 'center'; ox.textBaseline = 'middle';
           ox.fillStyle = `rgba(20,22,20,${.62 * fade})`; ox.fillText(t, .5, .52, .98);
