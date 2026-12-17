@@ -91,7 +91,7 @@ void main(){
       H.track(() => window.speechSynthesis?.cancel());
       H.loop(dt => {
         st.wait += dt * (P.down ? 6 : 1);
-        if (st.wait > 50 && !st.called) { st.called = true; H.blip(880, 1.5, .1); H.blip(660, 2, .1, 'sine', H.bus, .5); H.say('now serving, number one. please proceed to the window.', .9, .85, .6); H.lose('called', 'your number, finally called', 'waiting') }
+        if (st.wait > 50 && !st.called) { st.called = true; H.blip(880, 1.5, .1); H.blip(660, 2, .1, 'sine', H.bus, .5); H.voice('waiting_called', 'now serving, number one. please proceed to the window.', .9, .85, .6); H.lose('called', 'your number, finally called', 'waiting') }
         if (st.flT > 0) { st.flT -= dt; st.fl = Math.random() < .5 ? .08 : .6 }
         else { st.fl = Math.min(1, st.fl + dt * 6); if (Math.random() < dt * .4) st.flT = .03 + Math.random() * .3 }
         const [lx, ly] = proj(0, 2.4, 10);
@@ -105,6 +105,7 @@ void main(){
       const hum = H.gain(.03, bus); H.osc('sawtooth', 120, H.filter('bandpass', 240, 6, hum)); H.osc('sine', 60, H.gain(.5, hum));
       H.noise(H.filter('lowpass', 300, .7, H.gain(.02, bus)));
       H.every(2600, () => { if (Math.random() < .3) H.blip(300 + Math.random() * 200, .15, .03) });   // the water cooler
+      H.clip('waiting_room', .25, true);
       s = { hum };
     }
   });

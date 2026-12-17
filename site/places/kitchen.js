@@ -22,7 +22,7 @@
         if (inR(box.phone, px, py)) {
           if (st.ringing > 0 && !st.call) {   // answer
             st.call = true; st.ringing = 0; H.thud(400, .2, .5);
-            H.say(MSG, 1.15, .82, .75);
+            H.voice('kitchen_voicemail', MSG, 1.15, .82, .75);
             H.lose('message', 'a voicemail: \u201ccall me back when you can\u201d', 'kitchen');
           } else if (!st.call) { st.dial = 3; H.thud(400, .2, .5) }
           return;
@@ -126,6 +126,7 @@
       H.every(3200, () => { k = (k + 1) % prog.length; vs.forEach((o, i) => o.frequency.setTargetAtTime(prog[k][i], H.ac.currentTime, .3)) });
       const ring = H.gain(0, bus); H.osc('sine', 1046, ring); H.osc('sine', 1318, ring);
       const dial = H.gain(0, bus); H.osc('sine', 350, dial); H.osc('sine', 440, dial);
+      H.clip('kitchen_room', .3, true);
       s = { ring, dial };
     }
   });

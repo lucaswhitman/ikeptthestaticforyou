@@ -81,6 +81,7 @@
     sound(ac, bus) {
       const wind = H.gain(.03, bus), bp = H.filter('bandpass', 400, 1.5, wind); H.noise(bp); H.osc('sine', .09, H.gain(250, bp.frequency));
       H.osc('sine', 65.4, H.gain(.012, bus));
+      H.clip('attic_wind', .3, true);
       s = {};
     }
   });

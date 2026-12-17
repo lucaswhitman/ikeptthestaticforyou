@@ -63,7 +63,7 @@
         // the streetlight passing over the seats
         const sw = Math.max(0, Math.sin(lp * Math.PI) - .3) * .35; x.fillStyle = `rgba(255,160,70,${sw})`; x.fillRect(0, 0, W, Hh);
         // voices from the front seat, quietly
-        st.talkT -= dt; if (st.talkT <= 0 && s) { H.say(TALK[st.ti++ % TALK.length], st.ti % 2 ? .8 : 1.2, .85, .3); st.talkT = 12 + Math.random() * 10 }
+        st.talkT -= dt; if (st.talkT <= 0 && s) { { const k = st.ti++ % TALK.length; H.voice('drive_' + k, TALK[k], k % 2 ? 1.2 : .8, .85, .4) } st.talkT = 12 + Math.random() * 10 }
         // eyelids
         if (st.sleep > 0) { const lid = st.sleep * Hh * .5; x.fillStyle = '#000'; x.fillRect(0, 0, W, lid); x.fillRect(0, Hh - lid, W, lid) }
         x.textAlign = 'left';
@@ -75,6 +75,7 @@
       H.noise(H.filter('highpass', 3000, .5, H.gain(.015, bus)));
       const radio = H.gain(.01, H.filter('lowpass', 900, .7, bus));
       [261.6, 329.6, 392, 523.3].forEach((f, i) => H.osc('sine', f * (1 + i * .001), radio));
+      H.clip('drive_rain', .35, true);
       s = {};
     }
   });

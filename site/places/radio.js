@@ -76,7 +76,7 @@
         if ((st.mt -= dt) <= 0) { const q = SEQ[st.mi]; st.mi = (st.mi + 1) % SEQ.length; st.mt = q[1] * .09; s.mg.gain.setTargetAtTime(q[0] ? .3 : 0, t, .004) }
         if ((st.speakT -= dt) <= 0 && window.speechSynthesis && !speechSynthesis.speaking) {
           if (str[0] > .7) { st.speakT = 3; H.say([m.visits, 4, 7, 7, 1, m.visits].map(n => NUM[n % 10]).join('. '), .3, .55, str[0]) }
-          if (str[6] > .8) { st.speakT = 4; H.say('you are not supposed to be here', .05, .5, str[6]) }
+          if (str[6] > .8) { st.speakT = 4; H.voice('radio_notsupposed', 'you are not supposed to be here', .05, .5, str[6]) }
         }
       });
     },

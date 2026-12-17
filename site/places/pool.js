@@ -60,6 +60,7 @@ void main(){
       H.osc('sawtooth', 120, H.filter('bandpass', 240, 8, H.gain(.015, lp)));
       H.noise(H.filter('bandpass', 700, .8, H.gain(.02, lp)));
       H.every(1700, () => { if (Math.random() < .5) H.blip(900 + Math.random() * 900, .08, .015, 'sine', lp) });   // drips
+      H.clip('pool_room', .3, true);
       s = { lp };
     }
   });
