@@ -86,7 +86,8 @@ void main(){
     enter() {
       s = null;
       const R = H.rng(H.hash('attic' + H.mem.first)), yr = new Date().getFullYear();
-      const boxes = BOXES.map(b => ({ b, year: yr - Math.floor(R() * 34), thing: THINGS[(R() * THINGS.length) | 0] }));
+      const deck = THINGS.map(t => [R(), t]).sort((p, q) => p[0] - q[0]).map(p => p[1]);   // dealt, never repeated
+      const boxes = BOXES.map((b, i) => ({ b, year: yr - Math.floor(R() * 34), thing: deck[i] }));
       const st = { oi: -1, oa: 0, gone: false };
       const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
       const g = H.shader(FRAG, { scale: .7 });
