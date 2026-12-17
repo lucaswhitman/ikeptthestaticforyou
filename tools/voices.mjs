@@ -3,7 +3,7 @@
 //   ELEVENLABS_API_KEY=... node tools/voices.mjs           (skips clips that already exist)
 //   ELEVENLABS_API_KEY=... node tools/voices.mjs --force   (regenerates everything)
 // Edit the lists below and rerun to add more. Places fall back to the browser's own voice for any clip missing here.
-import { writeFile, readdir, mkdir } from 'node:fs/promises';
+import { writeFile, readFile, readdir, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 
 const KEY = process.env.ELEVENLABS_API_KEY;
@@ -18,6 +18,7 @@ const CAST = {
   driver: ['Brian', 'Bill', 'George', 'Adam'],
   passenger: ['Sarah', 'Lily', 'Alice', 'Rachel'],
   low: ['Callum', 'Clyde', 'Adam'],
+  eye: ['River', 'Charlotte', 'Lily', 'Alice'],
 };
 // [file, who, text, stability] — lower stability = more emotional, less even
 const LINES = [
@@ -30,6 +31,14 @@ const LINES = [
   ['drive_4', 'passenger', '(whispering) Don\u2019t wake them.', .4],
   ['radio_notsupposed', 'low', 'You are not supposed to be here.', .3],
 ];
+// the eye: every answer it can give, read straight out of site/places/oracle.js so the two never drift
+{
+  const src = await readFile(new URL('../site/places/oracle.js', import.meta.url), 'utf8');
+  const A = eval(src.match(/const A = (\[.*?\]);/)[1]), PL = eval('(' + src.match(/const PL = (\{.*?\});/)[1] + ')');
+  A.forEach((a, i) => a.includes('{p}')
+    ? Object.entries(PL).forEach(([p, k]) => LINES.push([`oracle_${i}_${k}`, 'eye', a.replace('{p}', p), .3]))
+    : LINES.push([`oracle_${i}`, 'eye', a, .3]));
+}
 // [file, prompt, seconds] — ambient beds, played on loop under each place's own synthesis
 const SFX = [
   ['drive_rain', 'rain on a car roof at night, tires on wet highway, muffled interior, steady, seamless loop', 20],

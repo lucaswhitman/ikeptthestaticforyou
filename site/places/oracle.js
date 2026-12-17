@@ -132,7 +132,11 @@ void main(){
           ans.innerHTML = a.replace(p, `<span data-go="${PL[p]}" style="border-bottom:1px solid rgba(220,190,255,.5);cursor:default">${p}</span>`);
           ans.style.color = 'rgba(230,210,255,.85)'; st.dil = .075;
           H.lose('asked', `${q} \u2014 \u201c${a}\u201d`, 'oracle');
-          if (s) H.say(a, .2, .6, .5);
+          if (s) {   // its own recorded voice, slowed so it sits low and strange; the browser's whisper if not recorded
+            const ai = A.indexOf(H.pick(A, H.rng(H.hash(q.toLowerCase())))), name = A[ai].includes('{p}') ? `oracle_${ai}_${PL[p]}` : `oracle_${ai}`;
+            const v = H.clip(name, .9, false, () => H.say(a, .3, .55, .5, ['Whisper', 'Samantha (Enhanced)']));
+            if (v) { v.preservesPitch = false; v.playbackRate = .86 }
+          }
         });
       };
       H.track(() => window.speechSynthesis?.cancel());
