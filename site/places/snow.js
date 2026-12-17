@@ -10,6 +10,27 @@
     title: 'snow', color: '#f4f4f2', wet: .8,
     enter() {
       s = null;
+      const bg = H.shader(`
+float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
+void main(){
+  vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y;
+  vec3 col=mix(vec3(.95,.95,.945),vec3(.79,.81,.84),pow(q.y,1.3));
+  col+=vec3(1.,.97,.9)*.12*exp(-length((q-vec2(.78,.82))*vec2(as,1.))*5.);
+  col=mix(col,col*.97+.02,smoothstep(.4,.7,n2(vec2(q.x*3.*as+T*.01,q.y*6.)))*q.y);
+  for(int l=0;l<2;l++){float fl=float(l);float sx=q.x*as*(7.+fl*6.)+fl*31.;float id=floor(sx);float f=fract(sx);
+    float w=.05+.1*h2(vec2(id,fl));float pos=.3+.4*h2(vec2(id,fl+5.));float tr=step(.5,h2(vec2(id,fl+9.)))*smoothstep(w,w*.5,abs(f-pos));
+    float base=.22-fl*.03;tr*=smoothstep(base-.02,base+.2,q.y)*smoothstep(1.,.75-h2(vec2(id,3.))*.2,q.y);
+    float bark=step(.82,n2(vec2(id*7.,q.y*(40.+fl*20.))));
+    vec3 tc=mix(vec3(.55,.56,.58),vec3(.25,.26,.28),bark);tc=mix(tc,col,.78-fl*.18-(1.-q.y)*.0);
+    col=mix(col,tc,tr);}
+  col=mix(col,vec3(.96,.96,.955),smoothstep(.36,.12,q.y)*.85);
+  for(int l=0;l<3;l++){float fl=float(l);vec2 g=vec2(q.x*as,q.y)*(10.+fl*9.);g.y+=T*(.35+fl*.25);g.x+=sin(T*.5+g.y*.4+fl)*.3;vec2 id=floor(g);
+    if(h2(id+fl*7.)>.55){vec2 o=vec2(h2(id+1.),h2(id+2.))-.5;float d=length(fract(g)-.5-o*.6);float r=.06+.05*(2.-fl);col=mix(col,vec3(1.),smoothstep(r,r*.3*(fl+1.)/3.,d)*(.5+.25*fl));}}
+  col+=(h2(gl_FragCoord.xy+fract(T*7.))-.5)*.02;
+  col*=1.-.18*pow(length(q-.5),2.);
+  gl_FragColor=vec4(col,1.);
+}`, { scale: .5 });
       const cv = H.canvas2d(), x = cv.x, fl = [], set = [], COLS = 80, hm = new Float32Array(COLS);
       let spawn = 0, poem = H.pick(FR).split(' '), poemT = 0, t = 0, gone = false;
       H.on(stage, 'pointerdown', e => {
@@ -40,9 +61,9 @@
           x.font = `italic ${sz}px Georgia`;
           fl.push({ t: word, x: Math.random() * W, y: -20 * d, vy: (18 + Math.random() * 22) * d, ph: Math.random() * 6, s: sz, a: 1, w: x.measureText(word).width });
         }
-        x.fillStyle = '#f1f1ee'; x.fillRect(0, 0, W, Hh);
+        bg?.draw({}); x.clearRect(0, 0, W, Hh);
         if ((poemT += dt) > 3.5) { poemT = 0; poem[Math.random() * poem.length | 0] = H.pick(POOL) }   // the poem rewrites itself
-        x.textAlign = 'center'; x.font = `italic ${26 * d}px Georgia`; x.fillStyle = '#dcdcd8';
+        x.textAlign = 'center'; x.font = `italic ${26 * d}px Georgia`; x.fillStyle = 'rgba(150,152,160,.35)';
         x.fillText(poem.join(' '), W / 2, Hh * .38, W * .9);
         // the drift itself, so the rising snow reads as a bank
         x.fillStyle = '#fbfbfa'; x.shadowColor = 'rgba(0,0,0,.08)'; x.shadowBlur = 14 * d;
