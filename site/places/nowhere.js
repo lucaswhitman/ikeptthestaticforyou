@@ -22,13 +22,18 @@ void main(){
   else if(MODE<2.5){vec2 i=floor(p*2.),f=fract(p*2.);float m=1.;
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(x,y);vec2 c=o+.5+.4*sin(t*3.+6.283*vec2(h21(i+o),h21(i+o+7.)));m=min(m,length(f-c));}
     v=m;}
-  else v=.5+.5*sin(p.x*20.+sin(p.y*3.+t)*4.)*sin(p.y*20.+t*5.);
-  vec3 c=pal(v+t*.2)*(.25+.75*smoothstep(0.,1.,v));
+  else if(MODE<3.5){float w=fbm(p*.9+t)*5.;v=.5+.5*sin(p.x*4.+p.y*1.5+w);v=pow(v,3.)*.9+.1*fbm(p*3.);}
+  else if(MODE<4.5){float cy=(fbm(vec2(p.x*.5,t*.5))-.5)*2.;v=exp(-abs(p.y-cy)*2.5)*(.4+.8*fbm(vec2(p.x*5.,p.y*.4+t)));v=pow(v,.8);}
+  else{float hz=uv.y-.42+(fbm(vec2(p.x*.4,t))-.5)*.08;v=smoothstep(.5,-.3,hz)*.6+.5*exp(-length((uv-vec2(.5+.2*sin(t*.3),.43))*vec2(R.x/R.y,4.))*4.)+.15*fbm(p*2.+t);}
+  vec3 c=pal(v*.8+t*.1)*(.2+.8*smoothstep(0.,1.,v));
+  c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.72);
+  c+=pal(v+.5)*.12*smoothstep(.6,1.,v);
   c=mix(c,c*c,clamp(DEP/8.,0.,1.));
   c+=lu*.5;
   float gl=step(.985,h21(vec2(floor(uv.y*60.),floor(T*8.))));
   c=mix(c,c.gbr,gl);
-  c*=1.-.5*length(uv-.5);
+  c*=1.-.55*pow(length(uv-.5)*1.2,2.);
+  c+=(h21(gl_FragCoord.xy+fract(T*7.))-.5)*.035;
   gl_FragColor=vec4(c,1.);
 }`;
   H.place('nowhere', {
@@ -39,7 +44,9 @@ void main(){
       const r = H.rng(seed), segs = path.split('/').filter(Boolean), depth = segs.length;
       const name = (segs[segs.length - 1] || 'nowhere').replace(/-/g, ' ');
       document.title = name; H.favDot(`hsl(${r() * 360 | 0},60%,50%)`);
-      const p = { mode: r() * 4 | 0, a: [r(), r(), r()], b: [r(), r(), r()], sc: 1 + r() * 4, sp: .05 + r() * .3, wp: r() };
+      const PH = [[0, .1, .2], [.3, .2, .2], [.0, .15, .25], [.8, .9, .3], [.5, .2, .25], [.66, .33, .0], [.1, .05, .0], [.6, .55, .7]];
+      const ph = H.pick(PH, r), f0 = .5 + r() * .5;
+      const p = { mode: r() * 6 | 0, a: [f0, f0 * (.9 + r() * .2), f0 * (.85 + r() * .3)], b: ph.map(v => v + (r() - .5) * .08), sc: 1 + r() * 1.8, sp: .04 + r() * .2, wp: r() * .8 };
       const g = H.shader(FRAG, { scale: .6 });
       const doors = [], n = 2 + (r() * 2 | 0);
       for (let i = 0; i < n; i++) {
