@@ -1,6 +1,6 @@
 // The threshold: almost nothing. A flicker you have to approach.
 {
-  let s = null;
+  let s = null, inside = false;  // asked once per stay, not on every return
   const LINES = ['you came back', 'it was quieter without you', 'the light is still on', 'you again', 'nothing moved while you were gone', 'we kept your place'];
   H.place('', {
     title: ' ', color: '#1a1a1a',
@@ -9,7 +9,33 @@
       const m = H.mem, cv = H.canvas2d(), x = cv.x;
       const spot = () => [.2 + Math.random() * .6, .2 + Math.random() * .6];
       if (!m.dot) m.dot = spot();
-      let near = 0, press = null, line = null;
+      let near = 0, press = null, line = null, locked = !inside;
+      // the gate: a secret to get in. any secret works. it never leaves this machine.
+      if (locked) {
+        const ask = H.el('div', 'inset:auto 0 auto 0;top:44vh;text-align:center;font:italic 15px Georgia;color:#888;opacity:0;transition:opacity 4s');
+        ask.innerHTML = '<div class="q"></div><input maxlength="140" spellcheck="false" autocomplete="off" style="margin-top:2.2vh;width:min(70vw,360px);background:none;border:0;border-bottom:1px solid #333;color:#ccc;font:italic 17px Georgia;text-align:center;outline:none;caret-color:#777;padding:4px"><div class="w" style="margin-top:2vh;font-size:11px;color:#444;letter-spacing:.1em">it stays here</div>';
+        const q = ask.querySelector('.q'), inp = ask.querySelector('input'), w = ask.querySelector('.w');
+        const norm = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+        let tries = 0;
+        q.textContent = m.secret ? H.pick(['what was the secret?', 'say the secret again', 'you told me something once']) : H.pick(['tell me a secret', 'a secret, to get in', 'whisper something true']);
+        H.after(1200, () => { ask.style.opacity = 1; inp.focus() });
+        const open = msg => {
+          inside = true; inp.disabled = true; q.textContent = msg; w.textContent = '';
+          H.after(2600, () => { ask.style.opacity = 0; locked = false; H.after(4000, () => ask.remove()) });
+        };
+        H.on(inp, 'keydown', e => {
+          if (e.key !== 'Enter') return;
+          const t = inp.value.trim(); inp.value = '';
+          if (!t) { q.textContent = H.pick(['everyone has one', 'not nothing', 'say it quietly']); return }
+          if (!m.secret) { m.secret = t; H.save(); return open(H.pick(['i\u2019ll keep it', 'it\u2019s safe here', 'come in'])) }
+          if (norm(t) === norm(m.secret)) return open(H.pick(['you remembered', 'yes. come in', 'i never forgot it either']));
+          tries++;
+          if (tries < 3) { q.textContent = H.pick(['that\u2019s not what you told me', 'no. try again', 'you said something else']); return }
+          // madness, gently: the house can't hold a door shut against you
+          m.secret = t; H.save(); open(H.pick(['come in anyway', 'i\u2019ll believe this one', 'that\u2019s your secret now']));
+        });
+        H.after(45000, () => { if (locked) open(H.pick(['never mind. come in', 'i\u2019ll keep the door open'])) });  // waiting is also an answer
+      }
       // the first flicker is yours; returning visitors find more, each a different color leading somewhere else
       const hex = c => { const v = parseInt((c || '#fff').slice(1), 16); return `${v >> 16 & 255},${v >> 8 & 255},${v & 255}` };
       const first = m.bottomed ? '255,215,120' : m.lightTaken ? '255,190,120' : '255,255,255';
@@ -21,13 +47,14 @@
       }
       const away = H.away() > 36e5 ? H.ago(m.prev).replace(' ago', '') : null, ph = H.phrase();
       const MEM = (away ? ['you were gone ' + away, 'i kept the static for you', away + '. the light stayed on'] : []).concat(ph ? ['\u201c' + ph + '\u201d \u2014 you wrote that', 'i read your letter'] : []);
-      if (m.visits > 2 || away) H.after((away ? 3000 : 9000) + Math.random() * 6000, () => {
+      if (m.visits > 2 || away) H.after((away ? 3000 : 9000) + (inside ? 0 : 9000) + Math.random() * 6000, () => {
         line = { t: away && Math.random() < .7 ? H.pick(MEM) : H.pick(LINES.concat([m.visits + ' times now'], MEM, m.bottomed ? ['you went all the way down', 'you came back up different', 'the well remembers you'] : [])), x: .15 + Math.random() * .6, y: .15 + Math.random() * .7, life: 0 };
       });
       H.door(.97, .955, .03, .045, 'index');  // the corner nobody checks
       H.door(0, 0, .03, .045, 'mirror');      // the other one
       const dist = (dt, px, py) => Math.hypot(px - dt.p[0] * innerWidth, py - dt.p[1] * innerHeight);
       H.on(stage, 'pointerdown', e => {
+        if (locked) return;
         for (const dt of dots) if (dist(dt, e.clientX, e.clientY) < 16 + dt.near * 34) { m.dot = spot(); H.save(); return H.go(dt.to) }
         press = { x: e.clientX, y: e.clientY, t: 0 };
       });
@@ -38,7 +65,7 @@
         const sp = Math.min(1, P.speed / 30), n = 20 + sp * 500 | 0;
         for (let i = 0; i < n; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * .12 * (.15 + sp)})`; x.fillRect(Math.random() * W, Math.random() * Hh, d, d) }
         near = 0;
-        for (const dot of dots) {
+        for (const dot of locked ? [] : dots) {
           const dd = dist(dot, P.x, P.y);
           dot.near += ((dd < 170 ? 1 - dd / 170 : 0) - dot.near) * Math.min(1, dt * 2); near = Math.max(near, dot.near);
           const a = Math.random() < .03 + dot.near * .6 ? .9 : dot.near * .35;
