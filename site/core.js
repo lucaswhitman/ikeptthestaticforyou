@@ -12,6 +12,12 @@ const M = H.mem;
 M.visits = (M.visits || 0) + 1; M.first = M.first || Date.now(); M.prev = M.last || 0; M.last = Date.now();
 M.seen = M.seen || {}; M.lost = M.lost || []; M.lastPos = M.lastPos || {}; M.travel = M.travel || 0; M.touches = M.touches || 0;
 H.save = () => { try { localStorage.setItem(KEY, JSON.stringify(M)) } catch (e) {} };
+// what the house remembers of you, to be said back sideways
+H.phrase = () => {   // one short line from something you wrote in the letters
+  const ls = (M.letters || []).flatMap(l => l.t.split(/(?<=[.!?\n])\s*/)).map(x => x.trim().replace(/^dear\b[^,\n]*,?\s*/i, '')).filter(x => x.length > 6 && x.length < 70);
+  return ls.length ? H.pick(ls) : null;
+};
+H.away = () => M.prev ? Date.now() - M.prev : 0;
 H.lose = (kind, text, from) => {
   M.lost.push({ k: kind, t: String(text).slice(0, 140), f: from ?? H.curName, at: Date.now() });
   if (M.lost.length > 60) M.lost.splice(0, M.lost.length - 60);

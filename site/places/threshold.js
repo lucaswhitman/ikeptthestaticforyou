@@ -19,8 +19,10 @@
         const to = H.fresh(POOL.filter(q => !dots.some(d => d.to === q)));
         dots.push({ p: spot(), to, col: hex(H.places[to].color), near: 0 });
       }
-      if (m.visits > 2) H.after(9000 + Math.random() * 9000, () => {
-        line = { t: H.pick(LINES.concat([m.visits + ' times now'], m.bottomed ? ['you went all the way down', 'you came back up different', 'the well remembers you'] : [])), x: .15 + Math.random() * .6, y: .15 + Math.random() * .7, life: 0 };
+      const away = H.away() > 36e5 ? H.ago(m.prev).replace(' ago', '') : null, ph = H.phrase();
+      const MEM = (away ? ['you were gone ' + away, 'i kept the static for you', away + '. the light stayed on'] : []).concat(ph ? ['\u201c' + ph + '\u201d \u2014 you wrote that', 'i read your letter'] : []);
+      if (m.visits > 2 || away) H.after((away ? 3000 : 9000) + Math.random() * 6000, () => {
+        line = { t: away && Math.random() < .7 ? H.pick(MEM) : H.pick(LINES.concat([m.visits + ' times now'], MEM, m.bottomed ? ['you went all the way down', 'you came back up different', 'the well remembers you'] : [])), x: .15 + Math.random() * .6, y: .15 + Math.random() * .7, life: 0 };
       });
       H.door(.97, .955, .03, .045, 'index');  // the corner nobody checks
       H.door(0, 0, .03, .045, 'mirror');      // the other one
@@ -55,7 +57,7 @@
         if (line) {
           line.life += dt; const la = Math.min(1, line.life / 3, (14 - line.life) / 3);
           if (la <= 0) line = null;
-          else { x.font = `italic ${13 * d}px Georgia`; x.fillStyle = `rgba(170,170,170,${la * .4})`; x.fillText(line.t, line.x * W, line.y * Hh) }
+          else { x.font = `italic ${13 * d}px Georgia`; x.fillStyle = `rgba(170,170,170,${la * .4})`; x.fillText(line.t, line.x * W, line.y * Hh, W * (.96 - line.x)) }
         }
         if (s) { const t = H.ac.currentTime; s.g.gain.setTargetAtTime(.05 + near * .14, t, .3); s.f.frequency.setTargetAtTime(180 + near * 900 + sp * 700, t, .2) }
       });

@@ -22,7 +22,19 @@
       const bird = H.el('canvas', 'position:absolute;inset:0;pointer-events:none;width:100%;height:100%', root);
       H.after(500, () => paper.focus());
       paper.oninput = () => { send.style.color = paper.value.trim().length > 3 ? 'rgba(240,225,200,.7)' : 'rgba(240,225,200,0)'; if (s && Math.random() < .5) H.thud(2400 + Math.random() * 800, .03, .08) };
-      drawer.onclick = () => { list.style.display = 'block'; list.innerHTML = ''; m.letters.slice().reverse().forEach(l => { const p = document.createElement('p'); p.style.cssText = 'border-bottom:1px solid rgba(0,0,0,.1);padding-bottom:14px;white-space:pre-wrap'; p.textContent = l.t; const dt = document.createElement('div'); dt.style.cssText = 'font:11px Georgia;color:#8a7a60;margin-top:6px'; dt.textContent = 'written ' + H.ago(l.at) + ', never sent'; p.appendChild(dt); list.appendChild(p) }) };
+      drawer.onclick = () => { list.style.display = 'block'; list.innerHTML = '';
+        const words = m.letters.flatMap(l => l.t.toLowerCase().match(/[a-z\u2019']+/g) || []);
+        if (m.letters.length > 1 && words.length > 12) {   // one letter in the drawer that nobody wrote
+          // walk your own word pairs: it sounds like you, and then it doesn't
+          const r = H.rng(H.hash(words.join('') + new Date().toDateString())), nx = {};
+          words.forEach((w, k) => { if (words[k + 1]) (nx[w] = nx[w] || []).push(words[k + 1]) });
+          let w = H.pick(words, r); const g = [w];
+          for (let k = 0; k < 16 + (r() * 14 | 0); k++) { w = nx[w] && r() > .12 ? H.pick(nx[w], r) : H.pick(words, r); g.push(w) }
+          const p = document.createElement('p'); p.style.cssText = 'border-bottom:1px solid rgba(0,0,0,.1);padding-bottom:14px;white-space:pre-wrap;opacity:.8;transform:rotate(.6deg)';
+          p.textContent = 'dear you,\n' + g.join(' ') + '.';
+          const dt = document.createElement('div'); dt.style.cssText = 'font:11px Georgia;color:#8a7a60;margin-top:6px'; dt.textContent = 'written tomorrow. not by you.'; p.appendChild(dt); list.appendChild(p);
+        }
+        m.letters.slice().reverse().forEach(l => { const p = document.createElement('p'); p.style.cssText = 'border-bottom:1px solid rgba(0,0,0,.1);padding-bottom:14px;white-space:pre-wrap'; p.textContent = l.t; const dt = document.createElement('div'); dt.style.cssText = 'font:11px Georgia;color:#8a7a60;margin-top:6px'; dt.textContent = 'written ' + H.ago(l.at) + ', never sent'; p.appendChild(dt); list.appendChild(p) }) };
       list.onclick = () => { list.style.display = 'none' };
       let flying = null, gone = false;
       paper.onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send.onclick() } };

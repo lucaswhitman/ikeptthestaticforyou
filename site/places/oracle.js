@@ -113,7 +113,7 @@ void main(){
     fav() { H.favicon(f => { f.fillStyle = '#000'; f.fillRect(0, 0, 32, 32); f.fillStyle = '#c90'; f.beginPath(); f.arc(16, 16, 9, 0, 7); f.fill(); f.fillStyle = '#000'; f.beginPath(); f.arc(16, 16, 4, 0, 7); f.fill() }) },
     enter() {
       s = null;
-      const g = H.shader(FRAG, { scale: .8 });
+      const g = H.shader(FRAG, { scale: .8 }), m = H.mem;
       const box = H.el('div', 'display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:9vh;box-sizing:border-box;pointer-events:none');
       const ans = H.el('div', 'font:italic 19px Georgia;color:rgba(230,210,255,0);transition:color 2.5s;text-align:center;max-width:80vw;min-height:1.5em;margin-bottom:22px;pointer-events:auto;text-shadow:0 0 18px #000', box);
       const inp = H.el('input', 'pointer-events:auto;background:transparent;border:0;border-bottom:1px solid rgba(200,180,255,.15);outline:0;color:#bba8dd;font:15px Georgia;text-align:center;width:min(480px,80vw);padding:6px', box);
@@ -129,7 +129,11 @@ void main(){
         const a = H.pick(A, r).replace('{p}', p);
         st.closing = 1.6; ans.style.color = 'rgba(230,210,255,0)';
         H.after(1600, () => {
-          ans.innerHTML = a.replace(p, `<span data-go="${PL[p]}" style="border-bottom:1px solid rgba(220,190,255,.5);cursor:default">${p}</span>`);
+          m.asked = m.asked || []; const ql = q.toLowerCase(), before = m.asked.find(x => x.q === ql), other = m.asked.filter(x => x.q !== ql);
+          const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+          const mem = before ? `you asked me that ${H.ago(before.at)}. i have not changed.` : other.length && Math.random() < .18 ? `you once asked me \u201c${esc(H.pick(other).q)}\u201d. you already knew.` : '';
+          if (!before) { m.asked.push({ q: ql, at: Date.now() }); if (m.asked.length > 30) m.asked.shift(); H.save() }
+          ans.innerHTML = (mem ? `<div style="font-size:13px;opacity:.55;margin-bottom:8px">${mem}</div>` : '') + a.replace(p, `<span data-go="${PL[p]}" style="border-bottom:1px solid rgba(220,190,255,.5);cursor:default">${p}</span>`);
           ans.style.color = 'rgba(230,210,255,.85)'; st.dil = .075;
           H.lose('asked', `${q} \u2014 \u201c${a}\u201d`, 'oracle');
           if (s) {   // its own recorded voice, slowed so it sits low and strange; the browser's whisper if not recorded

@@ -130,7 +130,10 @@ void main(){
       const inBox = (px, py, a, b, pad = 6) => { const [x0, y0] = proj(a), [x1, y1] = proj(b); return px > Math.min(x0, x1) - pad && px < Math.max(x0, x1) + pad && py > Math.min(y0, y1) - pad && py < Math.max(y0, y1) + pad };
       const HOT = { phone: [[-2.76, 1.48, 3.9], [-2.54, 1.12, 3.9]], note: [[1.58, 1.47, 3.24], [1.81, 1.27, 3.24]], fridge: [[1.4, 1.85, 3.26], [2.2, 0, 3.26]], win: [[-1.1, 2, 4], [.6, 1.1, 4]], clock: [[.83, 2.37, 4], [1.17, 2.03, 4]], cup: [[.38, 1.07, 3.48], [.52, .93, 3.48]], door: [[2.32, 2.1, 4], [2.88, 0, 4]] };
       const note = H.el('div', 'position:absolute;inset:auto;padding:14px 18px;background:#f4e48c;color:#4a3a1a;font:italic 15px/1.6 Georgia;box-shadow:0 8px 24px rgba(0,0,0,.5);transform:rotate(-3deg);opacity:0;transition:opacity .4s;pointer-events:none');
-      note.innerHTML = 'dinner\u2019s in the oven.<br>don\u2019t wait up.<br>love you \u2014 m';
+      const ph = H.phrase(), esc = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+      note.innerHTML = ph && Math.random() < .45   // she found your letter
+        ? `\u201c${esc(ph)}\u201d<br>i found this.<br>i\u2019m not angry. \u2014 m`
+        : 'dinner\u2019s in the oven.<br>don\u2019t wait up.<br>love you \u2014 m';
       const thought = H.el('div', 'position:absolute;inset:auto 0 7vh 0;text-align:center;font:italic 15px Georgia;color:rgba(255,225,190,0);transition:color 2s;pointer-events:none;text-shadow:0 0 10px #000');
       H.on(stage, 'pointerdown', e => {
         const px = e.clientX, py = e.clientY, night = st.min > 21 * 60 + 15;
