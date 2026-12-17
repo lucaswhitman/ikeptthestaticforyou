@@ -45,10 +45,13 @@ vec2 map(vec3 p){return U(U(vec2(p.y,4.),sheet(p)),furn(p));}
 vec3 nor(vec3 p){vec2 e=vec2(.0015,0);return normalize(vec3(map(p+e.xyy).x-map(p-e.xyy).x,map(p+e.yxy).x-map(p-e.yxy).x,map(p+e.yyx).x-map(p-e.yyx).x));}
 // prints
 vec3 quilt(vec2 q){vec2 c=floor(q*3.),f=fract(q*3.);float k=h(c);
-  vec3 a=k<.25?vec3(.75,.3,.25):k<.5?vec3(.3,.45,.65):k<.75?vec3(.85,.7,.35):vec3(.45,.6,.4);
+  vec3 a=k<.25?vec3(.78,.47,.42):k<.5?vec3(.45,.54,.66):k<.75?vec3(.86,.75,.5):vec3(.58,.66,.52);   // washed many times
   float pat=k<.33?step(.5,fract((f.x+f.y)*6.)):k<.66?step(length(fract(f*5.)-.5),.2):step(.5,fract(f.y*7.));
-  a=mix(a,a*.55+vec3(.4,.38,.34)*.45,pat*.6);
-  float seam=step(.47,max(abs(f.x-.5),abs(f.y-.5)));return mix(a,vec3(.25,.2,.18),seam*.7);}
+  a=mix(a,a*.7+vec3(.5,.47,.42)*.3,pat*.45);
+  a*=.9+.1*sin(q.x*420.)*sin(q.y*420.)+.06*(vn(q*40.)-.5);                                  // the weave
+  float e=max(abs(f.x-.5),abs(f.y-.5));a*=.86+.14*smoothstep(.5,.3,e);                          // puffed between seams
+  float stitch=step(.42,e)*step(e,.445)*step(.5,fract((f.x+f.y)*18.));a=mix(a,vec3(.92,.88,.8),stitch*.5);
+  float seam=smoothstep(.475,.49,e);return mix(a,vec3(.32,.26,.22),seam*.55);}
 vec3 starsheet(vec2 q){vec3 a=vec3(.28,.33,.62);vec2 c=floor(q*4.),f=fract(q*4.)-.5;float k=h(c);vec2 o=(vec2(h(c+3.),h(c+7.))-.5)*.4;
   vec2 d=f-o;float ang=atan(d.y,d.x),r=length(d);float st=r-.09*(.6+.4*cos(ang*5.+k*6.));
   if(k>.75){float mo=max(length(d)-.13,-(length(d-vec2(.06,.03))-.11));a=mix(a,vec3(.95,.85,.45),step(mo,0.));}
@@ -112,21 +115,22 @@ void main(){
   // through the fabric
   if(sss>0.){vec3 o=outside(p);float thin=.55+.45*vn(p.xz*7.+p.y*3.);
     if(m==2.){float hd=hand(vec2(p.x,p.y));o*=1.-.85*GH*smoothstep(.02,-.01,hd);}
-    trans=o*alb*alb*sss*thin*2.;
+    trans=o*mix(alb,alb*alb,.45)*sss*thin*2.5;
     trans*=.55+.45*smoothstep(-.6,.6,dot(n,normalize(vec3(-.3,1.,.2))));}
   // light inside: the glow of all that fabric, and the flashlight
-  vec3 glow=(DAY>.5?vec3(1.,.8,.58)*.13:vec3(.75,.45,.3)*.07)*(1.+CALL*.3);
+  vec3 glow=(DAY>.5?vec3(1.,.78,.6)*.17:vec3(.75,.45,.3)*.08)*(1.+CALL*.3);   // everything in here is lit by fabric
   float ao=0.;for(int j=1;j<5;j++){float s2=float(j)*.06;ao+=(s2-map(p+n*s2).x)/s2;}ao=clamp(1.-ao*.2,0.,1.);
   float psh;float bm=beam(p,psh);vec3 ld=LO-p;float dl=length(ld);
   vec3 fl=vec3(1.,.86,.62)*bm*psh*max(dot(n,ld/dl),0.)*5.5/(1.+dl*dl*.45);
   col=alb*(glow*(.6+.4*n.y*.5+.2)*ao+fl)+trans;
   if(m==12.)col+=vec3(1.)*pow(max(dot(reflect(rd,n),normalize(LO-p)),0.),60.)*bm*2.;
   col+=alb*glow*.15*(1.-ao);
+  col+=trans*.08;   // a little bloom where light comes through
   }
   // dust in the beam
   float vs=0.;for(int i=0;i<28;i++){float tt=(float(i)+h(gl_FragCoord.xy+T))/28.*min(t,3.5);vec3 q=ro+rd*tt;float sh;float b=beam(q,sh);vs+=b*sh*(.4+.6*vn(q.xy*14.+q.z*9.+T*.3));}
   col+=vec3(1.,.88,.65)*vs/28.*min(t,3.5)*.09;
-  col=col/(1.+col*.35);col=pow(col,vec3(.9));
+  col=col/(1.+col*.4);col=pow(col,vec3(.9));col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,.9);
   col*=vec3(1.04,.99,.92);
   col+=(h(gl_FragCoord.xy+fract(T*7.))-.5)*.035;
   col*=1.-.5*dot(uv,uv);
