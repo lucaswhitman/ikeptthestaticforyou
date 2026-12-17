@@ -40,7 +40,7 @@ void main(){
       const wake = () => {
         if (broken || performance.now() - t0 < 2000) return; broken = true;
         H.lose('broke', 'you moved, and the stillness ended', 'stillness');
-        H.go(late ? H.fresh(['cathedral', 'orbit', 'pool', 'attic']) : H.prevPath || '');   // stay long enough and waking leads somewhere else
+        H.go(late ? H.fresh(['cathedral', 'orbit', 'pool', 'attic', 'index', 'oracle', 'fever']) : H.prevPath || '');   // stay long enough and waking leads somewhere else
       };
       H.on(window, 'pointermove', e => { if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) wake() });
       H.on(window, 'keydown', wake); H.on(window, 'wheel', wake);   // a press held without moving is allowed: it deepens the stillness

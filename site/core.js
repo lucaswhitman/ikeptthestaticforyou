@@ -183,7 +183,10 @@ H.place = (name, def) => { H.places[name] = def };
 // doors sometimes slip: you meant to go one place and wake in another. exact=true for deliberate travel (typing, the console).
 const NOSLIP = ['', 'stillness', 'under', 'nowhere', 'well'];
 H.go = (path, exact) => {
-  if (!exact && path in H.places && !NOSLIP.includes(path) && Math.random() < .07) {
+  // doors slip more the more worn their destination is: a place you keep returning to starts sending you elsewhere
+  const vals = Object.values(M.seen), avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+  const slip = .07 + H.clamp(((M.seen[path] || 0) - avg) * .06, 0, .4);
+  if (!exact && path in H.places && !NOSLIP.includes(path) && Math.random() < slip) {
     path = H.fresh(Object.keys(H.places).filter(p => !NOSLIP.includes(p) && p !== path && p !== H.curName)); H.slipped = true;
   }
   location.hash = '#/' + path;
