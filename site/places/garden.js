@@ -3,6 +3,38 @@
   let s = null;
   const PENTA = [0, 3, 5, 7, 10, 12, 15, 17, 19];
   const rr = n => { const v = Math.sin(n) * 43758.5453; return v - Math.floor(v) };
+  const FRAG = `
+uniform float HL;
+float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n2(p);p*=2.03;a*=.5;}return s;}
+void main(){
+  vec2 q=gl_FragCoord.xy/R;float as=R.x/R.y;
+  vec3 top=mix(vec3(.56,.54,.53),vec3(.78,.7,.8),HL),hor=mix(vec3(.78,.72,.62),vec3(1.,.86,.72),HL);
+  vec3 col=mix(hor,top,smoothstep(.15,1.,q.y));
+  vec2 sp=vec2(.24,.7);vec2 dv=(q-sp)*vec2(as,1.);float d=length(dv);
+  vec3 sun=mix(vec3(1.,.92,.8),vec3(1.,.82,.6),HL);
+  col+=sun*(exp(-d*3.5)*.45+exp(-d*14.)*.4+smoothstep(.045,.035,d)*.5);
+  float a=atan(dv.y,dv.x);col+=sun*.1*pow(n2(vec2(a*9.,T*.04)),3.)*exp(-d*1.2)*HL;
+  float cl=fbm(vec2(q.x*2.5+T*.004,q.y*5.));col=mix(col,col*1.05+.04,smoothstep(.55,.8,cl)*smoothstep(.4,.9,q.y)*.6);
+  float g0=.2+.004*sin(q.x*40.);
+  float r1=g0+.1+.11*fbm(vec2(q.x*1.6*as+1.3,1.))+.03*sin(q.x*as*2.1+1.);
+  float r2=g0+.045+.05*fbm(vec2(q.x*5.*as+7.,2.))+.045*pow(smoothstep(.35,.85,fbm(vec2(q.x*14.*as,4.))),1.5);
+  vec3 far=mix(hor,mix(vec3(.62,.58,.6),vec3(.72,.62,.75),HL),.45);
+  vec3 near=mix(mix(vec3(.5,.47,.4),vec3(.52,.58,.45),HL),hor,.35);
+  col=mix(col,far*(.97+.03*n2(q*200.)),smoothstep(r1+.002,r1-.002,q.y));
+  col=mix(col,near*(.95+.05*n2(q*vec2(300.,80.))),smoothstep(r2+.002,r2-.002,q.y));
+  if(q.y<g0){float gy=q.y/g0;vec3 gt=mix(vec3(.6,.55,.42),vec3(.66,.7,.46),HL),gb=mix(vec3(.32,.28,.2),vec3(.3,.38,.22),HL);
+    col=mix(gb,gt,pow(gy,.7))*(.85+.25*n2(q*vec2(500.,90.)))*(.92+.08*n2(q*vec2(40.,8.)));
+    col=mix(col,hor,smoothstep(.75,1.,gy)*.3);}
+  col=mix(col,hor,smoothstep(.07,0.,abs(q.y-g0-.03))*.25);
+  for(int l=0;l<3;l++){float fl=float(l);vec2 g=q*vec2(as,1.)*(9.+fl*7.)+vec2(T*.03*(1.+fl),T*(.02+fl*.012))+fl*17.;vec2 id=floor(g);
+    if(h2(id)>.86){vec2 o=vec2(h2(id+1.),h2(id+2.))-.5;float pd=length(fract(g)-.5-o*.5);col+=sun*.35*smoothstep(.09-fl*.02,.0,pd)*(.4+.6*sin(T*.8+h2(id)*30.))*HL;}}
+  col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,.55+.45*HL);
+  col+=(h2(gl_FragCoord.xy+fract(T*7.))-.5)*.035;
+  col*=1.-.3*pow(length(q-.5),2.);
+  gl_FragColor=vec4(col,1.);
+}`;
   H.place('garden', {
     title: 'the garden', color: '#d9b8c4', wet: .7,
     enter() {
@@ -12,7 +44,9 @@
       if (g.left) { away = (now - g.left) / 864e5; g.health = Math.max(0, g.health - away * .9) }
       if (!g.plants.length) for (let i = 0; i < 3; i++) g.plants.push({ x: .2 + i * .3 + Math.random() * .1, s: Math.random() * 1e6 | 0, gr: .7 });
       if (m.seed) { g.plants.push({ x: .15 + Math.random() * .7, s: Math.random() * 1e6 | 0, gr: 0, glow: 1 }); m.seed = 0 }
+      const bg = H.shader(FRAG, { scale: .6 });
       const cv = H.canvas2d(), x = cv.x, petals = [];
+      const blades = [...Array(760)].map((_, i) => ({ x: rr(i * 7.1), h: 5 + rr(i * 3.3) * rr(i * 1.9) * 30, hue: rr(i * 9.7), ph: rr(i * 2.9) * 6, front: rr(i * 5.5) < .45 }));
       let tips = [], t = 0, msg = away > 1 ? { t: 'you were gone ' + Math.round(away) + ' days', life: 0 } : null;
       const gy = () => cv.h * .8;
       H.door(.86, .775, .06, .05, 'rooms');   // a hollow in the ground
@@ -36,9 +70,15 @@
         if (dd < 150) a += Math.sign(dx) * (1 - dd / 150) * .22;          // they flinch from you
         a += Math.sign(a || 1) * (1 - hl) * .12 * dep;                      // and droop when neglected
         const L = len * grow, nx = px + Math.sin(a) * L, ny = py - Math.cos(a) * L;
-        x.strokeStyle = `hsla(${95 - dep * 7 - (1 - hl) * 50},${15 + 40 * hl}%,${30 + dep * 5 + (1 - hl) * 25}%,.9)`;
-        x.lineWidth = Math.max(1, (7 - dep) * 1.3 * cv.dpr * Math.min(1, p.gr * 1.6));
-        x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke();
+        x.strokeStyle = `hsla(${95 - dep * 7 - (1 - hl) * 50},${15 + 40 * hl}%,${24 + dep * 6 + (1 - hl) * 25}%,.95)`;
+        x.lineWidth = Math.max(.8, (7 - dep) * 1.15 * cv.dpr * Math.min(1, p.gr * 1.6));
+        const bend = Math.sin(id * 1.3) * L * .12;
+        x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo((px + nx) / 2 + bend, (py + ny) / 2, nx, ny); x.stroke();
+        if (dep >= 1 && dep <= 4 && grow > .6 && rr(id * 2.7 + p.s) < .7) {   // a leaf
+          const side = rr(id * 4.1) < .5 ? -1 : 1, la = a + side * (.9 + rr(id) * .4) + (1 - hl) * side * .8, lx = (px + nx) / 2, ly = (py + ny) / 2, ll = (5 + rr(id * 6.3) * 6) * cv.dpr * grow;
+          x.fillStyle = `hsla(${100 - (1 - hl) * 55 + rr(id) * 15},${20 + 35 * hl}%,${32 + (1 - hl) * 22 + rr(id * 8) * 10}%,.85)`;
+          x.beginPath(); x.ellipse(lx + Math.sin(la) * ll * .6, ly - Math.cos(la) * ll * .6, ll * .3, ll * .7, la, 0, 7); x.fill();
+        }
         if (grow < 1 || dep >= 6) { tips.push({ x: nx, y: ny, p, dep }); return }
         const n = rr(id * 1.7 + p.s) < .3 ? 3 : 2;
         for (let i = 0; i < n; i++) branch(nx, ny, a + (rr(id * 3.1 + i + p.s) - .5) * 1.1 + (i - (n - 1) / 2) * .4, len * (.66 + rr(id * 5.3 + i) * .14), dep + 1, p, id * 4 + i + 1, hl);
@@ -46,13 +86,16 @@
       H.loop(dt => {
         t += dt; const W = cv.w, Hh = cv.h, d = cv.dpr, hl = g.health;
         g.health = Math.min(1, g.health + dt * .003);
-        const sky = x.createLinearGradient(0, 0, 0, Hh);
-        sky.addColorStop(0, `hsl(${330 - (1 - hl) * 300},${8 + 25 * hl}%,${78 + 10 * hl}%)`);
-        sky.addColorStop(1, `hsl(40,${10 + 25 * hl}%,${86 + 6 * hl}%)`);
-        x.fillStyle = sky; x.fillRect(0, 0, W, Hh);
-        x.fillStyle = `hsl(${90 - (1 - hl) * 60},${10 + 18 * hl}%,${70 + 8 * hl}%)`;
-        x.beginPath(); x.moveTo(0, Hh); for (let i = 0; i <= 20; i++) x.lineTo(i / 20 * W, gy() + Math.sin(i * .9 + 1) * 6 * d); x.lineTo(W, Hh); x.fill();
-        x.fillStyle = 'rgba(30,20,30,.75)'; x.beginPath(); x.ellipse(.89 * W, gy(), 22 * d, 6 * d, 0, 0, 7); x.fill();
+        bg?.draw({ HL: hl });
+        x.clearRect(0, 0, W, Hh); x.lineCap = 'round';
+        const hol = x.createRadialGradient(.89 * W, gy() + 2 * d, 0, .89 * W, gy() + 2 * d, 26 * d); hol.addColorStop(0, 'rgba(15,8,12,.95)'); hol.addColorStop(.6, 'rgba(30,18,20,.7)'); hol.addColorStop(1, 'rgba(40,30,30,0)');
+        x.fillStyle = hol; x.beginPath(); x.ellipse(.89 * W, gy() + 2 * d, 26 * d, 8 * d, 0, 0, 7); x.fill();
+        const grass = front => { for (const b of blades) { if (b.front !== front) continue;
+          const bx = b.x * W, by = gy() + (front ? 6 : 0) * d + Math.sin(b.x * 40) * 1.5 * d, dx = bx / d - P.x, fl = Math.abs(dx) < 90 && Math.abs(by / d - P.y) < 90 ? Math.sign(dx) * (1 - Math.abs(dx) / 90) * 8 : 0;
+          const sw = (Math.sin(t * 1.2 + b.x * 9 + b.ph) * 3 + fl + (1 - hl) * 4) * d, hh = b.h * d * (.5 + .5 * hl) * (front ? 1 : .8);
+          x.strokeStyle = `hsla(${(70 + b.hue * 40) - (1 - hl) * 35},${15 + 30 * hl}%,${(front ? 30 : 42) + b.hue * 15 + (1 - hl) * 15}%,${front ? .9 : .7})`; x.lineWidth = (1 + b.hue) * d;
+          x.beginPath(); x.moveTo(bx, by); x.quadraticCurveTo(bx + sw * .3, by - hh * .6, bx + sw, by - hh); x.stroke() } };
+        grass(false);
         tips = [];
         for (const p of g.plants) {
           const before = p.gr * 7 | 0;
@@ -64,8 +107,10 @@
           for (let i = n0; i < tips.length; i++) {
             const tp = tips[i]; if (!top || tp.y < top.y) top = tp;
             if (tp.dep >= 4 && p.gr > .6) {
-              x.fillStyle = `hsla(${(330 + p.s % 70) % 360},${55 * hl}%,${82 - (1 - hl) * 20}%,${.5 + .4 * hl})`;
-              x.beginPath(); x.arc(tp.x, tp.y, (2 + hl * 3) * d, 0, 7); x.fill();
+              const hu = (330 + p.s % 70) % 360, fr = (2.2 + hl * 3.2) * d * Math.min(1, (p.gr - .6) * 3), rot = p.s % 6 + tp.x * .01;
+              x.fillStyle = `hsla(${hu},${55 * hl + 10}%,${84 - (1 - hl) * 22}%,${.55 + .4 * hl})`;
+              for (let k = 0; k < 5; k++) { const pa = rot + k * 1.2566 + (1 - hl) * .5; x.beginPath(); x.ellipse(tp.x + Math.cos(pa) * fr * .7, tp.y + Math.sin(pa) * fr * .7 + (1 - hl) * fr * .6, fr * .62, fr * .38, pa, 0, 7); x.fill() }
+              x.fillStyle = `hsla(${45 - (1 - hl) * 20},${70 * hl + 10}%,${60 - (1 - hl) * 20}%,.95)`; x.beginPath(); x.arc(tp.x, tp.y, fr * .3, 0, 7); x.fill();
               if (Math.random() < dt * .04 * (1.2 - hl)) petals.push({ x: tp.x, y: tp.y, ph: Math.random() * 6, h: (330 + p.s % 70) % 360, life: 0 });
             }
           }
@@ -83,7 +128,9 @@
           const f = Math.abs(Math.sin(t * 25)) * 5 * d; x.fillStyle = 'rgba(120,105,90,.75)';
           x.beginPath(); x.ellipse(moth.x * W - f * .6, moth.y * Hh, f + d, 2 * d, .4, 0, 7); x.ellipse(moth.x * W + f * .6, moth.y * Hh, f + d, 2 * d, -.4, 0, 7); x.fill();
         }
-        x.fillStyle = 'rgba(255,250,245,.14)'; x.fillRect(0, 0, W, Hh);   // overexposed, like a photo left in the sun
+        grass(true);
+        const vg = x.createRadialGradient(W * .3, Hh * .35, Hh * .2, W * .5, Hh * .5, Math.max(W, Hh) * .8); vg.addColorStop(0, 'rgba(255,240,220,.06)'); vg.addColorStop(1, `rgba(${50 + (1 - hl) * 30},30,40,.28)`);
+        x.fillStyle = vg; x.fillRect(0, 0, W, Hh);
         x.font = `italic ${13 * d}px Georgia`; x.textAlign = 'center';
         if (hl < .15) { x.fillStyle = 'rgba(80,70,70,.35)'; x.fillText('it waited', W / 2, gy() + 40 * d) }
         if (msg) { msg.life += dt; const a = Math.min(1, msg.life / 2, (9 - msg.life) / 2); if (a <= 0) msg = null; else { x.fillStyle = `rgba(90,80,80,${a * .45})`; x.fillText(msg.t, W / 2, Hh * .3) } }
