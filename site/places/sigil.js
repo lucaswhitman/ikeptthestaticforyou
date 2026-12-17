@@ -43,16 +43,44 @@
       H.on(stage, 'pointerdown', e => { if (verdict) return; cur = [[e.clientX, e.clientY]]; strokes.push(cur); idle = 0 });
       H.on(window, 'pointermove', e => { if (cur) { cur.push([e.clientX, e.clientY]); idle = 0; if (s && Math.random() < .3) H.blip(600 + (1 - P.ny) * 900, .15, .01, 'triangle') } });
       H.on(window, 'pointerup', () => { cur = null });
+      let floor = null;
+      const paintFloor = (W, Hh, d) => {   // slate, chalk rings, runes: painted once
+        const c = document.createElement('canvas'); c.width = W; c.height = Hh; const g = c.getContext('2d');
+        const lw = Math.ceil(W / 6), lh = Math.ceil(Hh / 6), sm = document.createElement('canvas'); sm.width = lw; sm.height = lh;
+        const sg = sm.getContext('2d'), id = sg.createImageData(lw, lh), rnd = H.rng(7);
+        const val = (px, py, f) => { const ix = Math.floor(px * f), iy = Math.floor(py * f), fx = px * f - ix, fy = py * f - iy, h = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return v - Math.floor(v) }; const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy); return (h(ix, iy) * (1 - sx) + h(ix + 1, iy) * sx) * (1 - sy) + (h(ix, iy + 1) * (1 - sx) + h(ix + 1, iy + 1) * sx) * sy };
+        for (let yy = 0; yy < lh; yy++) for (let xx = 0; xx < lw; xx++) {
+          const n = val(xx, yy, .05) * .5 + val(xx, yy, .13) * .3 + val(xx, yy, .4) * .2, vein = Math.pow(1 - Math.abs(Math.sin((xx * .03 + yy * .05 + val(xx, yy, .03) * 6))), 18);
+          const o = (yy * lw + xx) * 4, v = 14 + n * 22 + vein * 14 + rnd() * 5; id.data[o] = v * .95; id.data[o + 1] = v * .85; id.data[o + 2] = v * 1.15; id.data[o + 3] = 255 }
+        sg.putImageData(id, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(sm, 0, 0, W, Hh);
+        const vg = g.createRadialGradient(W / 2, Hh / 2, 0, W / 2, Hh / 2, Math.max(W, Hh) * .7); vg.addColorStop(0, 'rgba(60,30,80,.15)'); vg.addColorStop(1, 'rgba(0,0,0,.75)'); g.fillStyle = vg; g.fillRect(0, 0, W, Hh);
+        const R0 = Math.min(W, Hh) * .38, chalk = (r, a) => { for (let k = 0; k < 900; k++) { const an = k / 900 * 6.2832, j = (rnd() - .5) * 2.5 * d; g.strokeStyle = `rgba(225,215,240,${a * (.4 + rnd() * .6)})`; g.lineWidth = (.6 + rnd() * 1.4) * d; g.beginPath(); g.arc(W / 2, Hh / 2, r + j, an, an + .012); g.stroke() } };
+        chalk(R0, .22); chalk(R0 * 1.09, .18); chalk(R0 * .97, .08);
+        for (let k = 0; k < 40; k++) {   // runes between the rings
+          const an = k / 40 * 6.2832, rx = W / 2 + Math.cos(an) * R0 * 1.045, ry = Hh / 2 + Math.sin(an) * R0 * 1.045, sz = R0 * .028;
+          g.save(); g.translate(rx, ry); g.rotate(an + 1.5708); g.strokeStyle = 'rgba(225,215,240,.2)'; g.lineWidth = 1.1 * d; g.beginPath();
+          const nseg = 2 + (rnd() * 3 | 0); for (let q = 0; q < nseg; q++) { const p0 = [(rnd() - .5) * 2, (rnd() - .5) * 2], p1 = [(rnd() - .5) * 2, (rnd() - .5) * 2]; g.moveTo(p0[0] * sz, p0[1] * sz); if (rnd() < .3) g.arc(p0[0] * sz, p0[1] * sz, sz * .5, 0, 3.14); else g.lineTo(p1[0] * sz, p1[1] * sz) }
+          g.stroke(); g.restore();
+        }
+        return c;
+      };
       const path = (pts, k) => { x.beginPath(); pts.forEach(([px, py], i) => i ? x.lineTo(px * k, py * k) : x.moveTo(px * k, py * k)); x.stroke() };
       H.loop((dt, now) => {
         const W = cv.w, Hh = cv.h, d = cv.dpr;
-        const bg = x.createRadialGradient(W / 2, Hh / 2, 0, W / 2, Hh / 2, Math.max(W, Hh) * .7);
-        bg.addColorStop(0, '#1c1028'); bg.addColorStop(1, '#06030a'); x.fillStyle = bg; x.fillRect(0, 0, W, Hh);
+        if (!floor || floor.width !== W || floor.height !== Hh) floor = paintFloor(W, Hh, d);
+        x.drawImage(floor, 0, 0);
         x.lineCap = x.lineJoin = 'round';
-        x.strokeStyle = 'rgba(176,112,255,.07)'; x.lineWidth = 2 * d;
+        x.strokeStyle = 'rgba(210,200,230,.06)'; x.lineWidth = 2 * d;
         for (const o of old) for (const p of o.s) path(p.map(([a, b]) => [a * innerWidth, b * innerHeight]), d);
-        // a faint circle of salt, so it feels like a place for this
-        x.strokeStyle = 'rgba(220,200,255,.06)'; x.lineWidth = d; x.beginPath(); x.arc(W / 2, Hh / 2, Math.min(W, Hh) * .38, 0, 7); x.stroke();
+        // seven candles around the circle
+        const R0 = Math.min(W, Hh) * .38;
+        for (let k = 0; k < 7; k++) {
+          const an = k / 7 * 6.2832 - 1.5708, cx = W / 2 + Math.cos(an) * R0 * 1.2, cy = Hh / 2 + Math.sin(an) * R0 * 1.2, f = .8 + .2 * Math.sin(now * 9 + k * 2) + Math.random() * .08;
+          const gl = x.createRadialGradient(cx, cy, 0, cx, cy, 90 * d * f); gl.addColorStop(0, `rgba(255,170,80,${.16 * f})`); gl.addColorStop(1, 'rgba(255,120,40,0)');
+          x.fillStyle = gl; x.beginPath(); x.arc(cx, cy, 90 * d * f, 0, 7); x.fill();
+          x.fillStyle = '#d8cbb0'; x.fillRect(cx - 3 * d, cy - 2 * d, 6 * d, 14 * d);
+          x.fillStyle = `rgba(255,${190 + f * 40},120,.95)`; x.beginPath(); x.ellipse(cx + Math.sin(now * 5 + k) * d, cy - 6 * d, 2.2 * d, 5 * d * f, 0, 0, 7); x.fill();
+        }
         if (!cur && strokes.length && !verdict) { idle += dt; if (idle > 1.3) {
           verdict = read(strokes) || 'scrawl';
           m.sigils.push({ s: strokes.map(p => p.filter((_, i) => i % 3 === 0).map(([a, b]) => [+(a / innerWidth).toFixed(3), +(b / innerHeight).toFixed(3)])), k: verdict });
