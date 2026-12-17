@@ -119,25 +119,42 @@ void main(){
       const inp = H.el('input', 'pointer-events:auto;background:transparent;border:0;border-bottom:1px solid rgba(200,180,255,.15);outline:0;color:#bba8dd;font:15px Georgia;text-align:center;width:min(480px,80vw);padding:6px', box);
       inp.placeholder = ''; inp.maxLength = 120; inp.autocomplete = 'off';
       H.after(400, () => inp.focus());
+      // it tells you what it wants, once, quietly; and there is always a way to look away
+      ans.textContent = H.pick(['ask.', 'ask me something.', 'you may ask one thing. then another.']);
+      H.after(1500, () => { if (!st.asked) ans.style.color = 'rgba(230,210,255,.45)' });
+      const away = H.el('div', 'margin-top:26px;font:italic 12px Georgia;letter-spacing:.12em;color:rgba(200,180,255,0);transition:color 4s;pointer-events:auto;cursor:pointer', box);
+      away.textContent = 'look away';
+      H.after(9000, () => { away.style.color = 'rgba(200,180,255,.32)' });
+      away.onmouseenter = () => { away.style.color = 'rgba(220,200,255,.8)' }; away.onmouseleave = () => { away.style.color = 'rgba(200,180,255,.32)' };
+      away.onclick = () => { st.closing = 9; H.after(900, () => H.go(H.fresh(Object.values(PL)))) };
+      H.on(window, 'keydown', e => { if (e.key === 'Escape') away.onclick() });
+      // it only answers questions. tell it something and it just looks at you
+      const QW = /^(who|what|when|where|why|how|which|whose|whom|is|are|am|was|were|do|does|did|will|would|should|shall|can|could|may|might|must|have|has|had|if|tell me|should i)\b/i;
+      const NOT = ['that is not a question.', 'ask.', 'i only answer questions.', 'you are telling me. i already know.', 'say it like you want to know.', 'mm.', 'and?'];
       H.on(stage, 'pointerdown', e => { if (e.target !== inp && !e.target.dataset?.go) setTimeout(() => inp.focus(), 0) });
       ans.onclick = e => { const d = e.target.dataset?.go; if (d) H.go(d) };
       const st = { lid: 1, blinkT: 2, dil: .1, look: [0, 0], sac: [0, 0], sacT: .5, closing: 0, t: 0 };
       inp.onkeydown = e => {
         if (e.key !== 'Enter') { st.dil = Math.min(.2, st.dil + .006); return }   // it widens as you type
-        const q = inp.value.trim(); if (!q) return; inp.value = '';
+        const q = inp.value.trim(); if (!q) return; inp.value = ''; st.asked = 1;
+        if (!q.endsWith('?') && !QW.test(q)) {   // not a question: no answer, just a long look
+          ans.style.color = 'rgba(230,210,255,0)'; st.dil = .16;
+          H.after(900, () => { ans.textContent = H.pick(NOT); ans.style.color = 'rgba(230,210,255,.5)' });
+          return;
+        }
         const r = H.rng(H.hash(q.toLowerCase())), p = H.pick(Object.keys(PL), r);
-        const a = H.pick(A, r).replace('{p}', p);
+        const tpl = H.pick(A, r), a = tpl.replace('{p}', p);
         st.closing = 1.6; ans.style.color = 'rgba(230,210,255,0)';
         H.after(1600, () => {
           m.asked = m.asked || []; const ql = q.toLowerCase(), before = m.asked.find(x => x.q === ql), other = m.asked.filter(x => x.q !== ql);
           const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
           const mem = before ? `you asked me that ${H.ago(before.at)}. i have not changed.` : other.length && Math.random() < .18 ? `you once asked me \u201c${esc(H.pick(other).q)}\u201d. you already knew.` : '';
           if (!before) { m.asked.push({ q: ql, at: Date.now() }); if (m.asked.length > 30) m.asked.shift(); H.save() }
-          ans.innerHTML = (mem ? `<div style="font-size:13px;opacity:.55;margin-bottom:8px">${mem}</div>` : '') + a.replace(p, `<span data-go="${PL[p]}" style="border-bottom:1px solid rgba(220,190,255,.5);cursor:default">${p}</span>`);
+          ans.innerHTML = (mem ? `<div style="font-size:13px;opacity:.55;margin-bottom:8px">${mem}</div>` : '') + a.replace(p, `<span data-go="${PL[p]}" style="border-bottom:1px solid rgba(220,190,255,.6);cursor:pointer" onmouseenter="this.style.color='#fff'" onmouseleave="this.style.color=''">${p}</span>`);
           ans.style.color = 'rgba(230,210,255,.85)'; st.dil = .075;
           H.lose('asked', `${q} \u2014 \u201c${a}\u201d`, 'oracle');
           if (s) {   // its own recorded voice, slowed so it sits low and strange; the browser's whisper if not recorded
-            const ai = A.indexOf(H.pick(A, H.rng(H.hash(q.toLowerCase())))), name = A[ai].includes('{p}') ? `oracle_${ai}_${PL[p]}` : `oracle_${ai}`;
+            const ai = A.indexOf(tpl), name = A[ai].includes('{p}') ? `oracle_${ai}_${PL[p]}` : `oracle_${ai}`;
             const v = H.clip(name, .9, false, () => H.say(a, .3, .55, .5, ['Whisper', 'Samantha (Enhanced)']));
             if (v) { v.preservesPitch = false; v.playbackRate = .86 }
           }

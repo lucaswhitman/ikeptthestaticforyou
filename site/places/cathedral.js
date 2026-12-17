@@ -3,7 +3,7 @@
 {
   let s = null;
   const FRAG = `
-uniform float Z,YAW,PITCH,GLOW;
+uniform float Z,YAW,PITCH,GLOW,PK,FL;
 #define VS 8.5
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -75,20 +75,22 @@ void main(){
   rd.yz*=rot(PITCH);rd.xz*=rot(YAW);
   float t=0.;vec2 hm;
   for(int i=0;i<130;i++){hm=map(ro+rd*t);if(abs(hm.x)<.0015*t||t>80.)break;t+=hm.x*.9;}
-  vec3 p=ro+rd*t,n=nor(p),alb=vec3(.62,.58,.52),emit=vec3(0);float m=hm.y,spec=0.;
+  vec3 p=ro+rd*t,n=nor(p),alb=vec3(.62,.58,.52),emit=vec3(0);float m=hm.y,spec=0.,kind=0.;
   if(m==1.){vec2 c=floor(p.xz/.9);alb=mix(vec3(.55,.52,.47),vec3(.38,.36,.33),mod(c.x+c.y,2.))*(.85+.2*n2(p.xz*3.));spec=.25;
     if(abs(p.x)<.9&&p.z>2.&&p.z<48.)alb=vec3(.35,.08,.07)*(.8+.2*n2(p.xz*30.));}
   else if(m==2.||m==3.||m==4.){vec2 tc=abs(n.x)>.5?p.zy:p.xy;if(m==4.)tc=vec2(p.z,p.y*1.3+abs(p.x));
     float row=floor(tc.y/.45);vec2 bl=vec2(tc.x/.9+row*.5,tc.y/.45);vec2 f=fract(bl);
     alb=vec3(.66,.61,.54)*(.82+.25*h2(floor(bl)))*(.9+.1*n2(tc*7.));alb*=1.-.35*step(.93,max(f.x,f.y));
     if(m==3.)alb=vec3(.6,.56,.5)*(.88+.12*n2(vec2(atan(p.z,p.x)*8.,p.y*.5)));
-    vec4 wg=window(p);if(wg.w>0.){alb=vec3(0.);emit=wg.rgb*(1.6+.4*GLOW);}
-    if(p.z>53.9){vec3 rg=rose(p.xy-vec2(0.,10.2));if(rg.x>=0.){alb=vec3(0.);emit=rg*(1.4+GLOW*2.2);}
-      vec4 l=lancet(vec2(mod(p.x+3.,1.5)-.75,(p.y-4.6)*1.0)*1.4,floor(p.x/1.5)+90.);if(abs(p.x)<3.&&p.y>4.6&&p.y<6.6&&l.w>0.){alb=vec3(0.);emit=l.rgb*(1.2+GLOW);}}}
+    vec4 wg=window(p);if(wg.w>0.){alb=vec3(0.);emit=wg.rgb*(1.6+.4*GLOW);kind=1.;}
+    if(p.z>53.9){vec3 rg=rose(p.xy-vec2(0.,10.2));if(rg.x>=0.){alb=vec3(0.);emit=rg*(1.4+GLOW*2.2);kind=2.;}
+      vec4 l=lancet(vec2(mod(p.x+3.,1.5)-.75,(p.y-4.6)*1.0)*1.4,floor(p.x/1.5)+90.);if(abs(p.x)<3.&&p.y>4.6&&p.y<6.6&&l.w>0.){alb=vec3(0.);emit=l.rgb*(1.2+GLOW);kind=1.;}}}
   else if(m==5.){alb=vec3(.7,.65,.57);}
   else if(m==6.){alb=vec3(.28,.16,.09)*(.85+.25*n2(vec2(p.x*20.,p.y*2.+p.z*2.)));spec=.3;}
   else if(m==7.){alb=vec3(.75,.72,.66);if(p.y>1.4&&p.y<1.47&&abs(p.x)<1.1)alb=vec3(.85,.82,.75);if(p.y>.55&&p.y<1.42&&abs(p.x)<1.05&&p.z<49.9)alb=mix(vec3(.5,.06,.08),vec3(.8,.6,.2),step(.94,fract(p.x*3.)));}
   else if(m==8.){alb=vec3(.9,.88,.8);if(p.y>1.77)emit=vec3(1.,.7,.3)*3.;}
+  if(PK>.5){gl_FragColor=vec4(kind/4.,emit/max(max(emit.r,emit.g),max(emit.b,1e-4)));return;}  // picking: which glass is under the finger
+  emit*=1.+FL*2.5;
   vec3 L=vec3(.2,.19,.22)+vec3(.08,.07,.08)*max(n.y,0.)+vec3(.12,.1,.14)*smoothstep(2.,10.,p.y);
   vec3 sl=sunAt(p);L+=sl*max(dot(n,-LD),0.)*2.2;
   for(int k=0;k<2;k++){vec3 cpos=vec3(float(k)*1.5-.75,1.9,50.3);vec3 cl=cpos-p;float cd=length(cl);L+=vec3(1.,.65,.3)*.9*max(dot(n,cl/cd),0.)/(1.+cd*cd*1.5);}
@@ -116,6 +118,10 @@ void main(){
       const st = { z: 0, yaw: 0, pitch: 0, up: 0, down: 0, gone: false };
       const g = H.shader(FRAG, { scale: .55 });
       const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
+      // every pane leads somewhere its color remembers; the rose leads to the eye
+      const GLASS = [[[.1, .2, .9], ['sea', 'pool', 'snow']], [[.85, .08, .12], ['fever', 'sigil']], [[1, .72, .15], ['garden', 'orrery']], [[.1, .6, .3], ['garden', 'moths']], [[.6, .15, .7], ['aurora', 'orbit']]];
+      let pick = null, fl = 0;
+      H.on(stage, 'pointerdown', e => { pick = [e.clientX / innerWidth, 1 - e.clientY / innerHeight] });
       H.loop(dt => {
         st.z = Math.min(46, st.z + dt * (P.down ? 3.2 : .8));
         const k = Math.min(1, dt * 2);
@@ -126,7 +132,21 @@ void main(){
         if (st.down > 5) go('under');
         const glow = H.clamp((st.z - 32) / 14, 0, 1);
         if (st.z >= 46 && !st.arrived) { st.arrived = true; H.after(3000, () => go(Math.random() < .3 ? 'jisei' : 'oracle')) }   // at the altar, the window becomes an eye
-        g?.draw({ Z: st.z, YAW: st.yaw, PITCH: st.pitch, GLOW: glow });
+        if (fl) fl = Math.min(1, fl + dt * 1.5);
+        g?.draw({ Z: st.z, YAW: st.yaw, PITCH: st.pitch, GLOW: glow, PK: 0, FL: fl });
+        if (g && pick && !fl) {   // redraw one pixel in picking mode and read it back before the frame is shown
+          const { gl, c } = g, px = [Math.max(0, (pick[0] * c.width | 0) - 4), Math.max(0, (pick[1] * c.height | 0) - 4)], all = new Uint8Array(324);
+          gl.enable(gl.SCISSOR_TEST); gl.scissor(px[0], px[1], 9, 9);   // a forgiving fingertip: any glass in a small square counts
+          g.draw({ Z: st.z, YAW: st.yaw, PITCH: st.pitch, GLOW: glow, PK: 1, FL: 0 });
+          gl.readPixels(px[0], px[1], 9, 9, gl.RGBA, gl.UNSIGNED_BYTE, all); gl.disable(gl.SCISSOR_TEST);
+          let b = all.subarray(160, 164); for (let i = 0; i < 324; i += 4) if (all[i] > b[0]) b = all.subarray(i, i + 4);
+          const kind = Math.round(b[0] / 255 * 4), rgb = [b[1] / 255, b[2] / 255, b[3] / 255];
+          if (kind) {
+            const near = GLASS.reduce((a, q) => { const d = Math.hypot(...q[0].map((v, i) => v / Math.max(...q[0]) - rgb[i])); return d < a[0] ? [d, q[1]] : a }, [9, null])[1];
+            fl = .01; H.after(1400, () => go(kind === 2 ? 'oracle' : H.fresh(near)));
+          }
+          pick = null;
+        }
         if (s) s.out.gain.setTargetAtTime(.5 + glow * .5, H.ac.currentTime, 1);
       });
     },

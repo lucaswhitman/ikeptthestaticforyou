@@ -175,7 +175,7 @@ H.shader = (frag, { scale = 1, pixel = false } = {}) => {
   const t0 = performance.now();
   H.track(() => gl.getExtension('WEBGL_lose_context')?.loseContext());
   return {
-    c, draw(u = {}) {
+    c, gl, draw(u = {}) {
       gl.uniform2f(U('R'), c.width, c.height); gl.uniform1f(U('T'), (performance.now() - t0) / 1000);
       gl.uniform2f(U('M'), P.nx, 1 - P.ny); gl.uniform1f(U('D'), P.down ? 1 : 0);
       for (const k in u) { const v = u[k]; Array.isArray(v) ? gl['uniform' + v.length + 'f'](U(k), ...v) : gl.uniform1f(U(k), v) }

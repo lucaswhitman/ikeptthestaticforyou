@@ -9,19 +9,24 @@
       s = null;
       const m = H.mem; m.letters = m.letters || [];
       const root = H.el('div', 'background:radial-gradient(ellipse at 50% 30%,#4a3524,#1a120c 70%,#080503);display:flex;align-items:center;justify-content:center');
-      const paper = H.el('textarea', 'width:min(520px,82vw);height:min(560px,64vh);background:#f1e8d4;color:#2a2018;border:0;outline:0;resize:none;padding:46px 44px;box-sizing:border-box;font:21px/1.75 "Bradley Hand","Segoe Print","Snell Roundhand",cursive;box-shadow:0 30px 80px rgba(0,0,0,.7);transform:rotate(-1deg);transition:transform 1.6s cubic-bezier(.6,0,.4,1),opacity 1.6s;user-select:text;-webkit-user-select:text;touch-action:auto;background-image:repeating-linear-gradient(transparent 0 36px,rgba(80,110,160,.14) 36px 37px);background-position:0 30px', root);
+      const wrap = H.el('div', 'position:relative;transform:rotate(-1deg);transition:transform 1.6s cubic-bezier(.6,0,.4,1),opacity 1.6s', root);
+      const paper = H.el('textarea', 'display:block;width:min(520px,82vw);height:min(560px,64vh);background:#f1e8d4;color:#2a2018;border:0;outline:0;resize:none;padding:46px 44px;box-sizing:border-box;font:21px/1.75 "Bradley Hand","Segoe Print","Snell Roundhand",cursive;box-shadow:0 30px 80px rgba(0,0,0,.7);user-select:text;-webkit-user-select:text;touch-action:auto;background-image:repeating-linear-gradient(transparent 0 36px,rgba(80,110,160,.14) 36px 37px);background-position:0 30px', wrap);
+      // a dog-eared corner: lift it (click or drag) and the letter folds itself
+      const ear = H.el('div', 'position:absolute;right:0;bottom:0;width:44px;height:44px;cursor:pointer;opacity:0;transition:opacity 1.5s,width .3s,height .3s;background:linear-gradient(315deg,transparent 50%,#d9cdb2 50%,#efe5cf 75%);box-shadow:-3px -3px 6px rgba(0,0,0,.12)', wrap);
+      ear.title = 'fold it';
+      ear.onmouseenter = () => { ear.style.width = ear.style.height = '64px' }; ear.onmouseleave = () => { ear.style.width = ear.style.height = '44px' };
       paper.placeholder = 'dear \u2014'; paper.spellcheck = false;
-      const send = H.el('div', 'position:absolute;inset:auto 0 6vh 0;text-align:center;font:italic 15px Georgia;letter-spacing:.04em;color:rgba(240,225,200,.0);transition:color 1.5s;cursor:pointer;padding:10px 0', root);
-      send.onmouseenter = () => { if (paper.value.trim().length > 3) send.style.color = 'rgba(255,240,215,.95)' };
+      const send = H.el('div', 'position:absolute;inset:auto 0 5vh 0;text-align:center;font:italic 18px Georgia;letter-spacing:.06em;color:rgba(240,225,200,.0);transition:color 1.5s;cursor:pointer;padding:10px 0', root);
+      send.onmouseenter = () => { if (paper.value.trim()) send.style.color = 'rgba(255,240,215,.95)' };
       send.onmouseleave = () => paper.oninput();
-      send.textContent = 'fold it and let it go';
+      send.textContent = '\u2934\ufe0e  fold it and let it go';
       send.title = 'or \u2318/ctrl + enter';
       const drawer = H.el('div', 'position:absolute;inset:auto 4vw 4vh auto;font:11px Georgia;letter-spacing:.15em;color:rgba(240,225,200,.35);cursor:default', root);
       drawer.textContent = m.letters.length ? `THE DRAWER \u00b7 ${m.letters.length}` : '';
       const list = H.el('div', 'display:none;position:absolute;inset:8vh 10vw;background:#e9dfc8;color:#2a2018;overflow:auto;padding:30px 40px;font:17px/1.6 "Bradley Hand","Segoe Print",cursive;box-shadow:0 30px 80px #000;z-index:3', root);
       const bird = H.el('canvas', 'position:absolute;inset:0;pointer-events:none;width:100%;height:100%', root);
       H.after(500, () => paper.focus());
-      paper.oninput = () => { send.style.color = paper.value.trim().length > 3 ? 'rgba(240,225,200,.7)' : 'rgba(240,225,200,0)'; if (s && Math.random() < .5) H.thud(2400 + Math.random() * 800, .03, .08) };
+      paper.oninput = () => { const ok = !!paper.value.trim(); send.style.color = ok ? 'rgba(240,225,200,.8)' : 'rgba(240,225,200,0)'; ear.style.opacity = ok ? 1 : 0; if (s && Math.random() < .5) H.thud(2400 + Math.random() * 800, .03, .08) };
       drawer.onclick = () => { list.style.display = 'block'; list.innerHTML = '';
         const words = m.letters.flatMap(l => l.t.toLowerCase().match(/[a-z\u2019']+/g) || []);
         if (m.letters.length > 1 && words.length > 12) {   // one letter in the drawer that nobody wrote
@@ -36,14 +41,15 @@
         }
         m.letters.slice().reverse().forEach(l => { const p = document.createElement('p'); p.style.cssText = 'border-bottom:1px solid rgba(0,0,0,.1);padding-bottom:14px;white-space:pre-wrap'; p.textContent = l.t; const dt = document.createElement('div'); dt.style.cssText = 'font:11px Georgia;color:#8a7a60;margin-top:6px'; dt.textContent = 'written ' + H.ago(l.at) + ', never sent'; p.appendChild(dt); list.appendChild(p) }) };
       list.onclick = () => { list.style.display = 'none' };
-      let flying = null, gone = false;
+      let flying = null, gone = false, folded = false;
+      ear.onpointerdown = e => { e.preventDefault(); send.onclick() };
       paper.onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send.onclick() } };
       send.onclick = () => {
-        const t = paper.value.trim(); if (t.length < 4 || flying) return;
+        const t = paper.value.trim(); if (!t || flying || folded) return; folded = true;
         m.letters.push({ t: t.slice(0, 2000), at: Date.now() }); if (m.letters.length > 40) m.letters.shift();
         H.lose('letter', 'a letter: \u201c' + t.slice(0, 60) + (t.length > 60 ? '\u2026' : '') + '\u201d', 'letters');
         const to = (ROUTE.find(([re]) => re.test(t)) || [0, H.fresh(['orbit', 'snow', 'sea', 'garden', 'kitchen', 'radio', 'rooms', 'oracle', 'fort', 'laundromat', 'jisei'])])[1];
-        paper.style.transform = 'rotate(8deg) scale(.08)'; paper.style.opacity = '0'; send.style.color = 'rgba(0,0,0,0)';
+        wrap.style.transform = 'rotate(8deg) scale(.08)'; wrap.style.opacity = '0'; send.style.color = 'rgba(0,0,0,0)';
         if (s) [0, 5, 9].forEach((n, k) => H.blip(523 * Math.pow(2, n / 12), 2.5, .05, 'sine', H.bus, k * .2));
         H.after(900, () => { flying = { x: innerWidth / 2, y: innerHeight / 2, t: 0, to } });
       };
