@@ -48,11 +48,11 @@ void main(){
       const ph = H.pick(PH, r), f0 = .5 + r() * .5;
       const p = { mode: r() * 6 | 0, a: [f0, f0 * (.9 + r() * .2), f0 * (.85 + r() * .3)], b: ph.map(v => v + (r() - .5) * .08), sc: 1 + r() * 1.8, sp: .04 + r() * .2, wp: r() * .8 };
       const g = H.shader(FRAG, { scale: .6 });
-      const doors = [], n = 2 + (r() * 2 | 0);
+      const doors = [], n = 2 + (r() * 2 | 0), home = .2 + depth * .15;   // the deeper you wander, the more doors lead back into the house
       for (let i = 0; i < n; i++) {
         const dx = .08 + r() * .84, dy = .1 + r() * .8, q = r();
         const out = i === 0;   // every nowhere has one way out: it glows steadily while the others flicker
-        const to = depth >= 5 ? (r() < .5 ? 'under' : 'well') : out ? H.fresh(REAL.concat(DEEP), r) : q < .1 ? H.fresh(DEEP, r) : q < .18 ? H.fresh(REAL, r) : q < .3 && depth > 1 ? segs.slice(0, -1).join('/') + '/' + H.word(r) : path + '/' + H.word(r);
+        const to = depth >= 5 ? (r() < .5 ? 'under' : 'well') : out ? H.fresh(REAL.concat(DEEP), r) : q < home * .55 ? H.fresh(DEEP, r) : q < home ? H.fresh(REAL, r) : q < .3 && depth > 1 ? segs.slice(0, -1).join('/') + '/' + H.word(r) : path + '/' + H.word(r);
         const d = { x: dx, y: dy, h: 0, on: false, out }; doors.push(d);
         H.door(dx - .04, dy - .05, .08, .1, to, { hover: v => { d.on = v }, tone: 200 + r() * 600 });
       }
