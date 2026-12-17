@@ -22,12 +22,13 @@ void main(){
   gl_FragColor=vec4(clamp(p.rgb,0.,1.),1.);
 }`;
   const SHOW = `precision highp float;
-uniform sampler2D S;uniform vec2 R;uniform float T,HEAT;
+uniform sampler2D S;uniform vec2 R;uniform float T,HEAT,COOL;
 void main(){
   vec2 uv=gl_FragCoord.xy/R,c=uv-.5;float ab=.004+HEAT*.01;
   vec3 col=vec3(texture2D(S,uv+c*ab).r,texture2D(S,uv).g,texture2D(S,uv-c*ab).b);
   col=pow(col,vec3(.85));
   col=mix(col,vec3(1.,.97,.92),smoothstep(.75,1.,HEAT));
+  col=mix(col,vec3(dot(col,vec3(.3)))*vec3(.75,.85,1.)+COOL*.35,COOL);   // breaking: the color drains to cold
   col*=1.-.35*length(c);
   gl_FragColor=vec4(col,1.);
 }`;
@@ -59,11 +60,13 @@ void main(){
       make(); H.on(window, 'resize', make);
       H.track(() => gl.getExtension('WEBGL_lose_context')?.loseContext());
       const U = (p, n) => gl.getUniformLocation(p, n), t0 = performance.now();
-      let heat = 0, i = 0, gone = false;
+      let heat = 0, cool = 0, i = 0, gone = false;
       H.loop(dt => {
         const T = (performance.now() - t0) / 1000;
-        heat = Math.min(1, heat + dt * (.008 + (P.down ? .01 : 0)));
-        if (heat >= 1 && !gone) { gone = true; H.lose('fever', 'a fever that broke', 'fever'); H.go('well') }
+        heat = Math.min(1, heat + dt * (.022 + (P.down ? .045 : 0)));
+        cool = P.speed < .5 && !P.down ? Math.min(1, cool + dt / 8) : Math.max(0, cool - dt * .6);   // lie still and it breaks
+        if (heat >= 1 && !gone) { gone = true; H.lose('fever', 'a fever that burned through you', 'fever'); H.go('well') }
+        if (cool >= 1 && !gone) { gone = true; H.lose('fever', 'a fever that broke while you lay still', 'fever'); H.go('snow') }
         const a = bufs[i], b = bufs[1 - i];
         gl.useProgram(step); gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.viewport(0, 0, W, Hh);
         gl.bindTexture(gl.TEXTURE_2D, a.t);
@@ -71,7 +74,7 @@ void main(){
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.useProgram(show); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, Hh);
         gl.bindTexture(gl.TEXTURE_2D, b.t);
-        gl.uniform2f(U(show, 'R'), W, Hh); gl.uniform1f(U(show, 'T'), T); gl.uniform1f(U(show, 'HEAT'), heat);
+        gl.uniform2f(U(show, 'R'), W, Hh); gl.uniform1f(U(show, 'T'), T); gl.uniform1f(U(show, 'HEAT'), heat); gl.uniform1f(U(show, 'COOL'), cool);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         i = 1 - i;
         if (s) {
