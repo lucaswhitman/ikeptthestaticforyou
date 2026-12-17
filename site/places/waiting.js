@@ -1,0 +1,111 @@
+// The waiting room: a raymarched room under fluorescent panels, one of them dying. Orange chairs, all empty.
+// Now serving 0000000. You are 0000001. Hold to make the wait pass. When they call you, go to the window.
+// Also: the staff door (right wall), the television (left wall), the magazines on the low table.
+{
+  let s = null;
+  const FRAG = `
+uniform float FL,CALL,FOC;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float bx(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
+vec2 U(vec2 a,vec2 b){return a.x<b.x?a:b;}
+vec2 furn(vec3 p){
+  vec2 r=vec2(1e3,0.);
+  vec3 q=vec3(abs(p.x)-3.4,p.y,p.z);float id=clamp(floor(q.z-1.),0.,7.);q.z-=1.5+id;
+  r=U(r,vec2(bx(q-vec3(0,.45,0),vec3(.24,.035,.22))-.03,5.));
+  r=U(r,vec2(bx(q-vec3(.25,.8,0),vec3(.03,.27,.22))-.03,5.));
+  r=U(r,vec2(bx(vec3(q.x,q.y-.22,abs(q.z)-.2),vec3(.02,.22,.015)),6.));
+  r=U(r,vec2(bx(p-vec3(0,.36,4.),vec3(.55,.025,.3))-.01,7.));
+  r=U(r,vec2(bx(vec3(abs(p.x)-.48,p.y-.17,abs(p.z-4.)-.24),vec3(.02,.17,.02)),6.));
+  r=U(r,vec2(bx(p-vec3(0,.5,9.75),vec3(1.4,.5,.25)),8.));
+  r=U(r,vec2(bx(p-vec3(-3.78,2.3,5.5),vec3(.2,.28,.4)),9.));
+  return r;
+}
+vec2 map(vec3 p){
+  vec2 r=vec2(4.-abs(p.x),3.);
+  r=U(r,vec2(p.y,1.));r=U(r,vec2(3.-p.y,2.));r=U(r,vec2(10.-p.z,4.));r=U(r,vec2(p.z+1.,3.));
+  return U(r,furn(p));
+}
+vec3 nor(vec3 p){vec2 e=vec2(.002,0);return normalize(vec3(map(p+e.xyy).x-map(p-e.xyy).x,map(p+e.yxy).x-map(p-e.yxy).x,map(p+e.yyx).x-map(p-e.yyx).x));}
+float panel(vec3 p){return step(abs(p.x),.6)*step(abs(mod(p.z,3.)-1.5),1.)*step(p.z,9.5)*step(-.5,p.z);}
+float lightI(float k){return k==1.?FL:1.;}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
+  vec3 ro=vec3(sin(T*.31)*.02,1.45+sin(T*.53)*.008,0.),rd=normalize(vec3(uv,FOC));
+  float t=.01;vec2 hm;for(int i=0;i<96;i++){hm=map(ro+rd*t);if(hm.x<.001*t)break;t+=hm.x;if(t>30.)break;}
+  vec3 p=ro+rd*t,n=nor(p),col=vec3(0),alb=vec3(.6),emit=vec3(0);float m=hm.y;
+  if(m==1.){alb=vec3(.12,.2,.2)*(.75+.5*h(floor(p.xz*50.)));vec2 d=abs(fract(p.xz*1.5)-.5);alb*=1.-.25*step(.46,max(d.x,d.y));}
+  else if(m==2.){vec2 g=abs(fract(p.xz*.8)-.5);alb=vec3(.7,.7,.66)*(1.-.4*step(.47,max(g.x,g.y)))*(.9+.1*h(floor(p.xz*40.)));
+    if(panel(p)>0.){float k=floor(p.z/3.);emit=vec3(.95,1.,.92)*2.2*lightI(k)*(.9+.1*step(.5,fract(p.x*6.)));}}
+  else if(m==3.||m==4.){alb=vec3(.62,.64,.52);if(p.y<.95)alb*=.72;if(abs(p.y-.95)<.03)alb=vec3(.35,.3,.25);
+    alb*=.92+.08*h(floor(p.yz*30.)+floor(p.x));
+    if(m==3.&&p.x>3.9&&abs(p.z-6.5)<.55&&p.y<2.1){alb=vec3(.42,.44,.4);if(p.y<.03)emit=vec3(1.,.9,.7)*1.5;if(abs(p.z-6.05)<.04&&abs(p.y-1.)<.04)alb=vec3(.8,.75,.5);}
+    if(m==4.){
+      if(abs(p.x)<1.&&p.y>1.05&&p.y<2.){alb=vec3(.05);emit=mix(vec3(.12,.14,.12),vec3(1.,.95,.75)*(1.6+.4*sin(T*3.)),CALL);}
+      if(abs(p.x)<.65&&abs(p.y-2.4)<.2)alb=vec3(.04,.01,.01);
+      vec2 cc=vec2(p.x+2.6,p.y-2.35);float cr=length(cc);
+      if(cr<.28){alb=vec3(.9,.88,.82);
+        vec2 hh=vec2(sin(1.85),cos(1.85)),mm=vec2(sin(3.46),cos(3.46));
+        float dh=length(cc-hh*clamp(dot(cc,hh),0.,.14)),dm=length(cc-mm*clamp(dot(cc,mm),0.,.22));
+        if(min(dh,dm)<.012||cr>.26)alb=vec3(.08);}
+    }}
+  else if(m==5.){alb=vec3(.75,.32,.1)*(.85+.15*n.y);}
+  else if(m==6.){alb=vec3(.35);}
+  else if(m==7.){alb=vec3(.4,.28,.18);if(p.y>.38){float k=floor((p.x+.55)/.275);alb=k<1.?vec3(.75,.82,.6):k<2.?vec3(.5,.65,.8):k<3.?vec3(.1,.1,.18):vec3(.6,.4,.3);if(abs(fract((p.x+.55)/.275)-.5)>.42)alb=vec3(.3,.22,.15);}}
+  else if(m==8.){alb=vec3(.5,.48,.42);}
+  else if(m==9.){alb=vec3(.08);if(p.x>-3.59&&abs(p.y-2.3)<.22&&abs(p.z-5.5)<.32){float g=h(floor(vec2(p.z*90.,p.y*60.))+floor(T*24.));emit=vec3(g)*.9;}}
+  vec3 L=vec3(0);
+  for(int k=0;k<3;k++){float fk=float(k);vec3 lp=vec3(0,2.92,fk*3.+1.5);vec3 l=lp-p;float dl=length(l);l/=dl;
+    float sh=1.,st=.08;for(int j=0;j<20;j++){float d=furn(p+n*.02+l*st).x;sh=min(sh,6.*d/st);st+=clamp(d,.03,.35);if(st>dl-.3)break;}sh=smoothstep(0.,1.,sh);
+    L+=vec3(1.,1.,.93)*max(dot(n,l),0.)*clamp(sh,0.,1.)*lightI(fk)*2.4/(1.+dl*dl*.35);}
+  float ao=0.;for(int j=1;j<5;j++){float s2=float(j)*.08;ao+=(s2-map(p+n*s2).x)/s2;}ao=clamp(1.-ao*.18,0.,1.);
+  col=alb*(L*1.15+.06)*ao+emit;
+  col=mix(col,vec3(.03,.035,.03),1.-exp(-t*.035));
+  col*=vec3(.95,1.03,.92);
+  col=col/(1.+col*.25);
+  col=pow(col,vec3(.85));
+  col+=(h(gl_FragCoord.xy+fract(T))-.5)*.04;
+  col*=1.-.45*dot(uv,uv);
+  gl_FragColor=vec4(col,1.);
+}`;
+  const MAGS = ['garden', 'sea', 'orbit', 'library'];
+  H.place('waiting', {
+    title: 'please take a number', color: '#b8c4b0', wet: .45,
+    enter() {
+      s = null;
+      const st = { wait: 0, called: false, gone: false, fl: 1, flT: 0 };
+      const g = H.shader(FRAG, { scale: .7 });
+      const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
+      const foc = () => { const a = innerWidth / innerHeight; return a < 1.4 ? 1.2 * a / 1.4 : 1.2 };
+      const proj = (x, y, z) => { const f = foc() / z; return [innerWidth / 2 + x * f * innerHeight, innerHeight / 2 - (y - 1.45) * f * innerHeight] };
+      const near = (px, py, a, b) => { const [x0, y0] = proj(...a), [x1, y1] = proj(...b); return px > Math.min(x0, x1) - 8 && px < Math.max(x0, x1) + 8 && py > Math.min(y0, y1) - 8 && py < Math.max(y0, y1) + 8 };
+      const led = H.el('div', 'position:absolute;inset:auto;transform:translate(-50%,-50%);font-family:"Courier New",monospace;color:#ff3a1a;text-shadow:0 0 6px #f20,0 0 14px #f20;letter-spacing:.08em;pointer-events:none');
+      const ticket = H.el('div', 'position:absolute;inset:auto 5vw 5vh auto;padding:10px 14px;background:#f2efe4;color:#333;font:12px "Courier New",monospace;transform:rotate(-4deg);box-shadow:0 6px 20px rgba(0,0,0,.6);pointer-events:none;line-height:1.5');
+      ticket.innerHTML = 'PLEASE WAIT<br>YOUR NUMBER<br><b style="font-size:20px">0000001</b>';
+      H.on(stage, 'pointerdown', e => {
+        const px = e.clientX, py = e.clientY;
+        if (st.called && near(px, py, [-1, 2, 10], [1, 1.05, 10])) return go('witness');
+        if (near(px, py, [3.95, 2.1, 5.95], [3.95, 0, 7.05])) return go('machine');
+        if (near(px, py, [-3.58, 2.58, 5.1], [-3.58, 2.02, 5.9])) return go('radio');
+        if (near(px, py, [-.55, .55, 3.7], [.55, .3, 4.3])) { const [x0] = proj(-.55, .4, 4), [x1] = proj(.55, .4, 4); return go(MAGS[H.clamp((px - x0) / (x1 - x0) * 4 | 0, 0, 3)]) }
+      });
+      H.track(() => window.speechSynthesis?.cancel());
+      H.loop(dt => {
+        st.wait += dt * (P.down ? 6 : 1);
+        if (st.wait > 50 && !st.called) { st.called = true; H.blip(880, 1.5, .1); H.blip(660, 2, .1, 'sine', H.bus, .5); H.say('now serving, number one. please proceed to the window.', .9, .85, .6); H.lose('called', 'your number, finally called', 'waiting') }
+        if (st.flT > 0) { st.flT -= dt; st.fl = Math.random() < .5 ? .08 : .6 }
+        else { st.fl = Math.min(1, st.fl + dt * 6); if (Math.random() < dt * .4) st.flT = .03 + Math.random() * .3 }
+        const [lx, ly] = proj(0, 2.4, 10);
+        led.style.left = lx + 'px'; led.style.top = ly + 'px'; led.style.fontSize = (.3 * foc() / 10 * innerHeight) + 'px';
+        led.textContent = st.called ? '0000001' : '0000000';
+        g?.draw({ FL: st.fl, CALL: st.called ? 1 : 0, FOC: foc() });
+        if (s) s.hum.gain.setTargetAtTime(.012 + .025 * st.fl, H.ac.currentTime, .01);
+      });
+    },
+    sound(ac, bus) {
+      const hum = H.gain(.03, bus); H.osc('sawtooth', 120, H.filter('bandpass', 240, 6, hum)); H.osc('sine', 60, H.gain(.5, hum));
+      H.noise(H.filter('lowpass', 300, .7, H.gain(.02, bus)));
+      H.every(2600, () => { if (Math.random() < .3) H.blip(300 + Math.random() * 200, .15, .03) });   // the water cooler
+      s = { hum };
+    }
+  });
+}

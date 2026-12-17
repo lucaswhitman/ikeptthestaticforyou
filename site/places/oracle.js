@@ -104,7 +104,7 @@ void main(){
   gl_FragColor=vec4(pow(max(col,0.),vec3(.95)),1.);
 }`;
   const A = ['yes. but not in this life.', 'no. and that is a mercy.', 'it already happened. you were asleep.', 'ask the {p}.', 'the answer is buried in the {p}.', 'you know. you have always known.', 'not yet.', 'only if you stop asking.', 'it is the wrong question, but it is yours.', 'go down. ask again at the bottom of the {p}.', 'the {p} remembers. i only watch.', 'everything you lose is kept. look in the {p}.', 'i see you. that is all i can do.', 'once, for a moment. then never again.', 'the door you want is the one you are afraid of.'];
-  const PL = { garden: 'garden', snow: 'snow', sea: 'sea', well: 'well', library: 'library', mirror: 'mirror', sigil: 'sigil', 'lost and found': 'lost', machine: 'machine', orrery: 'orrery' };
+  const PL = { garden: 'garden', snow: 'snow', sea: 'sea', well: 'well', library: 'library', mirror: 'mirror', sigil: 'sigil', 'lost and found': 'lost', machine: 'machine', orrery: 'orrery', kitchen: 'kitchen', attic: 'attic', 'empty pool': 'pool', 'waiting room': 'waiting', stars: 'orbit', 'letter you never sent': 'letters' };
   H.place('oracle', {
     title: 'the eye', color: '#d0b0ff', wet: .8, ownKeys: true,
     fav() { H.favicon(f => { f.fillStyle = '#000'; f.fillRect(0, 0, 32, 32); f.fillStyle = '#c90'; f.beginPath(); f.arc(16, 16, 9, 0, 7); f.fill(); f.fillStyle = '#000'; f.beginPath(); f.arc(16, 16, 4, 0, 7); f.fill() }) },

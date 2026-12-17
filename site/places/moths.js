@@ -2,7 +2,7 @@
 // Stay still too long and they come too close.
 {
   let s = null;
-  const HIDDEN = [['the library', 'library', .2, .25], ['the garden', 'garden', .75, .7], ['the well', 'well', .62, .2], ['a sigil', 'sigil', .15, .78], ['we only wanted to be warm', null, .4, .5], ['go toward the light', null, .78, .42], ['the eye is open', 'oracle', .3, .9]];
+  const HIDDEN = [['the library', 'library', .2, .25], ['the garden', 'garden', .75, .7], ['the well', 'well', .62, .2], ['a sigil', 'sigil', .15, .78], ['we only wanted to be warm', null, .4, .5], ['go toward the light', null, .78, .42], ['the eye is open', 'oracle', .3, .9], ['the porch light is still on', 'kitchen', .55, .12], ['up in the attic', 'attic', .88, .86]];
   H.place('moths', {
     title: 'the moths', color: '#d8cfa8', wet: .6,
     enter() {

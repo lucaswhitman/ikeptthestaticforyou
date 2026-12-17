@@ -13,7 +13,7 @@
       // the first flicker is yours; returning visitors find more, each a different color leading somewhere else
       const hex = c => { const v = parseInt((c || '#fff').slice(1), 16); return `${v >> 16 & 255},${v >> 8 & 255},${v & 255}` };
       const first = m.bottomed ? '255,215,120' : m.lightTaken ? '255,190,120' : '255,255,255';
-      const POOL = ['garden', 'sea', 'radio', 'snow', 'library', 'moths', 'orrery', 'sigil', 'cathedral'];
+      const POOL = ['garden', 'sea', 'radio', 'snow', 'library', 'moths', 'orrery', 'sigil', 'cathedral', 'kitchen', 'pool', 'waiting', 'drive', 'orbit', 'attic', 'letters', 'witness', 'spectrum'];
       const dots = [{ p: m.dot, to: m.seen.rooms ? H.fresh(['rooms', 'rooms', 'garden', 'sea', 'radio', 'snow']) : 'rooms', col: first, near: 0 }];
       for (let i = 1; i < 1 + Math.min(2, (m.visits - 1) >> 1); i++) {
         const to = H.fresh(POOL.filter(q => !dots.some(d => d.to === q)));
@@ -50,7 +50,7 @@
           press.t += dt; if (Math.hypot(P.x - press.x, P.y - press.y) > 20) press.t = 0;
           const k = press.t / 2.5;
           x.strokeStyle = `rgba(255,255,255,${.2 * k})`; x.lineWidth = d; x.beginPath(); x.arc(press.x * d, press.y * d, k * 90 * d, 0, 7); x.stroke();
-          if (k >= 1) { press = null; H.go(H.fresh(['sea', 'garden', 'radio', 'snow', 'library', 'moths', 'orrery', 'nowhere/' + H.word()])) }
+          if (k >= 1) { press = null; H.go(H.fresh(['sea', 'garden', 'radio', 'snow', 'library', 'moths', 'orrery', 'pool', 'waiting', 'orbit', 'nowhere/' + H.word()])) }
         }
         if (line) {
           line.life += dt; const la = Math.min(1, line.life / 3, (14 - line.life) / 3);

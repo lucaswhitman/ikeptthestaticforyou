@@ -28,6 +28,8 @@ ${m.visits > 1 ? '<p><small>(you have always been visitor number 0000001)</small
 <li><a href="#/nowhere/my-friends-page">my friend's page</a></li>
 <li><a href="#/nowhere/about-me">about me</a></li>
 <li><a href="#/sigil">my collection of symbols</a></li>
+<li><a href="#/kitchen">my moms recipes</a> <span class="new">NEW!</span></li>
+<li><a href="#/orbit">pictures from space</a></li>
 </ul></td></tr></table>
 <p>&lt;&lt; <a href="#/${H.fresh(RING)}">prev</a> | the ring | <a href="#/${H.fresh(RING)}">next</a> &gt;&gt;</p>
 <hr width="70%">

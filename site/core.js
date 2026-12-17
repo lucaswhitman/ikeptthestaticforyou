@@ -10,7 +10,7 @@ const KEY = 'hell.mem.v1';
 H.mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {} } catch (e) { return {} } })();
 const M = H.mem;
 M.visits = (M.visits || 0) + 1; M.first = M.first || Date.now(); M.prev = M.last || 0; M.last = Date.now();
-M.seen = M.seen || {}; M.lost = M.lost || []; M.lastPos = M.lastPos || {};
+M.seen = M.seen || {}; M.lost = M.lost || []; M.lastPos = M.lastPos || {}; M.travel = M.travel || 0; M.touches = M.touches || 0;
 H.save = () => { try { localStorage.setItem(KEY, JSON.stringify(M)) } catch (e) {} };
 H.lose = (kind, text, from) => {
   M.lost.push({ k: kind, t: String(text).slice(0, 140), f: from ?? H.curName, at: Date.now() });
@@ -28,7 +28,7 @@ const WORDS = ['salt', 'window', 'static', 'mother', 'winter', 'glass', 'hum', '
 H.word = (r = Math.random) => H.pick(WORDS, r);
 // pick a place, leaning hard toward ones this visitor has seen least, so wandering keeps finding new ground
 H.fresh = (list, r = Math.random) => { const w = list.map(p => 1 / Math.pow(1 + (M.seen[p.split('/')[0] || ''] || 0), 1.6)), t = w.reduce((a, b) => a + b, 0); let x = r() * t; for (let i = 0; i < list.length; i++) if ((x -= w[i]) <= 0) return list[i]; return list[list.length - 1] };
-H.NAMES = { '': 'the threshold', rooms: 'the rooms', garden: 'the garden', radio: 'the radio', sea: 'the sea', index: 'the old page', snow: 'the snow', mirror: 'the mirror', lost: 'lost and found', stillness: 'the stillness', under: 'underneath', nowhere: 'nowhere', library: 'the library', oracle: 'the eye', orrery: 'the orrery', sigil: 'the sigil', machine: 'the source', fever: 'the fever', cathedral: 'the cathedral', moths: 'the moths', well: 'the well' };
+H.NAMES = { '': 'the threshold', rooms: 'the rooms', garden: 'the garden', radio: 'the radio', sea: 'the sea', index: 'the old page', snow: 'the snow', mirror: 'the mirror', lost: 'lost and found', stillness: 'the stillness', under: 'underneath', nowhere: 'nowhere', library: 'the library', oracle: 'the eye', orrery: 'the orrery', sigil: 'the sigil', machine: 'the source', fever: 'the fever', cathedral: 'the cathedral', moths: 'the moths', well: 'the well', witness: 'the witness', kitchen: 'the kitchen', attic: 'the attic', pool: 'the pool', waiting: 'the waiting room', drive: 'the drive', orbit: 'the dark between stars', letters: 'the letters', spectrum: 'the spectrum' };
 H.ago = t => { const s = (Date.now() - t) / 1000; return s < 90 ? 'just now' : s < 5400 ? Math.round(s / 60) + ' minutes ago' : s < 129600 ? Math.round(s / 3600) + ' hours ago' : Math.round(s / 86400) + ' days ago' };
 
 // ---------- per-place lifecycle (everything registered here dies when you leave) ----------
@@ -60,8 +60,8 @@ H.door = (x, y, w, h, to, o = {}) => {
 
 // ---------- pointer / idle ----------
 const poke = () => { H.idle = 0 };
-addEventListener('pointermove', e => { P.speed = Math.max(P.speed, Math.hypot(e.clientX - P.x, e.clientY - P.y)); P.x = e.clientX; P.y = e.clientY; P.nx = P.x / innerWidth; P.ny = P.y / innerHeight; poke() }, { capture: true, passive: true });
-addEventListener('pointerdown', e => { P.down = true; P.x = e.clientX; P.y = e.clientY; P.nx = P.x / innerWidth; P.ny = P.y / innerHeight; poke(); startAudio() }, true);
+addEventListener('pointermove', e => { const mv = Math.hypot(e.clientX - P.x, e.clientY - P.y); M.travel += mv; P.speed = Math.max(P.speed, mv); P.x = e.clientX; P.y = e.clientY; P.nx = P.x / innerWidth; P.ny = P.y / innerHeight; poke() }, { capture: true, passive: true });
+addEventListener('pointerdown', e => { M.touches++; P.down = true; P.x = e.clientX; P.y = e.clientY; P.nx = P.x / innerWidth; P.ny = P.y / innerHeight; poke(); startAudio() }, true);
 addEventListener('pointerup', () => { P.down = false }, true);
 addEventListener('pointercancel', () => { P.down = false }, true);
 addEventListener('click', startAudio, true);
@@ -74,12 +74,12 @@ setInterval(() => { if (document.hidden) return; H.idle++; if (H.idle >= 75 && H
 
 // ---------- typing words opens doors, anywhere ----------
 let buf = '';
-const SPOKEN = { rooms: 'rooms', garden: 'garden', radio: 'radio', sea: 'sea', index: 'index', snow: 'snow', mirror: 'mirror', lost: 'lost', home: '' };
+const SPOKEN = { rooms: 'rooms', garden: 'garden', radio: 'radio', sea: 'sea', index: 'index', snow: 'snow', mirror: 'mirror', lost: 'lost', home: '', mom: 'kitchen', mother: 'kitchen', mama: 'kitchen', stars: 'orbit', 'who am i': 'witness', 'dear': 'letters' };
 const REPLIES = { hell: 'yes.', help: 'no.', hello: 'hello?', why: 'because you stayed', leave: 'you can\u2019t', sorry: 'it\u2019s alright' };
 function typed(e) {
   if (H.cur?.ownKeys || e.target.closest?.('input,textarea,[contenteditable]') || e.key.length !== 1 || e.metaKey || e.ctrlKey) return;
   buf = (buf + e.key.toLowerCase()).slice(-24);
-  for (const w in SPOKEN) if (buf.endsWith(w)) { buf = ''; return H.go(SPOKEN[w]) }
+  for (const w in SPOKEN) if (buf.endsWith(w)) { buf = ''; return H.go(SPOKEN[w], true) }
   for (const w in REPLIES) if (buf.endsWith(w)) { buf = ''; return H.whisper(REPLIES[w], 3500) }
 }
 
@@ -167,7 +167,14 @@ H.shader = (frag, { scale = 1, pixel = false } = {}) => {
 
 // ---------- routing: every address is a place ----------
 H.place = (name, def) => { H.places[name] = def };
-H.go = path => { location.hash = '#/' + path };
+// doors sometimes slip: you meant to go one place and wake in another. exact=true for deliberate travel (typing, the console).
+const NOSLIP = ['', 'stillness', 'under', 'nowhere', 'well'];
+H.go = (path, exact) => {
+  if (!exact && path in H.places && !NOSLIP.includes(path) && Math.random() < .07) {
+    path = H.fresh(Object.keys(H.places).filter(p => !NOSLIP.includes(p) && p !== path && p !== H.curName)); H.slipped = true;
+  }
+  location.hash = '#/' + path;
+};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let token;
 async function route() {
@@ -187,6 +194,7 @@ async function route() {
   stage.className = 'p-' + (name || 'threshold');
   H.cur.enter(path.split('/').slice(1), path);
   mountSound();
+  if (H.slipped) { H.slipped = false; setTimeout(() => H.whisper('you slipped', 3500), 900) }
   requestAnimationFrame(() => { veil.style.opacity = 0 });
 }
 function leave() {
@@ -224,7 +232,7 @@ setTimeout(unsettle, 60000);
 // ---------- the console has a floor ----------
 console.log('%cthere is a door in here.', 'color:#888;font:italic 14px Georgia;padding:6px 0');
 console.log('%ctype  door  and press enter.', 'color:#555;font:11px monospace');
-Object.defineProperty(window, 'door', { get() { H.go('under'); return 'the floor gives.' } });
-Object.defineProperty(window, 'up', { get() { H.go(''); return 'up.' } });
+Object.defineProperty(window, 'door', { get() { H.go('under', true); return 'the floor gives.' } });
+Object.defineProperty(window, 'up', { get() { H.go('', true); return 'up.' } });
 
 H.boot = () => route();

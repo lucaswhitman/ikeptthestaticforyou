@@ -5,7 +5,9 @@
     { f: 31.3, n: 'numbers' }, { f: 88.8, n: 'tide', door: 'sea' }, { f: 144.0, n: 'choir' }, { f: 207.5, n: 'heart' },
     { f: 333.3, n: 'morse' }, { f: 512.0, n: 'snow', door: 'snow' }, { f: 666.0, n: 'wrong', door: 'nowhere/wrong-frequency' },
     { f: 741.0, n: 'music box', door: 'garden' }, { f: 999.9, n: 'silence', door: 'stillness' },
-    { f: 418.0, n: 'the machine singing', door: 'machine' }, { f: 1.0, n: 'the bottom of the band', door: 'well' }];
+    { f: 418.0, n: 'the machine singing', door: 'machine' }, { f: 1.0, n: 'the bottom of the band', door: 'well' },
+    { f: 121.0, n: 'hydrogen, singing between the stars', door: 'orbit' }, { f: 47.0, n: 'someone humming in a kitchen', door: 'kitchen' },
+    { f: 256.0, n: 'a sound only machines can read', door: 'spectrum' }, { f: 611.1, n: 'they are talking about you', door: 'witness' }];
   const MC = { a: '.-', b: '-...', c: '-.-.', d: '-..', e: '.', f: '..-.', g: '--.', h: '....', i: '..', j: '.---', k: '-.-', l: '.-..', m: '--', n: '-.', o: '---', p: '.--.', q: '--.-', r: '.-.', s: '...', t: '-', u: '..-', v: '...-', w: '.--', x: '-..-', y: '-.--', z: '--..' };
   const MSG = 'where did everyone go';
   const SEQ = []; // [on, units]
