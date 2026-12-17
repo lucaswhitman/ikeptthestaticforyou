@@ -9,7 +9,7 @@
     const now = new Date(), hr = now.getHours();
     f.push(`it is ${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} where you are${city ? ', near ' + city : ''}.`);
     f.push(hr < 5 ? 'you should be asleep.' : hr < 9 ? 'it is early. the light is still thin where you are.' : hr < 17 ? 'it is daytime. you chose to come here instead of the sun.' : hr < 21 ? 'the evening is coming on where you are.' : 'it is late. everyone else has gone to bed.');
-    const langs = nav.languages || [nav.language];
+    const langs = [...new Set((nav.languages || [nav.language]).map(l => l.split('-')[0] === (nav.language || '').split('-')[0] ? null : l))].filter(Boolean); langs.unshift(nav.language || 'silence');
     f.push(`you think in ${langs[0]}${langs[1] ? `, and sometimes in ${langs.slice(1, 3).join(' and ')}` : ''}.`);
     if (nav.hardwareConcurrency) f.push(`the machine in front of you has ${nav.hardwareConcurrency} hearts, beating at once.`);
     if (nav.deviceMemory) f.push(`it can hold about ${nav.deviceMemory} gigabytes of anything. right now it is holding this.`);
@@ -42,6 +42,19 @@
     title: 'the witness', color: '#e8e8f0', wet: .5,
     enter() {
       s = null;
+      const bg = H.shader(`
+float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n2(p);p*=2.03;a*=.5;}return s;}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*R)/R.y+vec2(T*.002,0.);
+  float neb=fbm(uv*1.8+fbm(uv*2.5+T*.01));
+  vec3 col=vec3(.012,.012,.022)+vec3(.06,.05,.1)*pow(neb,3.)*2.+vec3(.03,.04,.07)*pow(fbm(uv*3.+9.),4.)*2.;
+  for(int l=0;l<3;l++){float fl=float(l);vec2 g=uv*(70.+fl*90.)+fl*11.;vec2 id=floor(g);float r=h2(id);
+    if(r>.97){vec2 o=vec2(h2(id+1.),h2(id+2.))-.5;float d=length(fract(g)-.5-o*.6);col+=vec3(.8,.82,1.)*smoothstep(.13,.0,d)*(.25+.35*sin(T*(.5+r*2.)+r*40.)*.5+.2)*(1.-fl*.3);}}
+  col*=1.-.4*dot(uv,uv);
+  gl_FragColor=vec4(col,1.);
+}`, { scale: .6 });
       const cv = H.canvas2d(), x = cv.x, R = H.rng(H.hash('witness' + H.mem.first));
       const text = H.el('div', 'position:absolute;left:8vw;right:8vw;bottom:12vh;top:auto;font:italic 17px/1.9 Georgia;color:#cfd0dc;pointer-events:none;text-shadow:0 0 12px #000');
       const end = H.el('div', 'position:absolute;inset:auto 0 5vh 0;text-align:center;font:13px Georgia;letter-spacing:.2em;color:rgba(220,220,235,0);transition:color 3s');
@@ -62,13 +75,16 @@
           if (ch >= typing.length) { typing = null; wait = 2.2 }
         }
         if (!done && facts.length && i >= facts.length && !typing) { done = true; end.style.color = 'rgba(220,220,235,.7)'; H.lose('known', 'everything your machine knew about you, read aloud once', 'witness') }
-        x.fillStyle = 'rgba(5,5,10,.35)'; x.fillRect(0, 0, W, Hh);
-        x.strokeStyle = 'rgba(200,200,230,.12)'; x.lineWidth = d; x.beginPath();
-        stars.forEach((st, k) => { k ? x.lineTo(st.x * W, st.y * Hh) : x.moveTo(st.x * W, st.y * Hh) }); x.stroke();
+        bg?.draw({}); x.clearRect(0, 0, W, Hh);
+        x.strokeStyle = 'rgba(190,200,240,.22)'; x.lineWidth = d; x.shadowColor = 'rgba(160,180,255,.8)'; x.shadowBlur = 6 * d; x.beginPath();
+        stars.forEach((st, k) => { k ? x.lineTo(st.x * W, st.y * Hh) : x.moveTo(st.x * W, st.y * Hh) }); x.stroke(); x.shadowBlur = 0;
         for (const st of stars) {
           st.b = Math.min(1, st.b + dt * .8);
           const r = (1.2 + Math.sin(now * 2 + st.x * 30) * .4) * d * st.b;
-          x.fillStyle = `rgba(235,235,255,${.8 * st.b})`; x.beginPath(); x.arc(st.x * W, st.y * Hh, r * 1.5, 0, 7); x.fill();
+          const sx = st.x * W, sy = st.y * Hh, hg = x.createRadialGradient(sx, sy, 0, sx, sy, r * 14);
+          hg.addColorStop(0, `rgba(235,240,255,${.9 * st.b})`); hg.addColorStop(.12, `rgba(190,205,255,${.35 * st.b})`); hg.addColorStop(1, 'rgba(120,140,255,0)');
+          x.fillStyle = hg; x.beginPath(); x.arc(sx, sy, r * 14, 0, 7); x.fill();
+          x.strokeStyle = `rgba(220,228,255,${.35 * st.b})`; x.lineWidth = .7 * d; x.beginPath(); x.moveTo(sx - r * 10, sy); x.lineTo(sx + r * 10, sy); x.moveTo(sx, sy - r * 10); x.lineTo(sx, sy + r * 10); x.stroke();
         }
       });
     },
