@@ -2,7 +2,7 @@
 // The key is read from your environment and never written anywhere:
 //   ELEVENLABS_API_KEY=... node tools/voices.mjs           (skips clips that already exist)
 //   ELEVENLABS_API_KEY=... node tools/voices.mjs --force   (regenerates everything)
-//   ELEVENLABS_API_KEY=... node tools/voices.mjs --redo=drive_   (regenerates clips whose names start with drive_)
+//   ELEVENLABS_API_KEY=... node tools/voices.mjs --redo='drive_[0-9]'   (regenerates clips whose names match)
 // Edit the lists below and rerun to add more. Places fall back to the browser's own voice for any clip missing here.
 import { writeFile, readFile, readdir, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -57,7 +57,7 @@ const post = async (path, body) => {
 };
 await mkdir(OUT, { recursive: true });
 const REDO = process.argv.find(a => a.startsWith('--redo='))?.slice(7);
-const todo = name => FORCE || (REDO && name.startsWith(REDO)) || !existsSync(new URL(name + '.mp3', OUT));
+const todo = name => FORCE || (REDO && new RegExp('^' + REDO).test(name)) || !existsSync(new URL(name + '.mp3', OUT));
 
 const vr = await fetch(API + '/voices', { headers: { 'xi-api-key': KEY } });
 if (!vr.ok) { console.error('could not list voices:', vr.status, (await vr.text()).slice(0, 200)); process.exit(1) }
