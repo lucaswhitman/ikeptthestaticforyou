@@ -62,13 +62,28 @@ void main(){
       let facts = [], i = 0, typing = null, ch = 0, wait = 1.2, done = false;
       gather().then(f => { facts = f });
       const next = () => { if (typing && ch < typing.length) { ch = typing.length; return } wait = 0 };
-      H.on(stage, 'pointerdown', next); H.on(window, 'keydown', e => { if (e.key === ' ' || e.key === 'Enter') next() });
+      // every star is something it knows about you; touch one and it takes you where that knowledge lives
+      const KIN = [[/asleep|early|late|evening|daytime|sun/, ['stillness', 'snow', 'aurora']], [/think in/, ['library', 'letters']], [/hearts|gigabytes|drawing these/, ['machine', 'spectrum']], [/window \d/, ['mirror', 'spectrum']],
+        [/left\.|plugged|feeding/, ['machine', 'laundromat']], [/megabits|came here from|came from nowhere|walked through/, ['hotel', 'platform', 'radio']], [/dark/, ['orbit', 'aurora']], [/fingers|arrow|hand has moved/, ['moths', 'human']],
+        [/time here/, ['rooms', 'index']], [/rooms in this house/, ['index', 'rooms']], [/left .* things/, ['lost']], [/room in you/, ['attic', 'well']], [/minute/, ['waiting', 'drive']]];
+      const near = (ex, ey) => stars.find(st => Math.hypot(st.x * innerWidth - ex, st.y * innerHeight - ey) < 24);
+      let leaving = null;
+      H.track(() => { stage.style.cursor = '' });
+      H.on(stage, 'mousemove', e => { const st = near(e.clientX, e.clientY); stars.forEach(o => o.hov = o === st); stage.style.cursor = st ? 'pointer' : '' });
+      H.on(stage, 'pointerdown', e => {
+        const st = !leaving && near(e.clientX, e.clientY); if (!st) return next();
+        leaving = st; st.flare = 0;
+        text.innerHTML = ''; const l = H.el('div', 'opacity:1', text); l.textContent = st.fact;
+        if (s) [0, 7, 12].forEach((n, k) => H.blip(784 * Math.pow(2, n / 12), 1.8, .03, 'sine', H.bus, k * .12));
+        H.after(1600, () => H.go(H.fresh((KIN.find(([re]) => re.test(st.fact)) || [0, ['orbit', 'orrery', 'sigil', 'aurora']])[1])));
+      }); H.on(window, 'keydown', e => { if (e.key === ' ' || e.key === 'Enter') next() });
       end.innerHTML = '<span data-go="mirror" style="cursor:default">look</span> \u00a0\u00b7\u00a0 <span data-go="kitchen" style="cursor:default">go home</span>';
       end.onclick = e => { const d = e.target.dataset?.go; if (d && done) H.go(d) };
       let line = null;
       H.loop((dt, now) => {
         const W = cv.w, Hh = cv.h, d = cv.dpr, fast = P.down ? 4 : 1;
-        if (!typing) { wait -= dt * fast; if (wait <= 0 && i < facts.length) { typing = facts[i++]; ch = 0; line = document.createElement('div'); text.appendChild(line); while (text.children.length > 5) text.firstChild.remove(); [...text.children].forEach((c, k, a) => { c.style.opacity = .25 + .75 * (k + 1) / a.length }); stars.push({ x: .15 + R() * .7, y: .1 + R() * .5, b: 0 }) } }
+        if (leaving) typing = null;
+        if (!typing && !leaving) { wait -= dt * fast; if (wait <= 0 && i < facts.length) { typing = facts[i++]; ch = 0; line = document.createElement('div'); text.appendChild(line); while (text.children.length > 5) text.firstChild.remove(); [...text.children].forEach((c, k, a) => { c.style.opacity = .25 + .75 * (k + 1) / a.length }); stars.push({ x: .15 + R() * .7, y: .1 + R() * .5, b: 0, fact: typing }) } }
         if (typing) {
           ch += dt * 38 * fast; line.textContent = typing.slice(0, ch | 0);
           if (s && Math.random() < dt * 30) H.blip(1800 + Math.random() * 600, .02, .008, 'square');
@@ -80,7 +95,8 @@ void main(){
         stars.forEach((st, k) => { k ? x.lineTo(st.x * W, st.y * Hh) : x.moveTo(st.x * W, st.y * Hh) }); x.stroke(); x.shadowBlur = 0;
         for (const st of stars) {
           st.b = Math.min(1, st.b + dt * .8);
-          const r = (1.2 + Math.sin(now * 2 + st.x * 30) * .4) * d * st.b;
+          if (st.flare != null) st.flare += dt;
+          const r = (1.2 + Math.sin(now * 2 + st.x * 30) * .4) * d * st.b * (st.hov ? 1.7 : 1) * (1 + (st.flare || 0) * 4);
           const sx = st.x * W, sy = st.y * Hh, hg = x.createRadialGradient(sx, sy, 0, sx, sy, r * 14);
           hg.addColorStop(0, `rgba(235,240,255,${.9 * st.b})`); hg.addColorStop(.12, `rgba(190,205,255,${.35 * st.b})`); hg.addColorStop(1, 'rgba(120,140,255,0)');
           x.fillStyle = hg; x.beginPath(); x.arc(sx, sy, r * 14, 0, 7); x.fill();
