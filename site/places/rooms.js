@@ -6,6 +6,7 @@
 uniform float X,Z,YAW,PITCH,PULL,SEED;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float hsh(float n){return fract(sin(n*12.9898)*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hsh(i.x+i.y*57.),hsh(i.x+1.+i.y*57.),f.x),mix(hsh(i.x+(i.y+1.)*57.),hsh(i.x+1.+(i.y+1.)*57.),f.x),f.y);}
 float hb(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
 float kidx(float c,float s){return mod(c*7.+s*11.+floor(c/3.)*3.+SEED,13.);}
 vec3 pcol(float k){
@@ -41,8 +42,11 @@ void main(){
   for(int i=0;i<110;i++){d=map(ro+rd*t);if(d<.0015||t>70.)break;t+=d*.85;}
   vec3 p=ro+rd*t,n=nor(p);
   float c=floor(p.z/4.);vec3 q=p;q.z=mod(p.z,4.)-2.;
-  vec3 alb=vec3(.42,.43,.41)*(.85+.15*hsh(floor(p.x*8.)+floor(p.y*8.)*7.+floor(p.z*8.)*13.));
-  if(n.y>.5)alb*=.6+.4*step(.04,fract(p.x))*step(.04,fract(p.z));
+  vec2 tc=abs(n.x)>.5?p.zy:abs(n.y)>.5?p.xz:p.xy;
+  vec3 alb=vec3(.44,.45,.42)*(.88+.08*vn(tc*3.)+.06*vn(tc*17.)+.03*vn(tc*60.));
+  if(abs(n.x)>.5){if(p.y<-.15)alb*=.78;if(abs(p.y+.15)<.02)alb=vec3(.3,.3,.28);}
+  if(n.y>.5){vec2 g=abs(fract(p.xz*1.)-.5);alb*=.72+.28*smoothstep(.5,.47,max(g.x,g.y));alb*=.9+.1*vn(p.xz*2.3);}
+  if(n.y<-.5){vec2 g=abs(fract(p.xz*vec2(1.,.5))-.5);alb*=.8+.2*smoothstep(.5,.48,max(g.x,g.y));}
   vec3 col=vec3(0.);
   for(int k=-1;k<=1;k++){
     float cc=c+float(k);vec3 l=vec3(0.,1.9,cc*4.+2.)-p;float dl=length(l);l/=dl;
@@ -74,7 +78,7 @@ void main(){
       const st = { x: 0, z: H.mem.roomsZ || 0, head: 0, look: 0, pitch: 0, v: 0, lastStep: 0, gone: false };
       if (st.z > 110 || st.z < 6) st.z = 6;   // arrive a few rooms in, not with your back to the exit
       const t0 = performance.now();
-      const g = H.shader(FRAG, { scale: .5, pixel: true }), keys = {};
+      const g = H.shader(FRAG, { scale: .7 }), keys = {};
       H.dbg = st;
       H.on(window, 'keydown', e => { keys[e.key.toLowerCase()] = 1 });
       H.on(window, 'keyup', e => { keys[e.key.toLowerCase()] = 0 });
