@@ -3,11 +3,14 @@
   let s = null;
   const FRAG = `
 uniform float CAM,WIND;uniform vec3 L;
-float wave(vec2 p){
-  float h=0.,a=.5,f=.25;mat2 m=mat2(.8,-.6,.6,.8);
-  for(int i=0;i<5;i++){float w=p.x*f+T*(.8-float(i)*.1);h+=a*(1.-abs(sin(w+sin(p.y*f*.6)*.8)));p=m*p;a*=.48;f*=1.85;}
-  return (h-.35)*WIND;
-}
+float wv(vec2 p,int N){float h=0.,a=1.,f=.14,s=0.;
+  for(int i=0;i<12;i++){if(i>=N)break;float fi=float(i);vec2 d=vec2(sin(fi*2.39+.3),cos(fi*2.39+.3));d.y=abs(d.y)*.6+.4*d.y;
+    float x=dot(d,p)*f+T*(.7+fi*.12)+fi*1.3;float w=exp(sin(x)-1.);float dw=w*cos(x);p-=d*dw*a*.22/f*f;h+=w*a;s+=a;a*=.8;f*=1.24;}
+  return (h/s-.42)*WIND*2.6;}
+float wave(vec2 p){return wv(p,7);}
+float hash1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash1(i),hash1(i+vec2(1,0)),f.x),mix(hash1(i+vec2(0,1)),hash1(i+1.),f.x),f.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*nz(p);p*=2.02;a*=.5;}return s;}
 #define SUN normalize(vec3(.3,.06,1.))
 vec3 skyc(vec3 d){
   float y=max(d.y,0.);
@@ -15,6 +18,8 @@ vec3 skyc(vec3 d){
   c=mix(c,vec3(.02,.01,.05),smoothstep(.2,.7,y));
   float s=max(dot(d,SUN),0.);
   c+=vec3(1.,.55,.25)*pow(s,40.)*.8+vec3(1.,.85,.6)*smoothstep(.9993,.9996,s);
+  if(d.y>.005){vec2 cp=d.xz/(d.y+.04)*.6+vec2(T*.01,0.);float cl=smoothstep(.45,.85,fbm(cp*1.3));
+    vec3 cc=mix(vec3(.25,.08,.12),vec3(1.,.5,.25),pow(s,4.))*(1.-smoothstep(.0,.5,y)*.6);c=mix(c,cc,cl*smoothstep(.0,.06,y)*(1.-smoothstep(.3,.8,y))*.85);}
   vec2 sp=floor(d.xy/max(d.z,.1)*300.);
   c+=step(.997,fract(sin(dot(sp,vec2(12.9,78.2)))*43758.))*smoothstep(.25,.6,y)*.7;
   return c;
@@ -30,13 +35,19 @@ void main(){
     col=skyc(rd);
     if(rd.y<0.){
       float t=.1;
-      for(int i=0;i<100;i++){vec3 p=ro+rd*t;float d=p.y-wave(p.xz);if(d<.002*t)break;t+=max(d*.6,.01*t);if(t>300.)break;}
-      vec3 p=ro+rd*t;vec2 e=vec2(.05,0.);
-      vec3 n=normalize(vec3(wave(p.xz-e.xy)-wave(p.xz+e.xy),2.*e.x,wave(p.xz-e.yx)-wave(p.xz+e.yx)));
+      float tp=t;
+      for(int i=0;i<160;i++){vec3 p=ro+rd*t;float d=p.y-wave(p.xz);if(d<.001*t){break;}tp=t;t+=max(d*.7,.004*t);if(t>300.)break;}
+      float a0=tp,b0=t;for(int i=0;i<6;i++){float mid=(a0+b0)*.5;vec3 q=ro+rd*mid;if(q.y-wave(q.xz)<0.)b0=mid;else a0=mid;}t=(a0+b0)*.5;
+      vec3 p=ro+rd*t;vec2 e=vec2(.02+.0015*t,0.);
+      vec3 n=normalize(vec3(wv(p.xz-e.xy,11)-wv(p.xz+e.xy,11),2.*e.x,wv(p.xz-e.yx,11)-wv(p.xz+e.yx,11)));
+      n=normalize(mix(n,vec3(0,1,0),smoothstep(40.,250.,t)*.35));
       vec3 rf=reflect(rd,n);rf.y=abs(rf.y);
       float fr=pow(1.-max(dot(-rd,n),0.),5.)*.9+.05;
       vec3 w=mix(vec3(.02,.03,.06)+vec3(.25,.08,.03)*max(dot(n,SUN),0.)*.3,skyc(rf),fr);
       w+=vec3(1.,.6,.3)*pow(max(dot(rf,SUN),0.),180.)*2.;
+      float hn=(p.y/max(WIND,.01))/2.6+.42;
+      w+=vec3(.25,.35,.22)*.35*pow(max(dot(normalize(vec3(rd.x,.1,rd.z)),SUN),0.),3.)*smoothstep(.35,.9,hn)*exp(-t*.01);
+      w+=vec3(1.,.85,.75)*.25*smoothstep(.78,.98,hn)*nz(p.xz*6.+T)*exp(-t*.02);
       vec2 luv=(L.xy-ro.xy)/L.z*1.5;
       w+=vec3(1.,.75,.45)*exp(-abs(uv.x-luv.x)*90.)*step(uv.y,luv.y)*.25*fr*4.;
       col=mix(w,skyc(vec3(rd.x,0.,rd.z)),1.-exp(-t*.012));
