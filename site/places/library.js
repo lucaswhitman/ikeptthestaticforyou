@@ -26,7 +26,12 @@
       const close = () => { book.style.display = 'none'; open = null; H.thud(900, .25, .3) };
       book.onclick = e => { if (e.target === book) close() };
       page.onclick = e => { const d = e.target.dataset?.go; if (d) H.go(d) };
-      const spine = i => { const r = H.rng(i * 7919 + 13); return { r, w: 18 + r() * 26, h: .55 + r() * .4, hue: H.pick([350, 15, 120, 210, 260, 35], r), lum: 12 + r() * 16, gold: r() < .5 } };
+      const spine = i => { const r = H.rng(i * 7919 + 13); return { r, w: 18 + r() * 26, h: .55 + r() * .4, hue: H.pick([350, 15, 120, 210, 260, 35, 25, 0], r) + r() * 10, sat: 25 + r() * 35, lum: 12 + r() * 16, gold: r() < .5, bands: 2 + (r() * 4 | 0), label: r() < .55, labelHue: H.pick([0, 30, 120, 220], r) } };
+      let woodBack = null, leather = null;
+      const noiseCanvas = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), id = g.createImageData(128, 128); for (let j = 0; j < id.data.length; j += 4) { const v = Math.random() * 255; id.data[j] = id.data[j + 1] = id.data[j + 2] = v; id.data[j + 3] = 90 } g.putImageData(id, 0, 0); g.globalCompositeOperation = 'multiply'; return c };
+      const grainCanvas = () => { const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#120a05'; g.fillRect(0, 0, 256, 512);
+        for (let j = 0; j < 260; j++) { const gx = Math.random() * 256; g.strokeStyle = `rgba(${40 + Math.random() * 30},${22 + Math.random() * 14},${10},${.15 + Math.random() * .25})`; g.lineWidth = .5 + Math.random() * 2; g.beginPath(); g.moveTo(gx, 0); for (let y = 0; y <= 512; y += 32) g.lineTo(gx + Math.sin(y * .02 + j) * 3, y); g.stroke() } return c };
+      const motes = [...Array(90)].map(() => ({ x: Math.random(), y: Math.random(), v: .004 + Math.random() * .01, p: Math.random() * 6, b: Math.random() }));
       const openBook = i => {
         const r = H.rng(i * 104729 + 7), aisle = Math.floor(i / 40) + 1, shelf = (i % 40 >> 3) + 1;
         const fill = t => t.replace(/\{(\w)\}/g, (_, k) => k === 'a' ? H.pick(ADJ, r) : k === 'v' ? H.pick(V, r) : r() < .14 ? H.pick(RARE, r) : H.pick(N, r));
@@ -50,29 +55,53 @@
         if (drag == null) { pos += vel * dt; vel *= Math.pow(.15, dt) }
         m.libPos = pos;
         const W = cv.w, Hh = cv.h, d = cv.dpr;
-        x.fillStyle = '#0b0705'; x.fillRect(0, 0, W, Hh);
+        // the back of the case: dark wood, vertical grain
+        x.fillStyle = woodBack || (woodBack = x.createPattern(grainCanvas(), 'repeat')); x.fillRect(0, 0, W, Hh);
         layout.length = 0; hover = -1;
         const shelves = 4, sh = Hh / (shelves + .6);
         for (let k = 0; k < shelves; k++) {
           const base = sh * (k + 1) + sh * .3, off = pos * (1 + k * .07);
+          const sg = x.createLinearGradient(0, base - sh * .98, 0, base - sh * .7); sg.addColorStop(0, 'rgba(0,0,0,.75)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+          x.fillStyle = sg; x.fillRect(0, base - sh * .98, W, sh * .3);   // shadow under the shelf above
           let i = Math.floor(off / 30) * 1 - 2, px = (i * 30 - off) * d;
-          // fixed slot width keeps books stable as you move
           for (; px < W + 40 * d; i++, px += 30 * d) {
             const b = spine(i * shelves + k), bw = b.w * d, bh = sh * b.h, bx = px + (30 * d - bw) / 2;
             const over = P.x * d > bx && P.x * d < bx + bw && P.y * d > base - bh && P.y * d < base && open == null;
             if (over) hover = i * shelves + k;
-            const lift = over ? 8 * d : 0;
-            x.fillStyle = `hsl(${b.hue},35%,${b.lum + (over ? 8 : 0)}%)`; x.fillRect(bx, base - bh - lift, bw, bh);
-            x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(bx + bw - 3 * d, base - bh - lift, 3 * d, bh);
-            if (b.gold) { x.fillStyle = 'rgba(214,170,80,.55)'; x.fillRect(bx + 3 * d, base - bh * .8 - lift, bw - 6 * d, 2 * d); x.fillRect(bx + 3 * d, base - bh * .3 - lift, bw - 6 * d, 2 * d) }
+            const lift = over ? 8 * d : 0, top = base - bh - lift, L = b.lum + (over ? 6 : 0);
+            const sp = x.createLinearGradient(bx, 0, bx + bw, 0);   // a rounded spine
+            sp.addColorStop(0, `hsl(${b.hue},${b.sat}%,${L * .35}%)`); sp.addColorStop(.22, `hsl(${b.hue},${b.sat}%,${L * 1.25}%)`);
+            sp.addColorStop(.5, `hsl(${b.hue},${b.sat}%,${L}%)`); sp.addColorStop(1, `hsl(${b.hue},${b.sat}%,${L * .3}%)`);
+            x.fillStyle = sp; x.beginPath(); x.roundRect(bx, top, bw, bh, [2 * d, 2 * d, 0, 0]); x.fill();
+            x.globalAlpha = .13; x.fillStyle = leather || (leather = x.createPattern(noiseCanvas(), 'repeat')); x.fillRect(bx, top, bw, bh); x.globalAlpha = 1;
+            const bands = b.bands, gold = b.gold ? 'rgba(222,180,92,' : 'rgba(0,0,0,';
+            for (let j = 0; j < bands; j++) {   // raised bands across the spine
+              const by = top + bh * (.12 + j * (.76 / Math.max(1, bands - 1)));
+              x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(bx, by + 2 * d, bw, 1.5 * d);
+              x.fillStyle = `hsla(${b.hue},${b.sat}%,${L * 1.6}%,.6)`; x.fillRect(bx + bw * .15, by, bw * .5, 1.5 * d);
+              if (b.gold) { x.fillStyle = gold + '.55)'; x.fillRect(bx + 2 * d, by - 1.5 * d, bw - 4 * d, .8 * d); x.fillRect(bx + 2 * d, by + 4 * d, bw - 4 * d, .8 * d) }
+            }
+            if (b.label) {   // a title label, with gilt scratches for letters
+              const ly = top + bh * .26, lh = Math.min(bh * .22, 46 * d);
+              x.fillStyle = `hsl(${b.labelHue},40%,${b.lum * .7}%)`; x.fillRect(bx + 3 * d, ly, bw - 6 * d, lh);
+              x.strokeStyle = 'rgba(225,185,100,.7)'; x.lineWidth = .8 * d; x.strokeRect(bx + 4 * d, ly + 1 * d, bw - 8 * d, lh - 2 * d);
+              x.fillStyle = 'rgba(232,195,110,.75)'; const r2 = H.rng(i * 31 + k);
+              for (let q = 0; q < 3; q++) { const ty = ly + lh * (.3 + q * .22); let tx = bx + 6 * d; while (tx < bx + bw - 7 * d) { const w2 = (1 + r2() * 3) * d; x.fillRect(tx, ty, w2, 1.2 * d); tx += w2 + d * (r2() < .25 ? 2.5 : .8) } }
+            }
+            x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(bx + bw - 1.5 * d, top, 1.5 * d, bh);
           }
-          x.fillStyle = '#2a1a0e'; x.fillRect(0, base, W, 8 * d); x.fillStyle = '#000'; x.fillRect(0, base + 8 * d, W, 3 * d);
+          const pl = x.createLinearGradient(0, base, 0, base + 12 * d); pl.addColorStop(0, '#5a3b20'); pl.addColorStop(.25, '#3a2412'); pl.addColorStop(1, '#140a04');
+          x.fillStyle = pl; x.fillRect(0, base, W, 12 * d); x.fillStyle = 'rgba(255,210,150,.18)'; x.fillRect(0, base, W, 1 * d);
+          x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(0, base + 12 * d, W, 4 * d);
         }
         // candlelight that follows you, and flickers
         const fl = .85 + Math.random() * .1 + Math.sin(now * 7) * .03;
         const g = x.createRadialGradient(P.x * d, P.y * d, 0, P.x * d, P.y * d, Math.max(W, Hh) * .6 * fl);
-        g.addColorStop(0, 'rgba(255,190,110,.18)'); g.addColorStop(.35, 'rgba(60,30,10,.25)'); g.addColorStop(1, 'rgba(0,0,0,.92)');
+        g.addColorStop(0, 'rgba(255,190,110,.16)'); g.addColorStop(.3, 'rgba(60,30,10,.22)'); g.addColorStop(1, 'rgba(0,0,0,.9)');
         x.fillStyle = g; x.fillRect(0, 0, W, Hh);
+        for (const m2 of motes) { m2.y -= m2.v * dt; m2.x += Math.sin(now * .5 + m2.p) * 4 * dt; if (m2.y < -.02) m2.y = 1.02;
+          const mx = m2.x * W, my = m2.y * Hh, dl = Math.hypot(mx - P.x * d, my - P.y * d) / (Math.max(W, Hh) * .35);
+          if (dl < 1) { x.fillStyle = `rgba(255,220,170,${(1 - dl) * .5 * m2.b})`; x.fillRect(mx, my, 1.5 * d, 1.5 * d) } }
         x.font = `${10 * d}px monospace`; x.fillStyle = 'rgba(200,160,90,.35)';
         x.fillText('AISLE ' + (Math.floor(pos / 1200) + 1).toLocaleString(), 14 * d, Hh - 14 * d);
       });
