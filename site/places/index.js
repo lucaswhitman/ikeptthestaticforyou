@@ -29,7 +29,7 @@ ${m.visits > 1 ? '<p><small>(you have always been visitor number 0000001)</small
 <li><a href="#/nowhere/about-me">about me</a></li>
 <li><a href="#/sigil">my collection of symbols</a></li>
 </ul></td></tr></table>
-<p>&lt;&lt; <a href="#/${H.pick(RING)}">prev</a> | the ring | <a href="#/${H.pick(RING)}">next</a> &gt;&gt;</p>
+<p>&lt;&lt; <a href="#/${H.fresh(RING)}">prev</a> | the ring | <a href="#/${H.fresh(RING)}">next</a> &gt;&gt;</p>
 <hr width="70%">
 <h3>Sign My Guestbook!</h3>
 <div id="gb"></div>

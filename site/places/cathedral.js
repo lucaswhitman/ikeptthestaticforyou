@@ -16,7 +16,7 @@ float map(vec3 p){
   float rib=max(abs(c.z)-.12,abs(length(vec2(ax+2.,p.y-2.5))-5.75)-.18);
   float d=min(min(fl,vault),wall);
   d=min(d,col);d=min(d,rib);
-  if(p.z>78.)d=min(d,84.-p.z);
+  if(p.z>48.)d=min(d,54.-p.z);
   return d;
 }
 vec3 nor(vec3 p){vec2 e=vec2(.003,0);return normalize(vec3(map(p+e.xyy)-map(p-e.xyy),map(p+e.yxy)-map(p-e.yxy),map(p+e.yyx)-map(p-e.yyx)));}
@@ -34,7 +34,7 @@ void main(){
   // windows in the high walls
   if(abs(p.x)>6.4&&p.y>2.&&p.y<5.5){vec2 w=vec2(mod(p.z,4.)-2.,p.y-3.7);if(abs(w.x)<.6&&length(vec2(w.x,max(w.y-1.,0.)))<.6)col=glass(floor(p.z/4.)+sign(p.x)*7.)*1.6;}
   // rose window at the end
-  if(p.z>83.9){vec2 r=p.xy-vec2(0.,3.);float rr=length(r);
+  if(p.z>53.9){vec2 r=p.xy-vec2(0.,3.);float rr=length(r);
     if(rr<3.2){float pet=.5+.5*cos(atan(r.y,r.x)*12.);col=mix(vec3(.9,.7,.3),vec3(.5,.1,.6),pet)*(1.2-rr*.25)*(1.+GLOW*2.);
       col*=step(.06,abs(fract(rr*2.)-.5)*2.);}}
   // shafts of colored light through the air
@@ -65,15 +65,15 @@ void main(){
       const g = H.shader(FRAG, { scale: .45 });
       const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
       H.loop(dt => {
-        st.z = Math.min(76, st.z + dt * (P.down ? .9 : .35));
+        st.z = Math.min(46, st.z + dt * (P.down ? 2 : .8));
         const k = Math.min(1, dt * 2);
         st.yaw += ((.5 - P.nx) * 1.2 - st.yaw) * k; st.pitch += ((P.ny - .5) * 1.1 - st.pitch) * k;
         st.up = st.pitch < -.42 ? st.up + dt : 0;          // looking up into the vault
         st.down = st.pitch > .45 ? st.down + dt : 0;       // looking down at the floor
         if (st.up > 5) go('oracle');
         if (st.down > 5) go('under');
-        const glow = H.clamp((st.z - 60) / 16, 0, 1);
-        if (st.z >= 76 && !st.arrived) { st.arrived = true; H.after(3000, () => go('oracle')) }   // at the altar, the window becomes an eye
+        const glow = H.clamp((st.z - 32) / 14, 0, 1);
+        if (st.z >= 46 && !st.arrived) { st.arrived = true; H.after(3000, () => go('oracle')) }   // at the altar, the window becomes an eye
         g?.draw({ Z: st.z, YAW: st.yaw, PITCH: st.pitch, GLOW: glow });
         if (s) s.out.gain.setTargetAtTime(.5 + glow * .5, H.ac.currentTime, 1);
       });

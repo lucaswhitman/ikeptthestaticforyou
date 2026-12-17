@@ -10,14 +10,23 @@
       const spot = () => [.2 + Math.random() * .6, .2 + Math.random() * .6];
       if (!m.dot) m.dot = spot();
       let near = 0, press = null, line = null;
+      // the first flicker is yours; returning visitors find more, each a different color leading somewhere else
+      const hex = c => { const v = parseInt((c || '#fff').slice(1), 16); return `${v >> 16 & 255},${v >> 8 & 255},${v & 255}` };
+      const first = m.bottomed ? '255,215,120' : m.lightTaken ? '255,190,120' : '255,255,255';
+      const POOL = ['garden', 'sea', 'radio', 'snow', 'library', 'moths', 'orrery', 'sigil', 'cathedral'];
+      const dots = [{ p: m.dot, to: m.seen.rooms ? H.fresh(['rooms', 'rooms', 'garden', 'sea', 'radio', 'snow']) : 'rooms', col: first, near: 0 }];
+      for (let i = 1; i < 1 + Math.min(2, (m.visits - 1) >> 1); i++) {
+        const to = H.fresh(POOL.filter(q => !dots.some(d => d.to === q)));
+        dots.push({ p: spot(), to, col: hex(H.places[to].color), near: 0 });
+      }
       if (m.visits > 2) H.after(9000 + Math.random() * 9000, () => {
         line = { t: H.pick(LINES.concat([m.visits + ' times now'], m.bottomed ? ['you went all the way down', 'you came back up different', 'the well remembers you'] : [])), x: .15 + Math.random() * .6, y: .15 + Math.random() * .7, life: 0 };
       });
       H.door(.97, .955, .03, .045, 'index');  // the corner nobody checks
       H.door(0, 0, .03, .045, 'mirror');      // the other one
-      const dist = (px, py) => Math.hypot(px - m.dot[0] * innerWidth, py - m.dot[1] * innerHeight);
+      const dist = (dt, px, py) => Math.hypot(px - dt.p[0] * innerWidth, py - dt.p[1] * innerHeight);
       H.on(stage, 'pointerdown', e => {
-        if (dist(e.clientX, e.clientY) < 16 + near * 34) { m.dot = spot(); H.save(); return H.go('rooms') }
+        for (const dt of dots) if (dist(dt, e.clientX, e.clientY) < 16 + dt.near * 34) { m.dot = spot(); H.save(); return H.go(dt.to) }
         press = { x: e.clientX, y: e.clientY, t: 0 };
       });
       H.on(window, 'pointerup', () => { press = null });
@@ -26,11 +35,13 @@
         x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, 0, W, Hh);
         const sp = Math.min(1, P.speed / 30), n = 20 + sp * 500 | 0;
         for (let i = 0; i < n; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * .12 * (.15 + sp)})`; x.fillRect(Math.random() * W, Math.random() * Hh, d, d) }
-        const dd = dist(P.x, P.y);
-        near += ((dd < 170 ? 1 - dd / 170 : 0) - near) * Math.min(1, dt * 2);
-        const a = Math.random() < .03 + near * .6 ? .9 : near * .35;
-        if (a > .01) {
-          const col = m.bottomed ? '255,215,120' : m.lightTaken ? '255,190,120' : '255,255,255', r = (1 + near * 5) * d, cx = m.dot[0] * W, cy = m.dot[1] * Hh;
+        near = 0;
+        for (const dot of dots) {
+          const dd = dist(dot, P.x, P.y);
+          dot.near += ((dd < 170 ? 1 - dd / 170 : 0) - dot.near) * Math.min(1, dt * 2); near = Math.max(near, dot.near);
+          const a = Math.random() < .03 + dot.near * .6 ? .9 : dot.near * .35;
+          if (a <= .01) continue;
+          const col = dot.col, r = (1 + dot.near * 5) * d, cx = dot.p[0] * W, cy = dot.p[1] * Hh;
           const g = x.createRadialGradient(cx, cy, 0, cx, cy, r * 6);
           g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(.18, `rgba(${col},${a * .5})`); g.addColorStop(1, `rgba(${col},0)`);
           x.fillStyle = g; x.fillRect(cx - r * 6, cy - r * 6, r * 12, r * 12);
@@ -39,7 +50,7 @@
           press.t += dt; if (Math.hypot(P.x - press.x, P.y - press.y) > 20) press.t = 0;
           const k = press.t / 2.5;
           x.strokeStyle = `rgba(255,255,255,${.2 * k})`; x.lineWidth = d; x.beginPath(); x.arc(press.x * d, press.y * d, k * 90 * d, 0, 7); x.stroke();
-          if (k >= 1) { press = null; H.go(H.pick(['sea', 'garden', 'radio', 'snow', 'nowhere/' + H.word()])) }
+          if (k >= 1) { press = null; H.go(H.fresh(['sea', 'garden', 'radio', 'snow', 'library', 'moths', 'orrery', 'nowhere/' + H.word()])) }
         }
         if (line) {
           line.life += dt; const la = Math.min(1, line.life / 3, (14 - line.life) / 3);

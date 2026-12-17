@@ -26,6 +26,8 @@ H.pick = (a, r = Math.random) => a[Math.floor(r() * a.length)];
 H.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const WORDS = ['salt', 'window', 'static', 'mother', 'winter', 'glass', 'hum', 'fever', 'orchard', 'tide', 'ash', 'lantern', 'hollow', 'vein', 'choir', 'dust', 'pale', 'return', 'almost', 'never', 'moth', 'wire', 'linen', 'ember', 'quiet', 'milk', 'bone', 'harbor', 'sleep', 'velvet'];
 H.word = (r = Math.random) => H.pick(WORDS, r);
+// pick a place, leaning hard toward ones this visitor has seen least, so wandering keeps finding new ground
+H.fresh = (list, r = Math.random) => { const w = list.map(p => 1 / Math.pow(1 + (M.seen[p.split('/')[0] || ''] || 0), 1.6)), t = w.reduce((a, b) => a + b, 0); let x = r() * t; for (let i = 0; i < list.length; i++) if ((x -= w[i]) <= 0) return list[i]; return list[list.length - 1] };
 H.NAMES = { '': 'the threshold', rooms: 'the rooms', garden: 'the garden', radio: 'the radio', sea: 'the sea', index: 'the old page', snow: 'the snow', mirror: 'the mirror', lost: 'lost and found', stillness: 'the stillness', under: 'underneath', nowhere: 'nowhere', library: 'the library', oracle: 'the eye', orrery: 'the orrery', sigil: 'the sigil', machine: 'the source', fever: 'the fever', cathedral: 'the cathedral', moths: 'the moths', well: 'the well' };
 H.ago = t => { const s = (Date.now() - t) / 1000; return s < 90 ? 'just now' : s < 5400 ? Math.round(s / 60) + ' minutes ago' : s < 129600 ? Math.round(s / 3600) + ' hours ago' : Math.round(s / 86400) + ' days ago' };
 

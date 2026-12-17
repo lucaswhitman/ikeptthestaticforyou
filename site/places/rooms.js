@@ -3,11 +3,11 @@
 {
   let s = null;
   const FRAG = `
-uniform float X,Z,YAW,PITCH,PULL;
+uniform float X,Z,YAW,PITCH,PULL,SEED;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float hsh(float n){return fract(sin(n*12.9898)*43758.5453);}
 float hb(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
-float kidx(float c,float s){return mod(c*7.+s*11.+floor(c/3.)*3.,10.);}
+float kidx(float c,float s){return mod(c*7.+s*11.+floor(c/3.)*3.+SEED,13.);}
 vec3 pcol(float k){
   if(k<.5)return vec3(1.,.08,.04);   // red: deeper rooms
   if(k<1.5)return vec3(1.,.6,.75);   // pink: garden
@@ -18,6 +18,9 @@ vec3 pcol(float k){
   if(k<6.5)return vec3(.75,.5,.25);  // sepia: lost and found
   if(k<7.5)return vec3(.6,.9,1.);    // pale: mirror
   if(k<8.5)return vec3(1.,.78,.3);   // gold: the library
+  if(k<9.5)return vec3(.6,.25,1.);   // violet: the sigil
+  if(k<10.5)return vec3(1.,.15,.55); // magenta: the fever
+  if(k<11.5)return vec3(.9,.85,.5);  // moth-pale: the moths
   return vec3(0.);                   // dark: unknown
 }
 float map(vec3 p){
@@ -59,14 +62,15 @@ void main(){
   col+=(hsh(dot(gl_FragCoord.xy,vec2(1.,113.))+T)-.5)*.05;
   gl_FragColor=vec4(pow(max(col,0.),vec3(.85)),1.);
 }`;
-  const kidx = (c, sd) => (((c * 7 + sd * 11 + Math.floor(c / 3) * 3) % 10) + 10) % 10;
-  const dest = (c, sd) => ['nowhere/red-room-' + c, 'garden', 'radio', 'sea', 'snow', 'index', 'lost', 'mirror', 'library'][kidx(c, sd)] ?? `nowhere/door-${c}-${sd ? 'east' : 'west'}`;
-  const TONE = [41, 523, 392, 220, 1046, 330, 262, 1568, 147, 98];
+  let seed = 0;   // reshuffled every visit: the same doorway rarely leads to the same place twice
+  const kidx = (c, sd) => (((c * 7 + sd * 11 + Math.floor(c / 3) * 3 + seed) % 13) + 13) % 13;
+  const dest = (c, sd) => ['nowhere/red-room-' + c, 'garden', 'radio', 'sea', 'snow', 'index', 'lost', 'mirror', 'library', 'sigil', 'fever', 'moths'][kidx(c, sd)] ?? `nowhere/door-${c}-${sd ? 'east' : 'west'}`;
+  const TONE = [41, 523, 392, 220, 1046, 330, 262, 1568, 147, 185, 466, 698, 98];
   const mod4 = v => ((v % 4) + 4) % 4;
   H.place('rooms', {
     title: 'rooms', color: '#8a8f88', wet: .9,
     enter() {
-      s = null;
+      s = null; seed = Math.random() * 13 | 0;
       const st = { x: 0, z: H.mem.roomsZ || 0, head: 0, look: 0, pitch: 0, v: 0, lastStep: 0, gone: false };
       if (st.z > 110 || st.z < 6) st.z = 6;   // arrive a few rooms in, not with your back to the exit
       const t0 = performance.now();
@@ -112,7 +116,7 @@ void main(){
         if (st.z > 120) go('machine');             // far enough and the corridor turns out to be made of code
         st.up = st.pitch < -.24 && Math.abs(st.v) < .1 ? (st.up || 0) + dt : 0;
         if (st.up > 4) go('cathedral');            // stand still and stare at the ceiling: it is higher than it should be
-        g?.draw({ X: st.x, Z: st.z, YAW: yaw, PITCH: st.pitch, PULL: pull });
+        g?.draw({ X: st.x, Z: st.z, YAW: yaw, PITCH: st.pitch, PULL: pull, SEED: seed });
         if (!st.gone && Math.abs(st.x) < 1.4) H.mem.roomsZ = st.z;
         if (s) {
           const t = H.ac.currentTime;
