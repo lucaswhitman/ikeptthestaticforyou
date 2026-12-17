@@ -55,7 +55,7 @@ void main(){
       H.on(stage, 'pointerdown', e => {
         const d = cv.dpr, px = e.clientX * d, py = e.clientY * d;
         if (moth && Math.hypot(e.clientX - moth.x * innerWidth, e.clientY - moth.y * innerHeight) < 26) return H.go('moths');
-        for (const tp of tips) if (tp.fruit && Math.hypot(px - tp.x, py - tp.y) < 24 * d) return H.go('snow');
+        for (const tp of tips) if (tp.fruit && Math.hypot(px - tp.x, py - tp.y) < 24 * d) return H.go(H.fresh(['snow', 'snow', 'aurora', 'jisei']));
         for (const p of petals) if (!p.landed && Math.hypot(px - p.x, py - p.y) < 18 * d) { H.lose('petal', 'a petal, caught before it landed', 'garden'); return H.go('lost') }
         if (py > gy() - 10 * d) {
           g.plants.push({ x: e.clientX / innerWidth, s: Math.random() * 1e6 | 0, gr: 0 });

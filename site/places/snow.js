@@ -4,7 +4,7 @@
   const FR = ['the light was left on for no one', 'every room remembers the shape of leaving', 'it is so quiet here the quiet has a sound', 'you were here before and you will be here after', 'nothing is lost only misplaced in time', 'a signal then nothing then a signal', 'we were warm once', 'the snow keeps every footprint until it does not', 'all the windows face away', 'i counted the days and the days counted me'];
   const POOL = FR.join(' ').split(' ');
   // door words carry the same colors as the doors in the rooms
-  const DC = { garden: '255,140,180', sea: '255,125,35', radio: '30,190,95', rooms: '120,125,115', mirror: '90,170,225', index: '40,60,240', lost: '180,120,60', library: '220,165,40', attic: '200,170,140', letters: '235,220,190', pool: '110,200,215' };
+  const DC = { garden: '255,140,180', sea: '255,125,35', radio: '30,190,95', rooms: '120,125,115', mirror: '90,170,225', index: '40,60,240', lost: '180,120,60', library: '220,165,40', attic: '200,170,140', letters: '235,220,190', pool: '110,200,215', fort: '255,190,120', aurora: '120,255,190', platform: '255,170,60' };
   const DOORS = Object.keys(DC);
   H.place('snow', {
     title: 'snow', color: '#f4f4f2', wet: .8,
