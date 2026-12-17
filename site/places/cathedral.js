@@ -125,7 +125,7 @@ void main(){
         if (st.up > 5) go('oracle');
         if (st.down > 5) go('under');
         const glow = H.clamp((st.z - 32) / 14, 0, 1);
-        if (st.z >= 46 && !st.arrived) { st.arrived = true; H.after(3000, () => go('oracle')) }   // at the altar, the window becomes an eye
+        if (st.z >= 46 && !st.arrived) { st.arrived = true; H.after(3000, () => go(Math.random() < .3 ? 'jisei' : 'oracle')) }   // at the altar, the window becomes an eye
         g?.draw({ Z: st.z, YAW: st.yaw, PITCH: st.pitch, GLOW: glow });
         if (s) s.out.gain.setTargetAtTime(.5 + glow * .5, H.ac.currentTime, 1);
       });

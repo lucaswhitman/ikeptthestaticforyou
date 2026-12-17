@@ -147,7 +147,7 @@ void main(){
         if (inBox(px, py, ...HOT.clock)) return go('waiting');
         if (inBox(px, py, ...HOT.fridge)) { st.open = .01; return H.after(1100, () => go('snow')) }
         if (inBox(px, py, ...HOT.win)) return go(night ? 'orbit' : 'sea');
-        if (inBox(px, py, ...HOT.door)) return go('attic');
+        if (inBox(px, py, ...HOT.door)) return go(H.fresh(['attic', 'attic', 'fort', 'stairwell', 'hotel']));
       });
       H.track(() => window.speechSynthesis?.cancel());
       const steam = [];

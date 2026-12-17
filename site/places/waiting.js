@@ -84,7 +84,7 @@ void main(){
       H.on(stage, 'pointerdown', e => {
         const px = e.clientX, py = e.clientY;
         if (st.called && near(px, py, [-1, 2, 10], [1, 1.05, 10])) return go('witness');
-        if (near(px, py, [3.95, 2.1, 5.95], [3.95, 0, 7.05])) return go('machine');
+        if (near(px, py, [3.95, 2.1, 5.95], [3.95, 0, 7.05])) return go(H.fresh(['machine', 'hotel', 'human', 'platform']));
         if (near(px, py, [-3.58, 2.58, 5.1], [-3.58, 2.02, 5.9])) return go('radio');
         if (near(px, py, [-.55, .55, 3.7], [.55, .3, 4.3])) { const [x0] = proj(-.55, .4, 4), [x1] = proj(.55, .4, 4); return go(MAGS[H.clamp((px - x0) / (x1 - x0) * 4 | 0, 0, 3)]) }
       });

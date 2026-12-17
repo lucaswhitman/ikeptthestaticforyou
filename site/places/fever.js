@@ -65,8 +65,8 @@ void main(){
         const T = (performance.now() - t0) / 1000;
         heat = Math.min(1, heat + dt * (.022 + (P.down ? .045 : 0)));
         cool = P.speed < .5 && !P.down ? Math.min(1, cool + dt / 8) : Math.max(0, cool - dt * .6);   // lie still and it breaks
-        if (heat >= 1 && !gone) { gone = true; H.lose('fever', 'a fever that burned through you', 'fever'); H.go(H.fresh(['well', 'under', 'machine', 'sea', 'nowhere/' + H.word()])) }
-        if (cool >= 1 && !gone) { gone = true; H.lose('fever', 'a fever that broke while you lay still', 'fever'); H.go(H.fresh(['snow', 'stillness', 'pool', 'orbit', 'rooms', 'index'])) }
+        if (heat >= 1 && !gone) { gone = true; H.lose('fever', 'a fever that burned through you', 'fever'); H.go(H.fresh(['well', 'under', 'machine', 'sea', 'stairwell', 'nowhere/' + H.word()])) }
+        if (cool >= 1 && !gone) { gone = true; H.lose('fever', 'a fever that broke while you lay still', 'fever'); H.go(H.fresh(['snow', 'stillness', 'pool', 'orbit', 'rooms', 'index', 'aurora', 'fort'])) }
         const a = bufs[i], b = bufs[1 - i];
         gl.useProgram(step); gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.viewport(0, 0, W, Hh);
         gl.bindTexture(gl.TEXTURE_2D, a.t);

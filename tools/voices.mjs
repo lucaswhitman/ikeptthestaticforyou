@@ -32,6 +32,8 @@ const LINES = [
   ['drive_3', 'driver', '[whispers] Do you remember... when we used to drive all night?', 0],
   ['drive_4', 'passenger', '[whispers] Shh. Don\u2019t wake them.', 0],
   ['radio_notsupposed', 'low', 'You are not supposed to be here.', .3],
+  ['fort_dinner', 'mother', '[calling from another room] Dinner! ... [softer] Come eat, sweetheart, it\u2019s getting cold.', .5],
+  ['platform_pass', 'announcer', 'The next train does not stop at this station. Please stand well back from the platform edge.', .7],
 ];
 // the eye: every answer it can give, read straight out of site/places/oracle.js so the two never drift
 {
@@ -48,6 +50,14 @@ const SFX = [
   ['kitchen_room', 'quiet kitchen in the evening, refrigerator hum, faint clock ticking, distant television in another room, seamless loop', 20],
   ['attic_wind', 'wind outside an old wooden attic at night, occasional creaks of beams, very quiet, seamless loop', 20],
   ['waiting_room', 'empty waiting room, fluorescent light buzz, air vent, distant muffled phone ringing once, seamless loop', 20],
+  ['laundromat_room', 'laundromat at midday, rows of washing machines and dryers tumbling, muffled thumps, water sloshing, fluorescent hum, distant street through glass, seamless loop', 20],
+  ['platform_room', 'open-air train station platform, distant city, light wind, faint electrical hum of overhead wires, occasional distant announcement echo, seamless loop', 20],
+  ['stairwell_room', 'concrete stairwell, deep reverb, distant footsteps far below, a fire door closing many floors away, low wind in the shaft, seamless loop', 20],
+  ['hotel_room', 'long hotel corridor at night, muffled television through a wall, air handling hum, distant elevator ding, seamless loop', 20],
+  ['foodcourt_room', 'empty shopping mall at night after closing, distant escalator motor, fountain trickling, faint HVAC, huge reverberant space, seamless loop', 20],
+  ['fort_room', 'inside a blanket fort, house sounds muffled through fabric, distant television voices, quiet room tone, seamless loop', 20],
+  ['aurora_room', 'vast frozen lake at night, faint wind over snow, distant ice booming and singing, very quiet, seamless loop', 20],
+  ['jisei_room', 'quiet traditional Japanese room, wind moving through pine trees outside a paper screen, very soft, distant birds, seamless loop', 20],
 ];
 
 const post = async (path, body) => {

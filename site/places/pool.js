@@ -120,7 +120,7 @@ void main(){
       H.loop(dt => {
         if (st.drop[2] >= 0) st.drop[2] += dt;
         st.sink = H.clamp(st.sink + (P.down ? dt * .12 : -dt * .015), 0, 1);
-        if (st.sink >= 1) { H.lose('pool', 'the bottom of a pool, at night', 'pool'); go(H.fresh(['sea', 'under', 'stillness', 'orbit', 'fever', 'radio'])) }
+        if (st.sink >= 1) { H.lose('pool', 'the bottom of a pool, at night', 'pool'); go(H.fresh(['sea', 'under', 'stillness', 'orbit', 'fever', 'radio', 'aurora', 'laundromat'])) }
         const c = cam();
         g?.draw({ DROP: st.drop, SINK: st.sink, FOC: foc(), RO: c.ro, TA: c.ta });
         sign.style.opacity = 1 - st.sink * 2;

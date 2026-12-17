@@ -1,0 +1,211 @@
+// The stairwell: concrete switchback stairs around a gap that has no bottom. Hold (or scroll, or arrow keys) to go down; scroll up to climb.
+// Every half-landing has a steel door, a stenciled floor number, and a wired-glass window. The numbers stop making sense.
+// The doors lead into the house. The window leads wherever its sky does. The gap leads to the well.
+{
+  let s = null;
+  const FRAG = `
+uniform float FOC,SKYPH,EM;uniform vec3 RO,TA;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+float bx(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
+vec2 U(vec2 a,vec2 b){return a.x<b.x?a:b;}
+float stH(float s){return clamp((floor(s/.24)+1.)*.15,.15,1.5);}
+// one flight: s runs 0..2.4 along the run (lower end at 0), y is height above the lower landing, zz distance from the gap side
+float flight(float s,float y,float zz){
+  float i=clamp(floor(s/.24),0.,9.),d=1e3;
+  for(int k=-1;k<=1;k++){float j=clamp(i+float(k),0.,9.);d=min(d,bx(vec3(s-(j+.5)*.24,y-((j+1.)*.15-.3),zz-1.28),vec3(.12,.3,.92)));}
+  return max(d,(s*.625-.32)-y);
+}
+float rail(float s,float y,float zz){
+  float tube=length(vec2((y-(s*.625+.95))*.85,zz-.4))-.028;tube=max(tube,abs(s-1.2)-1.3);
+  float sb=mod(s+.12,.24)-.12;float bal=length(vec2(sb,zz-.4))-.011;
+  bal=max(bal,max(stH(s)-.02-y,y-(s*.625+.95)));bal=max(bal,abs(s-1.2)-1.2);
+  return min(tube,bal);
+}
+float y0f(float y){return mod(y+.8,3.)-.8;}            // height above the nearest main landing
+float ymf(float y){return mod(y-1.5+.8,3.)-.8;}        // height above the nearest half-landing
+vec2 furn(vec3 p){
+  float y1=mod(p.y-1.5+.5,3.)-.5,y2=mod(p.y+.5,3.)-.5,y0=y0f(p.y),ym=ymf(p.y);
+  vec2 r=vec2(flight(p.x+1.2,y1,p.z),1.);                 // going down, toward the half-landing
+  r=U(r,vec2(flight(1.2-p.x,y2,-p.z),1.));                // coming down from the half-landing
+  r=U(r,vec2(bx(vec3(p.x-1.8,y0+.15,p.z),vec3(.6,.15,2.2)),1.));
+  r=U(r,vec2(bx(vec3(p.x+1.8,ym+.15,p.z),vec3(.6,.15,2.2)),1.));
+  float rl=min(rail(p.x+1.2,y1,p.z),rail(1.2-p.x,y2,-p.z));
+  rl=min(rl,max(length(vec2(p.x+1.22,ym-.95))-.028,abs(p.z)-.42));   // across the gap at each landing
+  rl=min(rl,max(length(vec2(p.x-1.22,y0-.95))-.028,abs(p.z)-.42));
+  rl=min(rl,length(vec2(p.x+1.22,abs(p.z)-.4))-.03+max(0.,max(-ym,ym-.97)));
+  rl=min(rl,length(vec2(p.x-1.22,abs(p.z)-.4))-.03+max(0.,max(-y0,y0-.97)));
+  r=U(r,vec2(rl,2.));
+  return r;
+}
+vec2 map(vec3 p){
+  float ym=ymf(p.y),y0=y0f(p.y);
+  vec2 r=vec2(min(2.4-abs(p.x),2.2-abs(p.z)),3.);
+  r=U(r,vec2(bx(vec3(p.x+2.39,ym-1.03,p.z),vec3(.03,1.03,.48)),4.));          // the door
+  r=U(r,vec2(bx(vec3(p.x+2.33,ym-1.05,p.z),vec3(.02,.03,.36))-.012,5.));       // push bar
+  r=U(r,vec2(bx(vec3(p.x+2.36,ym-2.22,p.z),vec3(.05,.07,.16))-.01,6.));        // emergency light
+  r=U(r,vec2(bx(vec3(p.x-2.35,y0-2.35,p.z),vec3(.06,.08,.22))-.01,7.));        // wall-pack on the main landing
+  return U(r,furn(p));
+}
+vec3 nor(vec3 p){vec2 e=vec2(.0015,0);return normalize(vec3(map(p+e.xyy).x-map(p-e.xyy).x,map(p+e.yxy).x-map(p-e.yxy).x,map(p+e.yyx).x-map(p-e.yyx).x));}
+vec3 skyc(float ph,vec2 q){
+  // each landing's window has its own hour: night, dawn, day, dusk, and round again
+  float a=fract(ph);
+  vec3 n0=vec3(.02,.03,.08),n1=vec3(.06,.08,.18),d0=vec3(.95,.55,.45),d1=vec3(.35,.45,.8),m0=vec3(.75,.85,1.),m1=vec3(.35,.55,.9),k0=vec3(1.,.45,.15),k1=vec3(.3,.15,.35);
+  vec3 lo,hi;float w=fract(a*4.);float i=floor(a*4.);
+  vec3 L0=i<1.?n0:i<2.?d0:i<3.?m0:k0,H0=i<1.?n1:i<2.?d1:i<3.?m1:k1;
+  vec3 L1=i<1.?d0:i<2.?m0:i<3.?k0:n0,H1=i<1.?d1:i<2.?m1:i<3.?k1:n1;
+  w=smoothstep(.55,1.,w);lo=mix(L0,L1,w);hi=mix(H0,H1,w);
+  vec3 c=mix(lo,hi,smoothstep(0.,1.,q.y));
+  float night=1.-smoothstep(.0,.3,min(abs(a-.0),abs(a-1.)))*1.;
+  c+=vec3(1.)*step(.996,h(floor(q*60.)))*night*.8;
+  return c;
+}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
+  vec3 ww=normalize(TA-RO),uu=normalize(cross(vec3(0,1,0),ww)),vv=cross(ww,uu);
+  vec3 rd=normalize(uv.x*uu+uv.y*vv+FOC*ww),ro=RO;
+  float t=.02;vec2 hm;for(int i=0;i<150;i++){hm=map(ro+rd*t);if(hm.x<.0007*t)break;t+=hm.x*.75;if(t>60.)break;}
+  vec3 p=ro+rd*t,n=nor(p),alb=vec3(.5),emit=vec3(0);float m=hm.y;
+  float ym=ymf(p.y),y0=y0f(p.y),li=floor((p.y-1.5+.8)/3.);
+  if(t>59.){emit=vec3(0);alb=vec3(0);}
+  else if(m==1.){                                        // concrete: treads, nosings, landings
+    alb=vec3(.46,.45,.42)*(.75+.35*vn(p.xz*14.)*vn(p.xz*3.+p.y));
+    if(n.y>.5){float sf=fract((p.z>0.?p.x+1.2:1.2-p.x)/.24);float nose=abs(p.x)<1.2?smoothstep(.16,.08,sf):0.;alb=mix(alb,vec3(.75,.6,.1)*(.7+.3*vn(p.xz*30.)),nose*step(.36,abs(p.z))*.9);
+      alb*=.85+.15*smoothstep(1.4,.6,abs(p.z)-.36);}   // worn where feet go
+    else alb*=.8;
+  }
+  else if(m==2.){alb=vec3(.42,.08,.05)*(.8+.4*vn(p.xy*40.+p.z*20.));if(vn(p.xz*70.+p.y*40.)*vn(p.xy*9.)>.55)alb=vec3(.32,.31,.29);}   // oxide red, chipped
+  else if(m==3.){
+    float y1=mod(p.y-1.5+.5,3.)-.5,y2=mod(p.y+.5,3.)-.5;
+    float hy=p.x<-1.2?ym:p.x>1.2?y0:p.z>0.?y1-(p.x+1.2)*.625:y2-(1.2-p.x)*.625;   // the paint line follows the stairs
+    alb=hy<1.1?vec3(.36,.42,.37):vec3(.72,.71,.66);                 // two-tone institutional paint
+    alb=mix(alb,vec3(.22,.24,.22),smoothstep(.04,.0,abs(hy-1.1)));
+    alb*=.82+.25*vn(vec2(p.x+p.z,p.y)*vec2(6.,1.2))*vn(vec2(p.x+p.z,p.y)*30.);   // streaks, grime
+    alb*=1.-.25*smoothstep(.6,.0,hy)*vn(vec2(p.x+p.z,0.)*4.);
+    // the window, on each half-landing's far wall
+    if(p.z>2.15&&abs(p.x+1.75)<.55&&ym>.85&&ym<2.05){
+      vec2 q=vec2((p.x+1.75)/1.1+.5,(ym-.85)/1.2);
+      vec3 sk=skyc(SKYPH+li*.37,q);
+      float wire=max(smoothstep(.025,0.,abs(fract((q.x+q.y)*6.)-.5)-.47),smoothstep(.025,0.,abs(fract((q.x-q.y)*6.)-.5)-.47));
+      sk*=.85+.3*vn(q*40.);
+      emit=sk*1.6*(1.-wire*.6);alb=vec3(.05);
+      if(abs(q.x-.5)>.47||abs(q.y-.5)>.46){emit=vec3(0);alb=vec3(.3);}
+    }
+  }
+  else if(m==4.){alb=vec3(.28,.33,.38)*(.85+.2*vn(p.zy*12.));if(abs(p.z)>.44||ym>2.)alb*=.7;}
+  else if(m==5.){alb=vec3(.6);}
+  else if(m==6.){alb=vec3(.3);if(p.x>-2.31)emit=mix(vec3(1.,.95,.85),vec3(1.,.08,.04),EM)*1.8;}
+  else if(m==7.){alb=vec3(.3);if(p.x<2.29)emit=vec3(1.,.93,.75)*1.6;}
+  vec3 L=vec3(0);
+  float base=floor((p.y+.8)/3.)*3.;
+  for(int j=-1;j<=1;j++){
+    float fy=base+float(j)*3.;
+    for(int k=0;k<2;k++){
+      vec3 lp=k==0?vec3(2.15,fy+2.3,0.):vec3(-2.15,fy+1.5+2.15,0.);
+      vec3 lc=k==0?vec3(1.,.92,.75)*2.4:mix(vec3(1.,.95,.85)*2.6,vec3(1.,.15,.08)*2.4,EM);
+      vec3 l=lp-p;float dl=length(l);l/=dl;
+      float sh=1.;if(abs(float(j))<.5||k==0){float st=.06;for(int q=0;q<14;q++){float d=furn(p+n*.015+l*st).x;sh=min(sh,7.*d/st);st+=clamp(d,.03,.4);if(st>dl-.2)break;}sh=clamp(sh,0.,1.);}
+      L+=lc*max(dot(n,l),0.)*sh/(1.+dl*dl*.45);
+    }
+  }
+  if(p.z>2.15&&m==3.&&false){}
+  // sky light spilling from the window onto the half-landing
+  {vec3 wp=vec3(-1.8,floor((p.y-1.5+.8)/3.)*3.+1.5+1.45,2.1);vec3 l=wp-p;float dl=length(l);L+=skyc(SKYPH+li*.37,vec2(.5,.3))*max(dot(n,l/dl),0.)*1.2/(1.+dl*dl*1.5);}
+  float ao=0.;for(int j=1;j<5;j++){float s2=float(j)*.06;ao+=(s2-map(p+n*s2).x)/s2;}ao=clamp(1.-ao*.22,0.,1.);
+  vec3 col=alb*(L+.035)*ao+emit;
+  // the gap: down there it only gets darker
+  col=mix(col,vec3(.006,.006,.01),1.-exp(-t*.05));
+  col=col/(1.+col*.3);col=pow(col,vec3(.9));
+  col*=vec3(.97,1.,.96);
+  col+=(h(gl_FragCoord.xy+fract(T*.9))-.5)*.035;
+  col*=1.-.5*dot(uv,uv);
+  gl_FragColor=vec4(col,1.);
+}`;
+  const DOORS = ['attic', 'kitchen', 'waiting', 'pool', 'rooms', 'hotel', 'witness', 'machine', 'cathedral', 'index', 'radio', 'library'];
+  H.place('stairwell', {
+    title: 'the stairwell', color: '#8a9a8c', wet: .85, ownKeys: true,
+    enter() {
+      s = null;
+      const m = H.mem, seed = H.hash('stairs' + (m.first || 0)), hr = new Date().getHours() + new Date().getMinutes() / 60;
+      const st = { d: 0, v: 0, gone: false, up: 0, em: 0, emT: 4, step: 0 };
+      const g = H.shader(FRAG, { scale: .6 });
+      const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
+      const foc = () => { const a = innerWidth / innerHeight; return a < 1.3 ? .85 * a / 1.3 : .85 };
+      const cam = () => { const y = 1.62 - st.d * 3, sw = Math.sin(st.step) * .03; return [[.55 + sw, y - .45 + Math.sin(st.step * .5) * .02, 0], [-2.25, y - 2.8, .12 + Math.sin(st.d * .9) * .35]] };   // you are not on the stairs. you are in the gap between them
+      const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const nrm = a => { const l = Math.hypot(...a); return a.map(v => v / l) }, cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+      const proj = q => { const [ro, ta] = cam(), ww = nrm(sub(ta, ro)), uu = nrm(cr([0, 1, 0], ww)), vv = cr(ww, uu), d = sub(q, ro), z = dot(d, ww), f = foc() / z * innerHeight; return [innerWidth / 2 + dot(d, uu) * f, innerHeight / 2 - dot(d, vv) * f, z] };
+      // the floor numbers: true for a while, then not
+      const label = j => {
+        const r = H.rng(seed + j * 7907 + (j < 1 ? st.up * 131 : 0));
+        if (j < 1) return H.pick(['5', 'R', '4', '\u221e', '6', '4'], r);   // above you it is never the same twice
+        const SEQ = ['4', '4', '3', '11', '0', String(m.visits || 1), '-1', 'B'];
+        if (j <= SEQ.length) return SEQ[j - 1];
+        return r() < .1 ? 'YOU' : r() < .2 ? String(j * -1) : H.pick(['4', '13', '?', 'B2', '0', '44', '\u00bd', String(new Date().getDate())], r);
+      };
+      const ov = H.canvas2d(), ox = ov.x;
+      const landingY = j => 1.5 - 3 * j;   // half-landings, numbered from the first one below you
+      H.on(window, 'wheel', e => { st.v += e.deltaY * .0015 }, { passive: true });
+      const keys = {}; H.on(window, 'keydown', e => keys[e.key] = 1); H.on(window, 'keyup', e => keys[e.key] = 0);
+      let pressAt = 0, px0 = 0, py0 = 0;
+      H.on(stage, 'pointerdown', e => { pressAt = performance.now(); px0 = e.clientX; py0 = e.clientY });
+      H.on(stage, 'pointerup', e => {
+        if (performance.now() - pressAt > 280 || Math.hypot(e.clientX - px0, e.clientY - py0) > 12) return;
+        const px = e.clientX, py = e.clientY;
+        for (let j = Math.floor(st.d); j <= Math.floor(st.d) + 2; j++) {
+          const y = landingY(j);
+          const a = proj([-2.38, y + 2.06, -.48]), b = proj([-2.38, y, .48]);
+          if (a[2] > .3 && px > Math.min(a[0], b[0]) && px < Math.max(a[0], b[0]) && py > Math.min(a[1], b[1]) && py < Math.max(a[1], b[1])) { H.lose('door', 'a door on floor ' + label(j), 'stairwell'); return go(H.pick(DOORS.concat(['nowhere/floor-' + label(j).toLowerCase()]), H.rng(seed + j))) }
+          const wa = proj([-2.3, y + 2.05, 2.18]), wb = proj([-1.2, y + .85, 2.18]);
+          if (wa[2] > .3 && px > Math.min(wa[0], wb[0]) && px < Math.max(wa[0], wb[0]) && py > Math.min(wa[1], wb[1]) && py < Math.max(wa[1], wb[1])) {
+            const ph = ((hr / 24 + .25 + j * .37) % 1 + 1) % 1, q = Math.floor(ph * 4);
+            return go(['orbit', 'sea', 'garden', 'sea'][q]);
+          }
+        }
+        // the gap between the flights
+        const ga = proj([-1.1, 1.62 - st.d * 3 - 3.2, -.3]), gb = proj([1.1, 1.62 - st.d * 3 - 3.2, .3]);
+        if (px > Math.min(ga[0], gb[0]) && px < Math.max(ga[0], gb[0]) && Math.abs(py - (ga[1] + gb[1]) / 2) < Math.abs(ga[1] - gb[1]) / 2 + 30) { H.lose('fell', 'you let go over the stairwell', 'stairwell'); return go('well') }
+      });
+      const hint = H.el('div', 'position:absolute;inset:auto 0 5vh 0;text-align:center;font:italic 12px Georgia;color:rgba(200,210,200,.0);transition:color 2s;pointer-events:none');
+      hint.textContent = 'hold to go down'; H.after(2500, () => hint.style.color = 'rgba(200,210,200,.35)'); H.after(9000, () => hint.style.color = 'rgba(200,210,200,0)');
+      let lastFloor = 0;
+      H.loop(dt => {
+        const held = P.down && performance.now() - pressAt > 280;
+        const dir = (keys.ArrowDown || keys.s ? 1 : 0) - (keys.ArrowUp || keys.w ? 1 : 0);
+        const target = held ? .45 : dir * .4;
+        st.v += (target - st.v) * Math.min(1, dt * 3);
+        const prev = st.d;
+        st.d = Math.max(-40, st.d + st.v * dt);
+        if (st.d < prev - .001 && Math.floor(prev) !== Math.floor(st.d)) st.up++;
+        st.step += Math.abs(st.v) * dt * 14;
+        if (s && Math.abs(st.v) > .05 && Math.floor(st.step / Math.PI) !== Math.floor((st.step - Math.abs(st.v) * dt * 14) / Math.PI)) H.thud(70 + Math.random() * 20, .12, .25);
+        if (Math.floor(st.d) !== lastFloor) { lastFloor = Math.floor(st.d); if (lastFloor > 12) H.whisper('floor ' + label(lastFloor), 2500) }
+        // the emergency lights: rarer at the top, constant at the bottom
+        st.emT -= dt; if (st.emT < 0) { st.em = st.em > .5 ? 0 : 1; st.emT = st.em ? 1 + Math.random() * 3 : Math.max(.4, 8 - st.d * .6) * (.5 + Math.random()) }
+        const [ro, ta] = cam();
+        g?.draw({ FOC: foc(), SKYPH: hr / 24 + .25, EM: st.em, RO: ro, TA: ta });
+        // stenciled numbers on the wall beside each door
+        const W = ov.w, Hh = ov.h, dd = ov.dpr; ox.clearRect(0, 0, W, Hh);
+        for (let j = Math.floor(st.d) - 1; j <= Math.floor(st.d) + 3; j++) {
+          const y = landingY(j);
+          const A = proj([-2.395, y + 1.75, .7]), B = proj([-2.395, y + 1.75, 1.7]), C = proj([-2.395, y + 1.05, .7]);
+          if (A[2] < .4 || B[2] < .4 || C[2] < .4) continue;
+          const fade = Math.exp(-Math.max(0, A[2] - 3) * .18);
+          ox.save(); ox.setTransform((B[0] - A[0]) * dd, (B[1] - A[1]) * dd, (C[0] - A[0]) * dd, (C[1] - A[1]) * dd, A[0] * dd, A[1] * dd);
+          const t = label(j); ox.font = `900 ${t.length > 2 ? .62 : .9}px Impact, "Arial Black", sans-serif`; ox.textAlign = 'center'; ox.textBaseline = 'middle';
+          ox.fillStyle = `rgba(20,22,20,${.62 * fade})`; ox.fillText(t, .5, .52, .98);
+          ox.restore();
+        }
+        if (s) s.wind.gain.setTargetAtTime(.02 + Math.min(.05, st.d * .003), H.ac.currentTime, .5);
+      });
+    },
+    sound(ac, bus) {
+      const wind = H.gain(.02, bus); H.noise(H.filter('bandpass', 160, .6, wind));         // the shaft breathing
+      H.osc('sawtooth', 120, H.filter('bandpass', 240, 8, H.gain(.006, bus)));            // the wall-pack
+      H.every(9000, () => { if (Math.random() < .35) H.thud(45 + Math.random() * 20, 1.4, .3) });   // a door, many floors away
+      H.clip('stairwell_room', .3, true);
+      s = { wind };
+    }
+  });
+}

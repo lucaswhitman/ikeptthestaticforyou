@@ -42,7 +42,7 @@
         plane.style.top = y + 'px';
         if (-y > total - innerHeight * .2 && !gone) {   // below the last line
           gone = true; end.textContent = 'there is nothing beneath the code. except'; end.style.color = 'rgba(120,255,140,.6)';
-          H.after(4000, () => H.go('fever'));
+          H.after(4000, () => H.go(Math.random() < .35 ? 'human' : 'fever'));
         }
         if (s && ticks > 18) { ticks = 0; H.blip(2000 + Math.random() * 3000, .03, .02, 'square') }
       });
