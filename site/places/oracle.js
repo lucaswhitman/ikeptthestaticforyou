@@ -83,20 +83,23 @@ void main(){
     float s=shp(uv.x);
     float t=uv.y-up;
     if(t>0.&&s>0.){
-      float lane=(uv.x-t*t*6.*(xn+.25))*118.;
-      float id=floor(lane),r1=h(vec2(id,3.)),r2=h(vec2(id,8.));
-      lane+=t*t*22.*(r2-.5);
-      float len=(.035+.08*r1*r1)*pow(s,.45);
-      float w=.26*pow(max(1.-t/len,0.),.8);
-      float lash=step(t,len)*smoothstep(w,w*.35,abs(fract(lane)-.5))*step(.18,r2);
-      col=mix(col,vec3(.035,.025,.02),lash*(.55+.4*r1));
+      float acc=0.;
+      for(int k=0;k<3;k++){float fk=float(k);
+        float lane=(uv.x-t*t*(9.+fk*3.)*(xn+.15+fk*.12))*(95.+fk*45.)+fk*.37;
+        float id=floor(lane),r1=h(vec2(id,3.+fk)),r2=h(vec2(id,8.+fk));
+        lane+=t*t*(18.+fk*9.)*(r2-.5)+t*(r1-.5)*3.;
+        float len=(.04+.09*r1*r1)*pow(s,.45)*(1.-fk*.18);
+        float w=.3*pow(max(1.-t/len,0.),.9);
+        acc=max(acc,step(t,len)*smoothstep(w,w*.15,abs(fract(lane)-.5))*step(.22+fk*.12,r2)*(.55+.4*r1));}
+      col*=1.-.4*exp(-t*110.)*smoothstep(0.,.25,s);
+      col=mix(col,vec3(.03,.022,.018),acc);
     }
     float t2=lo-uv.y;
     if(t2>0.&&s>0.){
       float lane=(uv.x+t2*t2*3.*xn)*60.;
       float len=(.015+.03*h(vec2(floor(lane),9.)))*s;
       float w=.12*(1.-t2/len);
-      col=mix(col,vec3(.05,.04,.04),step(t2,len)*smoothstep(w,w*.4,abs(fract(lane)-.5))*.7*step(.4,h(vec2(floor(lane),5.))));
+      col=mix(col,vec3(.08,.06,.055),step(t2,len)*smoothstep(w,w*.25,abs(fract(lane)-.5))*.45*step(.55,h(vec2(floor(lane),5.))));
     }
   }
   col*=smoothstep(1.05,.18,length(uv*vec2(.82,1.45)));
