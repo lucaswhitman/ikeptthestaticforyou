@@ -2,7 +2,7 @@
 // The key is read from your environment and never written anywhere:
 //   ELEVENLABS_API_KEY=... node tools/voices.mjs           (skips clips that already exist)
 //   ELEVENLABS_API_KEY=... node tools/voices.mjs --force   (regenerates everything)
-//   ELEVENLABS_API_KEY=... node tools/voices.mjs --redo='drive_[0-9]'   (regenerates clips whose names match)
+//   ELEVENLABS_API_KEY=... node tools/voices.mjs --redo drive_0,drive_1   (regenerates just those; * works too)
 // Edit the lists below and rerun to add more. Places fall back to the browser's own voice for any clip missing here.
 import { writeFile, readFile, readdir, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -56,8 +56,12 @@ const post = async (path, body) => {
   return Buffer.from(await r.arrayBuffer());
 };
 await mkdir(OUT, { recursive: true });
-const REDO = process.argv.find(a => a.startsWith('--redo='))?.slice(7);
-const todo = name => FORCE || (REDO && new RegExp('^' + REDO).test(name)) || !existsSync(new URL(name + '.mp3', OUT));
+// --redo drive_0,drive_1   or   --redo=drive_*   (names, comma-separated; * matches anything)
+const ri = process.argv.findIndex(a => a.startsWith('--redo')), rv = ri < 0 ? '' : process.argv[ri].includes('=') ? process.argv[ri].split('=')[1] : process.argv[ri + 1] || '';
+const REDO = rv.split(',').filter(Boolean).map(p => new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$'));
+const redo = name => REDO.some(r => r.test(name));
+const todo = name => FORCE || redo(name) || !existsSync(new URL(name + '.mp3', OUT));
+if (ri >= 0) { const hit = [...LINES.map(l => l[0]), ...SFX.map(l => l[0])].filter(redo); console.log('redoing:', hit.join(' ') || `nothing matches "${rv}"`); if (!hit.length) process.exit(1) }
 
 const vr = await fetch(API + '/voices', { headers: { 'xi-api-key': KEY } });
 if (!vr.ok) { console.error('could not list voices:', vr.status, (await vr.text()).slice(0, 200)); process.exit(1) }
