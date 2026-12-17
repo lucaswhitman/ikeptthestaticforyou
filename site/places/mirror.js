@@ -41,7 +41,7 @@
       });
       H.on(stage, 'pointerdown', e => {
         if (!caught && Math.hypot(e.clientX - gx, e.clientY - gy) < 22) {
-          caught = true; H.lose('caught', 'you caught yourself, once', 'mirror'); H.whisper('oh. it\u2019s you.', 4000); H.after(1200, () => H.go('lost'));
+          caught = true; H.lose('caught', 'you caught yourself, once', 'mirror'); H.whisper('oh. it\u2019s you.', 4000); H.after(1200, () => H.go(H.fresh(['lost', 'witness', 'letters'])));
         }
       });
       H.loop(dt => {

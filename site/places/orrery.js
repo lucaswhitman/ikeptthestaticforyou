@@ -14,7 +14,7 @@
       const geo = () => { const W = cv.w, Hh = cv.h, cx = W / 2, cy = Hh / 2, r0 = Math.min(W, Hh) * .085, dr = Math.min(W, Hh) * .066; return { cx, cy, r0, dr } };
       H.on(stage, 'pointerdown', e => {
         const { cx, cy, r0, dr } = geo(), d = Math.hypot(e.clientX * cv.dpr - cx, e.clientY * cv.dpr - cy);
-        if (d < r0 * .55) { H.lose('touched', 'you touched the sun of the orrery', 'orrery'); return H.go('library') }
+        if (d < r0 * .55) { H.lose('touched', 'you touched the sun of the orrery', 'orrery'); return H.go(H.fresh(['library', 'orbit', 'spectrum'])) }
         const i = Math.round((d - r0) / dr);
         if (i >= 0 && i < rings.length && Math.abs(d - r0 - i * dr) < dr * .45) { rings[i].stop = !rings[i].stop; H.thud(300 + i * 80, .3, .4) }
       });
@@ -55,7 +55,7 @@
           const a = Math.atan2(my, mx);
           x.strokeStyle = `rgba(255,235,180,${open})`; x.lineWidth = 2 * d * open; x.shadowColor = '#ffd890'; x.shadowBlur = 30 * d;
           x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * W, cy + Math.sin(a) * W); x.stroke(); x.shadowBlur = 0;
-          if (open >= 1 && !gone) { gone = true; H.lose('aligned', 'you aligned the heavens', 'orrery'); H.go('cathedral') }
+          if (open >= 1 && !gone) { gone = true; H.lose('aligned', 'you aligned the heavens', 'orrery'); H.go(H.fresh(['cathedral', 'orbit', 'stillness'])) }
         } else open = Math.max(0, open - dt);
         if (s) s.vs.forEach((v, i) => v.gain.setTargetAtTime(rings[i].stop ? .025 : 0, H.ac.currentTime, .5));
       });
