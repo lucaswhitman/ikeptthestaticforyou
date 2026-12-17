@@ -16,8 +16,17 @@ void main(){
     if(r>.985-fl*.004){vec2 o=vec2(h(id+1.),h(id+2.))-.5;float d=length(fract(g)-.5-o*.6);col+=vec3(.9,.92,1.)*smoothstep(.12,.0,d)*(.4+.6*sin(T*(1.+r*3.)+r*50.)*.5+.3)*(1.-fl*.25);}}
   float dd=length(uv-DOT);
   col+=vec3(.45,.65,1.)*(smoothstep(.0035,.0,dd)+.00025/(dd*dd+.0003))*(1./(1.+DRIFT*.05));
-  vec2 dv=(uv-DISC)*vec2(1.,2.4);float dr=length(dv);
-  if(dr<.06){float gr=.5+.5*sin(dr*900.);col=mix(col,vec3(.85,.65,.25)*(.6+.4*gr)*(.7+.3*dv.x/.06),smoothstep(.06,.057,dr));col=mix(col,vec3(.3,.22,.1),smoothstep(.008,.006,dr));}
+  float tilt=2.2+.5*sin(T*.07),spin=T*.05;
+  vec2 dv=(uv-DISC);dv=mat2(cos(.4),-sin(.4),sin(.4),cos(.4))*dv;dv.y*=tilt;float dr=length(dv);
+  if(dr<.075){float an=atan(dv.y,dv.x)+spin;float rn=dr/.075;
+    float aniso=pow(abs(sin(an-1.1+T*.03)),18.)*.9+pow(abs(sin(an-1.1+T*.03)),3.)*.25;
+    float groove=.85+.15*sin(dr*1800.)*smoothstep(.36,.42,rn)*smoothstep(.97,.9,rn);
+    vec3 gold=vec3(.75,.55,.22)*(.35+.65*aniso)*groove+vec3(1.,.9,.6)*aniso*.6*smoothstep(.36,.45,rn);
+    if(rn<.36){gold=vec3(.55,.4,.18)*(.6+.3*aniso);float e=step(.94,fract(rn*14.))+step(.97,fract((an+3.14)/6.2832*16.))*step(.12,rn);gold*=1.-.35*e;}
+    if(rn<.05)gold=vec3(.05);
+    gold*=1.-.5*smoothstep(.93,1.,rn);gold+=vec3(1.,.85,.5)*.25*smoothstep(.96,1.,rn)*aniso;
+    col=mix(col,gold,smoothstep(1.,.97,rn));
+    col+=vec3(1.,.8,.4)*.04*exp(-abs(rn-1.)*30.);}
   col*=1.-.35*length(uv);
   gl_FragColor=vec4(col,1.);
 }`;
@@ -36,7 +45,7 @@ void main(){
       H.on(stage, 'pointerdown', e => {
         const u = [(e.clientX - innerWidth / 2) / innerHeight, -(e.clientY - innerHeight / 2) / innerHeight], [dx, dy] = dotPos();
         if (Math.hypot(u[0] - dx, u[1] - dy) < .03) { H.lose('home', 'you touched home from very far away', 'orbit'); return go('kitchen') }
-        if (Math.hypot(u[0] - discPos[0], (u[1] - discPos[1]) * 2.4) < .06) return go('spectrum');   // a golden record
+        if (Math.hypot(u[0] - discPos[0], (u[1] - discPos[1]) * 2.4) < .08) return go('spectrum');   // a golden record
       });
       H.on(window, 'wheel', e => { st.v += Math.max(0, e.deltaY) * .002 }, { passive: true });
       H.loop((dt, now) => {
