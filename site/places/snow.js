@@ -35,7 +35,7 @@
       H.loop(dt => {
         t += dt; const W = cv.w, Hh = cv.h, d = cv.dpr;
         if ((spawn -= dt) <= 0) {
-          spawn = .22;
+          spawn = P.down ? .04 : .22;   // hold and it snows hard
           const word = Math.random() < (t < 6 ? .3 : .09) ? H.pick(DOORS) : H.pick(POOL), sz = (DC[word] ? 18 : 12 + Math.random() * 10) * d;
           x.font = `italic ${sz}px Georgia`;
           fl.push({ t: word, x: Math.random() * W, y: -20 * d, vy: (18 + Math.random() * 22) * d, ph: Math.random() * 6, s: sz, a: 1, w: x.measureText(word).width });
@@ -56,7 +56,7 @@
           draw(w, (w.a ?? 1) * w.vis);
         }
         for (let i = fl.length - 1; i >= 0; i--) {
-          const f = fl[i]; f.y += f.vy * dt; f.x += Math.sin(t + f.ph) * 12 * d * dt;
+          const f = fl[i]; f.y += f.vy * dt * (P.down ? 2.5 : 1); f.x += Math.sin(t + f.ph) * 12 * d * dt;
           if (!DC[f.t] && Math.hypot(f.x - P.x * d, f.y - P.y * d) < 70 * d) { f.a -= dt * 2.2; if (f.a <= 0) { fl.splice(i, 1); if (Math.random() < .3) H.blip(2093 + Math.random() * 400, .4, .01); continue } }
           const col = H.clamp(f.x / W * COLS | 0, 0, COLS - 1), ground = Hh - hm[col];
           if (f.y >= ground) {

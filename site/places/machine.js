@@ -37,7 +37,7 @@
       H.on(window, 'pointermove', e => { if (drag != null) { v += (drag - e.clientY) * 3; drag = e.clientY } });
       H.on(window, 'pointerup', () => { drag = null });
       H.loop(dt => {
-        v += (30 - v) * Math.min(1, dt * .8);
+        v += ((P.down ? 900 : 30) - v) * Math.min(1, dt * .8);   // hold to read faster
         const before = y | 0; y -= v * dt; ticks += Math.abs((y | 0) - before);
         plane.style.top = y + 'px';
         if (-y > total - innerHeight * .2 && !gone) {   // below the last line

@@ -37,17 +37,17 @@ void main(){
       const g = H.shader(FRAG, { scale: .5 });
       const txt = H.el('div', 'display:flex;align-items:center;justify-content:center;color:rgba(255,230,180,0);font:italic 16px Georgia;letter-spacing:.08em;pointer-events:none;transition:color 3s;text-shadow:0 0 12px #000');
       let drag = null;
-      H.on(window, 'wheel', e => { st.v += Math.max(0, e.deltaY) * .0006 }, { passive: true });
+      H.on(window, 'wheel', e => { st.v += Math.max(0, e.deltaY) * .0015 }, { passive: true });
       H.on(stage, 'pointerdown', e => { drag = e.clientY });
-      H.on(window, 'pointermove', e => { if (drag != null) { st.v += Math.max(0, e.clientY - drag) * .002; drag = e.clientY } });
+      H.on(window, 'pointermove', e => { if (drag != null) { st.v += Math.max(0, e.clientY - drag) * .005; drag = e.clientY } });
       H.on(window, 'pointerup', () => { drag = null });
       H.loop((dt, now) => {
-        st.v = Math.min(.9, st.v * Math.pow(.6, dt) + (P.down ? .25 : 0) * dt + .012 * dt);
+        st.v = Math.min(1.5, st.v * Math.pow(.6, dt) + (P.down ? .8 : 0) * dt + .06 * dt);   // drifts down by itself in about two minutes; hold to plunge
         st.d += st.v * dt; st.ph += st.v * dt * .6;
         while (st.said < SAY.length && st.d > SAY[st.said][0]) {
           const t = SAY[st.said++][1];
           if (!t) { if (!st.gone) { st.gone = true; H.mem.bottomed = (H.mem.bottomed || 0) + 1; H.lose('bottom', 'you reached the bottom of the well', 'well'); H.go('') } }
-          else { txt.textContent = t; txt.style.color = 'rgba(255,230,180,.7)'; H.after(4500, () => { txt.style.color = 'rgba(255,230,180,0)' }) }
+          else { txt.textContent = t; txt.style.color = 'rgba(255,230,180,.7)'; H.after(3000, () => { txt.style.color = 'rgba(255,230,180,0)' }) }
         }
         g?.draw({ DEPTH: st.d, SPIN: now * .03 + st.d * .2 });
         if (s) {   // the endless falling tone

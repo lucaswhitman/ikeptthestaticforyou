@@ -58,6 +58,7 @@ ${m.visits > 1 ? '<p><small>(you have always been visitor number 0000001)</small
       };
       decay(rot * 300 | 0);
       H.on(root, 'scroll', () => { rot += .0015 });
+      H.on(root, 'pointerdown', e => { if (!e.target.closest('a,input,button')) { rot += .03; decay(12) } });   // touching it makes it rot faster
       H.every(500, () => {
         rot += .004; decay(1 + rot * 10 | 0);
         root.style.filter = `blur(${Math.max(0, rot - .45) * 3}px) contrast(${1 + rot * .6}) sepia(${rot * .6})`;

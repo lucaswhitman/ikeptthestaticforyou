@@ -32,7 +32,7 @@
         x.fillStyle = sg; x.beginPath(); x.arc(cx, cy, r0 * .9, 0, 7); x.fill();
         let allStop = true; const angs = [];
         rings.forEach((g, i) => {
-          if (!g.stop) g.a += g.w * dt * (1 + open * 6);
+          if (!g.stop) g.a += g.w * dt * (1 + open * 6) * (P.down ? 5 : 1);   // hold to turn the heavens faster
           allStop = allStop && g.stop; angs.push(g.a);
           const rr = r0 + i * dr;
           x.strokeStyle = g.stop ? 'rgba(255,215,140,.75)' : 'rgba(201,160,80,.35)'; x.lineWidth = (g.stop ? 1.6 : 1) * d;

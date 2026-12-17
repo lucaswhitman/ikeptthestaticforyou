@@ -56,7 +56,7 @@
         tips = [];
         for (const p of g.plants) {
           const before = p.gr * 7 | 0;
-          p.gr = Math.min(1.3, p.gr + dt * .02 * (.3 + hl));
+          p.gr = Math.min(1.3, p.gr + dt * .02 * (.3 + hl) * (P.down ? 6 : 1));   // hold your warmth over them and they grow
           if ((p.gr * 7 | 0) > before && s) H.blip(440 * Math.pow(2, H.pick(PENTA) / 12), 3, .035);
           const n0 = tips.length;
           branch(p.x * W, gy(), 0, 52 * d, 0, p, 1, hl);

@@ -36,9 +36,10 @@ H.track = f => H.bag.push(f);
 H.on = (t, e, f, o) => { t.addEventListener(e, f, o); H.track(() => t.removeEventListener(e, f, o)) };
 H.every = (ms, f) => { const i = setInterval(f, ms); H.track(() => clearInterval(i)) };
 H.after = (ms, f) => { const i = setTimeout(f, ms); H.track(() => clearTimeout(i)) };
+// dt is clamped at 0: a frame's timestamp can predate the loop's start
 H.loop = f => {
   let id, last = performance.now(), alive = true;
-  const step = n => { if (!alive) return; const dt = Math.min(.1, (n - last) / 1000); last = n; f(dt, n / 1000); id = requestAnimationFrame(step) };
+  const step = n => { if (!alive) return; const dt = H.clamp((n - last) / 1000, 0, .1); last = n; f(dt, n / 1000); id = requestAnimationFrame(step) };
   id = requestAnimationFrame(step); H.track(() => { alive = false; cancelAnimationFrame(id) });
 };
 H.el = (tag, css, parent = stage) => { const e = document.createElement(tag); if (css) e.style.cssText = css; parent.appendChild(e); return e };

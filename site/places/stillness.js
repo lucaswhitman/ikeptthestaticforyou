@@ -32,12 +32,15 @@ void main(){
         H.go(late ? 'cathedral' : H.prevPath || '');   // stay long enough and waking leads somewhere else
       };
       H.on(window, 'pointermove', e => { if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) wake() });
-      H.on(window, 'pointerdown', wake); H.on(window, 'keydown', wake); H.on(window, 'wheel', wake);
-      H.after(45000, () => { txt.textContent = 'thank you for staying'; txt.style.color = 'rgba(255,240,230,.5)' });
-      H.after(70000, () => { txt.style.color = 'rgba(255,240,230,0)' });
-      H.after(150000, () => { late = true; txt.textContent = 'you can go now'; txt.style.color = 'rgba(255,240,230,.4)' });
+      H.on(window, 'keydown', wake); H.on(window, 'wheel', wake);   // a press held without moving is allowed: it deepens the stillness
+      let age = 0, said = 0;   // time passes three times faster while you hold a press without moving
+      const LINES = [[45, () => { txt.textContent = 'thank you for staying'; txt.style.color = 'rgba(255,240,230,.5)' }], [70, () => { txt.style.color = 'rgba(255,240,230,0)' }], [150, () => { late = true; txt.textContent = 'you can go now'; txt.style.color = 'rgba(255,240,230,.4)' }]];
       H.mem.stillness = (H.mem.stillness || 0) + 1;
-      H.loop(() => g?.draw({ AGE: (performance.now() - t0) / 1000 }));
+      H.loop(dt => {
+        age += dt * (P.down ? 3 : 1);
+        while (said < LINES.length && age >= LINES[said][0]) LINES[said++][1]();
+        g?.draw({ AGE: age });
+      });
     },
     sound(ac, bus) {
       const out = H.filter('lowpass', 900, .5, bus);

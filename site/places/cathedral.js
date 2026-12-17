@@ -65,7 +65,7 @@ void main(){
       const g = H.shader(FRAG, { scale: .45 });
       const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
       H.loop(dt => {
-        st.z = Math.min(46, st.z + dt * (P.down ? 2 : .8));
+        st.z = Math.min(46, st.z + dt * (P.down ? 3.2 : .8));
         const k = Math.min(1, dt * 2);
         st.yaw += ((.5 - P.nx) * 1.2 - st.yaw) * k; st.pitch += ((P.ny - .5) * 1.1 - st.pitch) * k;
         st.up = st.pitch < -.42 ? st.up + dt : 0;          // looking up into the vault
