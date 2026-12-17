@@ -1,0 +1,227 @@
+'use strict';
+// The engine underneath every place: routing, memory, sound, shaders, doors, and the small cruelties.
+const H = { places: {}, cur: null, curName: null, path: null, prevPath: '', bag: [], idle: 0, ac: null, bus: null, srcs: [] };
+const stage = document.getElementById('stage'), veil = document.getElementById('veil');
+const P = H.ptr = { x: innerWidth / 2, y: innerHeight / 2, nx: .5, ny: .5, down: false, speed: 0 };
+H.touch = matchMedia('(pointer:coarse)').matches;
+
+// ---------- memory (survives between visits) ----------
+const KEY = 'hell.mem.v1';
+H.mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {} } catch (e) { return {} } })();
+const M = H.mem;
+M.visits = (M.visits || 0) + 1; M.first = M.first || Date.now(); M.prev = M.last || 0; M.last = Date.now();
+M.seen = M.seen || {}; M.lost = M.lost || []; M.lastPos = M.lastPos || {};
+H.save = () => { try { localStorage.setItem(KEY, JSON.stringify(M)) } catch (e) {} };
+H.lose = (kind, text, from) => {
+  M.lost.push({ k: kind, t: String(text).slice(0, 140), f: from ?? H.curName, at: Date.now() });
+  if (M.lost.length > 60) M.lost.splice(0, M.lost.length - 60);
+  H.save();
+};
+addEventListener('pagehide', H.save);
+
+// ---------- small things ----------
+H.hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0 };
+H.rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 };
+H.pick = (a, r = Math.random) => a[Math.floor(r() * a.length)];
+H.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const WORDS = ['salt', 'window', 'static', 'mother', 'winter', 'glass', 'hum', 'fever', 'orchard', 'tide', 'ash', 'lantern', 'hollow', 'vein', 'choir', 'dust', 'pale', 'return', 'almost', 'never', 'moth', 'wire', 'linen', 'ember', 'quiet', 'milk', 'bone', 'harbor', 'sleep', 'velvet'];
+H.word = (r = Math.random) => H.pick(WORDS, r);
+H.NAMES = { '': 'the threshold', rooms: 'the rooms', garden: 'the garden', radio: 'the radio', sea: 'the sea', index: 'the old page', snow: 'the snow', mirror: 'the mirror', lost: 'lost and found', stillness: 'the stillness', under: 'underneath', nowhere: 'nowhere', library: 'the library', oracle: 'the eye', orrery: 'the orrery', sigil: 'the sigil', machine: 'the source', fever: 'the fever', cathedral: 'the cathedral', moths: 'the moths', well: 'the well' };
+H.ago = t => { const s = (Date.now() - t) / 1000; return s < 90 ? 'just now' : s < 5400 ? Math.round(s / 60) + ' minutes ago' : s < 129600 ? Math.round(s / 3600) + ' hours ago' : Math.round(s / 86400) + ' days ago' };
+
+// ---------- per-place lifecycle (everything registered here dies when you leave) ----------
+H.track = f => H.bag.push(f);
+H.on = (t, e, f, o) => { t.addEventListener(e, f, o); H.track(() => t.removeEventListener(e, f, o)) };
+H.every = (ms, f) => { const i = setInterval(f, ms); H.track(() => clearInterval(i)) };
+H.after = (ms, f) => { const i = setTimeout(f, ms); H.track(() => clearTimeout(i)) };
+H.loop = f => {
+  let id, last = performance.now(), alive = true;
+  const step = n => { if (!alive) return; const dt = Math.min(.1, (n - last) / 1000); last = n; f(dt, n / 1000); id = requestAnimationFrame(step) };
+  id = requestAnimationFrame(step); H.track(() => { alive = false; cancelAnimationFrame(id) });
+};
+H.el = (tag, css, parent = stage) => { const e = document.createElement(tag); if (css) e.style.cssText = css; parent.appendChild(e); return e };
+H.canvas2d = (scale = 1) => {
+  const c = H.el('canvas'), o = { c, x: c.getContext('2d'), dpr: 1, w: 0, h: 0 };
+  const fit = () => { o.dpr = Math.min(devicePixelRatio, 2) * scale; c.width = o.w = innerWidth * o.dpr | 0; c.height = o.h = innerHeight * o.dpr | 0 };
+  fit(); H.on(window, 'resize', fit); return o;
+};
+// an invisible door, in fractions of the viewport
+H.door = (x, y, w, h, to, o = {}) => {
+  const d = H.el('div', `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%;cursor:${o.cursor || 'default'}`);
+  d.className = 'door';
+  d.onpointerenter = () => { o.hover?.(true); H.blip(o.tone || 1760 * (1 + Math.random() * .05), 1.4, .015) };
+  d.onpointerleave = () => o.hover?.(false);
+  d.onclick = e => { e.stopPropagation(); o.go?.(); if (to != null) H.go(to) };
+  return d;
+};
+
+// ---------- pointer / idle ----------
+const poke = () => { H.idle = 0 };
+addEventListener('pointermove', e => { P.speed = Math.max(P.speed, Math.hypot(e.clientX - P.x, e.clientY - P.y)); P.x = e.clientX; P.y = e.clientY; P.nx = P.x / innerWidth; P.ny = P.y / innerHeight; poke() }, { capture: true, passive: true });
+addEventListener('pointerdown', e => { P.down = true; P.x = e.clientX; P.y = e.clientY; P.nx = P.x / innerWidth; P.ny = P.y / innerHeight; poke(); startAudio() }, true);
+addEventListener('pointerup', () => { P.down = false }, true);
+addEventListener('pointercancel', () => { P.down = false }, true);
+addEventListener('click', startAudio, true);
+addEventListener('touchend', startAudio, true);
+addEventListener('wheel', poke, { capture: true, passive: true });
+addEventListener('keydown', e => { poke(); startAudio(); typed(e) }, true);
+(function tick() { P.speed *= .9; requestAnimationFrame(tick) })();
+// the ritual of not moving
+setInterval(() => { if (document.hidden) return; H.idle++; if (H.idle >= 75 && H.cur && !H.cur.noStill) { H.idle = 0; H.go('stillness') } }, 1000);
+
+// ---------- typing words opens doors, anywhere ----------
+let buf = '';
+const SPOKEN = { rooms: 'rooms', garden: 'garden', radio: 'radio', sea: 'sea', index: 'index', snow: 'snow', mirror: 'mirror', lost: 'lost', home: '' };
+const REPLIES = { hell: 'yes.', help: 'no.', hello: 'hello?', why: 'because you stayed', leave: 'you can\u2019t', sorry: 'it\u2019s alright' };
+function typed(e) {
+  if (H.cur?.ownKeys || e.target.closest?.('input,textarea,[contenteditable]') || e.key.length !== 1 || e.metaKey || e.ctrlKey) return;
+  buf = (buf + e.key.toLowerCase()).slice(-24);
+  for (const w in SPOKEN) if (buf.endsWith(w)) { buf = ''; return H.go(SPOKEN[w]) }
+  for (const w in REPLIES) if (buf.endsWith(w)) { buf = ''; return H.whisper(REPLIES[w], 3500) }
+}
+
+// ---------- the tab itself ----------
+const fav = document.getElementById('fav'), fc = document.createElement('canvas'); fc.width = fc.height = 32; const fx = fc.getContext('2d');
+H.favicon = draw => { fx.clearRect(0, 0, 32, 32); draw(fx); fav.href = fc.toDataURL() };
+H.favDot = color => H.favicon(x => { x.fillStyle = '#000'; x.fillRect(0, 0, 32, 32); x.fillStyle = color; x.beginPath(); x.arc(16, 16, 6, 0, 7); x.fill() });
+let wt;
+H.whisper = (t, ms = 2600) => { document.title = t; clearTimeout(wt); wt = setTimeout(() => { document.title = H.cur?.title ?? ' ' }, ms) };
+const ABSENCE = ['come back', 'it is dark when you are gone', 'i can still hear you', '\u2026', 'where did you go', 'don\u2019t'];
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { document.title = H.pick(ABSENCE); H.favDot('#300') }
+  else { document.title = 'oh.'; setTimeout(() => { document.title = H.cur?.title ?? ' '; (H.cur?.fav || (() => H.favDot(H.cur?.color || '#222')))() }, 1500) }
+});
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => H.whisper(innerWidth < 600 ? 'don\u2019t make me small' : 'careful.'), 300) });
+
+// ---------- things held (selected text is kept) ----------
+let selT; document.addEventListener('selectionchange', () => { clearTimeout(selT); selT = setTimeout(() => { const s = String(getSelection()).trim(); if (s.length > 2 && s.length < 140) H.lose('held', s) }, 1400) });
+
+// ---------- sound ----------
+function startAudio() {
+  if (H.ac) { if (H.ac.state === 'suspended') H.ac.resume(); return }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  const ac = H.ac = new AC();
+  const comp = ac.createDynamicsCompressor(); comp.connect(ac.destination);
+  H.master = ac.createGain(); H.master.gain.setValueAtTime(0, ac.currentTime); H.master.gain.linearRampToValueAtTime(.9, ac.currentTime + 4); H.master.connect(comp);
+  const len = ac.sampleRate * 4, ir = ac.createBuffer(2, len, ac.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3) }
+  H.verb = ac.createConvolver(); H.verb.buffer = ir; H.verb.connect(H.gain(.7, H.master));
+  H.noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const nd = H.noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  mountSound();
+}
+function mountSound() {
+  if (!H.ac || !H.cur?.sound || H.bus) return;
+  const bus = H.bus = H.ac.createGain(); bus.gain.value = 0; bus.gain.setTargetAtTime(1, H.ac.currentTime, .8); bus.connect(H.master);
+  bus.connect(H.gain(H.cur.wet ?? .4, H.verb));
+  H.srcs = []; H.cur.sound(H.ac, bus);
+}
+H.gain = (v, dest) => { const g = H.ac.createGain(); g.gain.value = v; if (dest) g.connect(dest); return g };
+H.filter = (type, f, q, dest) => { const b = H.ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; if (dest) b.connect(dest); return b };
+H.osc = (type, f, dest) => { const o = H.ac.createOscillator(); o.type = type; o.frequency.value = f; o.connect(dest); o.start(); H.srcs.push(o); return o };
+H.noise = dest => { const s = H.ac.createBufferSource(); s.buffer = H.noiseBuf; s.loop = true; s.loopStart = Math.random(); s.connect(dest); s.start(0, Math.random() * 2); H.srcs.push(s); return s };
+H.blip = (f, dur, vol, type = 'sine', dest = H.bus, when = 0) => {
+  if (!H.ac || !dest) return; const t = H.ac.currentTime + when, o = H.ac.createOscillator(), g = H.ac.createGain();
+  o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(dest); o.start(t); o.stop(t + dur + .05);
+};
+H.thud = (f, dur, vol, dest = H.bus) => {
+  if (!H.ac || !dest) return; const t = H.ac.currentTime, s = H.ac.createBufferSource(), b = H.filter('bandpass', f, 3), g = H.ac.createGain();
+  s.buffer = H.noiseBuf; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.connect(b).connect(g).connect(dest); s.start(t, Math.random()); s.stop(t + dur + .05);
+};
+H.say = (text, pitch = .4, rate = .7, vol = .8) => {
+  if (!window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(text); u.pitch = pitch; u.rate = rate; u.volume = vol; speechSynthesis.speak(u);
+};
+
+// ---------- shaders ----------
+const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}';
+H.shader = (frag, { scale = 1, pixel = false } = {}) => {
+  const c = H.el('canvas'); if (pixel) c.style.imageRendering = 'pixelated';
+  const gl = c.getContext('webgl', { antialias: false });
+  if (!gl) { c.remove(); H.el('div', 'display:flex;align-items:center;justify-content:center;color:#333;font-style:italic').textContent = 'this place needs eyes your browser does not have'; return null }
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o };
+  const pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision highp float;uniform vec2 R;uniform float T;uniform vec2 M;uniform float D;\n' + frag));
+  gl.bindAttribLocation(pr, 0, 'p'); gl.linkProgram(pr); gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const loc = {}, U = n => n in loc ? loc[n] : (loc[n] = gl.getUniformLocation(pr, n));
+  const s0 = scale * (H.touch ? .75 : 1);
+  const fit = () => { const s = Math.min(devicePixelRatio, 2) * s0; c.width = innerWidth * s | 0; c.height = innerHeight * s | 0; gl.viewport(0, 0, c.width, c.height) };
+  fit(); H.on(window, 'resize', fit);
+  const t0 = performance.now();
+  H.track(() => gl.getExtension('WEBGL_lose_context')?.loseContext());
+  return {
+    c, draw(u = {}) {
+      gl.uniform2f(U('R'), c.width, c.height); gl.uniform1f(U('T'), (performance.now() - t0) / 1000);
+      gl.uniform2f(U('M'), P.nx, 1 - P.ny); gl.uniform1f(U('D'), P.down ? 1 : 0);
+      for (const k in u) { const v = u[k]; Array.isArray(v) ? gl['uniform' + v.length + 'f'](U(k), ...v) : gl.uniform1f(U(k), v) }
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+  };
+};
+
+// ---------- routing: every address is a place ----------
+H.place = (name, def) => { H.places[name] = def };
+H.go = path => { location.hash = '#/' + path };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let token;
+async function route() {
+  const path = decodeURIComponent(location.hash.replace(/^#\/?/, '')).replace(/\/+$/, '');
+  if (path === H.path && H.cur) return;
+  const me = token = {};
+  veil.style.opacity = 1;
+  if (H.cur) await sleep(H.cur.out ?? 900);
+  if (token !== me) return;
+  leave();
+  H.prevPath = H.path ?? ''; H.path = path;
+  const first = path.split('/')[0], name = first in H.places && first !== 'nowhere' ? first : 'nowhere';
+  H.curName = name; H.cur = H.places[name];
+  M.seen[name] = (M.seen[name] || 0) + 1; H.save();
+  document.title = H.cur.title ?? ' ';
+  (H.cur.fav || (() => H.favDot(H.cur.color || '#222')))();
+  stage.className = 'p-' + (name || 'threshold');
+  H.cur.enter(path.split('/').slice(1), path);
+  mountSound();
+  requestAnimationFrame(() => { veil.style.opacity = 0 });
+}
+function leave() {
+  if (!H.cur) return;
+  try { H.cur.leave?.() } catch (e) { console.error(e) }
+  for (const f of H.bag.splice(0)) try { f() } catch (e) {}
+  if (H.bus) {
+    const b = H.bus, s = H.srcs; b.gain.setTargetAtTime(0, H.ac.currentTime, .25);
+    setTimeout(() => { s.forEach(x => { try { x.stop() } catch (e) {} }); b.disconnect() }, 1500);
+  }
+  H.bus = null; H.srcs = [];
+  M.lastPos[H.curName] = [P.nx, P.ny, Date.now()];
+  stage.innerHTML = ''; stage.style.filter = ''; document.body.classList.remove('nocursor');
+}
+addEventListener('hashchange', route);
+
+// ---------- small cruelties, rarely ----------
+const MURMURS = ['are you still there', 'i saw that', 'stay a little', 'not that way', 'you\u2019re warm', 'this used to be a house', 'shh'];
+function unsettle() {
+  setTimeout(unsettle, 45000 + Math.random() * 90000);
+  if (!H.cur || H.cur.noStill || document.hidden) return;
+  const r = Math.random();
+  if (r < .3) { document.body.classList.add('nocursor'); setTimeout(() => document.body.classList.remove('nocursor'), 2500 + Math.random() * 4000) }
+  else if (r < .55) H.whisper(H.pick(MURMURS), 3000);
+  else if (r < .8) { stage.style.filter = 'invert(1)'; setTimeout(() => { stage.style.filter = '' }, 70) }
+  else if (!document.querySelector('.dlg')) {
+    const d = document.createElement('div'); d.className = 'dlg';
+    d.innerHTML = '<p>Are you still there?</p><div><button>Yes</button><button>Yes</button></div>';
+    d.onclick = e => { if (e.target.tagName === 'BUTTON') { H.lose('answer', 'you said yes'); d.remove() } };
+    document.body.appendChild(d);
+  }
+}
+setTimeout(unsettle, 60000);
+
+// ---------- the console has a floor ----------
+console.log('%cthere is a door in here.', 'color:#888;font:italic 14px Georgia;padding:6px 0');
+console.log('%ctype  door  and press enter.', 'color:#555;font:11px monospace');
+Object.defineProperty(window, 'door', { get() { H.go('under'); return 'the floor gives.' } });
+Object.defineProperty(window, 'up', { get() { H.go(''); return 'up.' } });
+
+H.boot = () => route();

@@ -1,0 +1,133 @@
+// The rooms: a corridor of doorways. Turn and walk into one — its color decides where you end up.
+// Walk: hold mouse / W / up / scroll.  Turn: A D / arrows / push the mouse to a screen edge / drag on touch.
+{
+  let s = null;
+  const FRAG = `
+uniform float X,Z,YAW,PITCH,PULL;
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float hsh(float n){return fract(sin(n*12.9898)*43758.5453);}
+float hb(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
+float kidx(float c,float s){return mod(c*7.+s*11.+floor(c/3.)*3.,10.);}
+vec3 pcol(float k){
+  if(k<.5)return vec3(1.,.08,.04);   // red: deeper rooms
+  if(k<1.5)return vec3(1.,.6,.75);   // pink: garden
+  if(k<2.5)return vec3(.2,1.,.45);   // green: radio
+  if(k<3.5)return vec3(1.,.5,.12);   // sodium: sea
+  if(k<4.5)return vec3(1.);          // white: snow
+  if(k<5.5)return vec3(.15,.2,1.);   // blue: the old page
+  if(k<6.5)return vec3(.75,.5,.25);  // sepia: lost and found
+  if(k<7.5)return vec3(.6,.9,1.);    // pale: mirror
+  if(k<8.5)return vec3(1.,.78,.3);   // gold: the library
+  return vec3(0.);                   // dark: unknown
+}
+float map(vec3 p){
+  vec3 q=p;q.z=mod(p.z,4.)-2.;
+  float d=min(min(1.6-abs(q.x),q.y+1.),2.-q.y);
+  d=max(d,-hb(vec3(abs(q.x)-2.6,q.y+.15,q.z),vec3(1.1,.85,.45)));
+  d=min(d,hb(vec3(abs(q.x)-1.55,q.y,abs(q.z)-2.),vec3(.1,3.,.12)));
+  return d;
+}
+vec3 nor(vec3 p){vec2 e=vec2(.002,0);return normalize(vec3(map(p+e.xyy)-map(p-e.xyy),map(p+e.yxy)-map(p-e.yxy),map(p+e.yyx)-map(p-e.yyx)));}
+float lamp(float c){float alive=step(.2,hsh(c*3.7));float fl=step(.08,hsh(c+floor(T*12.)));return alive*mix(.15,1.,fl);}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
+  vec3 ro=vec3(X,.2+sin(Z*1.57+X)*.02,Z);
+  vec3 rd=normalize(vec3(uv,1.1));
+  rd.yz*=rot(PITCH);rd.xz*=rot(YAW);
+  float t=0.,d=1.;
+  for(int i=0;i<110;i++){d=map(ro+rd*t);if(d<.0015||t>70.)break;t+=d*.85;}
+  vec3 p=ro+rd*t,n=nor(p);
+  float c=floor(p.z/4.);vec3 q=p;q.z=mod(p.z,4.)-2.;
+  vec3 alb=vec3(.42,.43,.41)*(.85+.15*hsh(floor(p.x*8.)+floor(p.y*8.)*7.+floor(p.z*8.)*13.));
+  if(n.y>.5)alb*=.6+.4*step(.04,fract(p.x))*step(.04,fract(p.z));
+  vec3 col=vec3(0.);
+  for(int k=-1;k<=1;k++){
+    float cc=c+float(k);vec3 l=vec3(0.,1.9,cc*4.+2.)-p;float dl=length(l);l/=dl;
+    col+=alb*max(dot(n,l),0.)*lamp(cc)*2./(1.+dl*dl*.35)*vec3(.95,1.,.92);
+    for(int sd=0;sd<2;sd++){
+      float sf=float(sd);vec3 pc=pcol(kidx(cc,sf));
+      vec3 lc=vec3(sf>.5?2.:-2.,.1,cc*4.+2.)-p;float dc=length(lc);lc/=dc;
+      col+=alb*pc*(max(dot(n,lc),0.)*.8+.2)*(3.2+.5*sin(T*1.3+cc))/(1.+dc*dc*.6);
+    }
+  }
+  if(q.y>1.97&&abs(q.x)<.22&&abs(q.z)<1.1)col=vec3(.9,.97,.88)*lamp(c)*1.3;
+  float ax=abs(q.x),az=abs(q.z);
+  if(ax>1.5&&ax<1.62&&q.y<.82&&((az>.45&&az<.56)||(q.y>.7&&az<.56)))col=pcol(kidx(c,q.x>0.?1.:0.))*1.4;   // glowing door frame
+  if(ax>3.65&&az<.45&&q.y<.7)col=pcol(kidx(c,q.x>0.?1.:0.))*(1.1+.15*sin(T*2.+c));  // the door itself
+  col=mix(col,vec3(.03,.035,.035),1.-exp(-t*.07));
+  col*=1.-(.35+PULL*.5)*length(uv);
+  col+=(hsh(dot(gl_FragCoord.xy,vec2(1.,113.))+T)-.5)*.05;
+  gl_FragColor=vec4(pow(max(col,0.),vec3(.85)),1.);
+}`;
+  const kidx = (c, sd) => (((c * 7 + sd * 11 + Math.floor(c / 3) * 3) % 10) + 10) % 10;
+  const dest = (c, sd) => ['nowhere/red-room-' + c, 'garden', 'radio', 'sea', 'snow', 'index', 'lost', 'mirror', 'library'][kidx(c, sd)] ?? `nowhere/door-${c}-${sd ? 'east' : 'west'}`;
+  const TONE = [41, 523, 392, 220, 1046, 330, 262, 1568, 147, 98];
+  const mod4 = v => ((v % 4) + 4) % 4;
+  H.place('rooms', {
+    title: 'rooms', color: '#8a8f88', wet: .9,
+    enter() {
+      s = null;
+      const st = { x: 0, z: H.mem.roomsZ || 0, head: 0, look: 0, pitch: 0, v: 0, lastStep: 0, gone: false };
+      if (st.z > 110 || st.z < 6) st.z = 6;   // arrive a few rooms in, not with your back to the exit
+      const t0 = performance.now();
+      const g = H.shader(FRAG, { scale: .5, pixel: true }), keys = {};
+      H.dbg = st;
+      H.on(window, 'keydown', e => { keys[e.key.toLowerCase()] = 1 });
+      H.on(window, 'keyup', e => { keys[e.key.toLowerCase()] = 0 });
+      H.on(window, 'wheel', e => { st.v += e.deltaY * .003 }, { passive: true });
+      let lastX = null;
+      H.on(window, 'pointermove', e => { if (H.touch && P.down && lastX != null) st.head -= (e.clientX - lastX) * .006; lastX = e.clientX });
+      H.on(window, 'pointerdown', e => { lastX = e.clientX });
+      const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
+      H.loop(dt => {
+        // turning
+        if (keys.a || keys.arrowleft) st.head += dt * 1.8;
+        if (keys.d || keys.arrowright) st.head -= dt * 1.8;
+        if (!H.touch) { const e = P.nx - .5; if (Math.abs(e) > .32) st.head -= Math.sign(e) * (Math.abs(e) - .32) * dt * 9 }
+        const k = Math.min(1, dt * 3);
+        st.look += ((H.touch ? 0 : (.5 - P.nx) * .8) - st.look) * k;
+        st.pitch += ((H.touch ? 0 : (P.ny - .5) * .6) - st.pitch) * k;
+        const yaw = st.head + st.look;
+        // walking
+        let f = keys.arrowup || keys.w ? 1 : keys.arrowdown || keys.s ? -1 : 0;
+        if (P.down && performance.now() - t0 > 1200) f = 1;   // ignore the click that brought you here
+        st.v += f * dt * 2.5; st.v *= Math.pow(.15, dt);
+        const step = st.v * dt * 3;
+        let nx = st.x - Math.sin(yaw) * step, nz = st.z + Math.cos(yaw) * step;
+        if (Math.abs(st.x) > 1.35) {               // inside a doorway: stay within its walls
+          const cz = Math.floor(st.z / 4) * 4 + 2;
+          nz = H.clamp(nz, cz - .33, cz + .33);
+          nx = H.clamp(nx, -3.5, 3.5);
+        } else {
+          const mz = mod4(nz);
+          nx = mz > 1.67 && mz < 2.33 ? H.clamp(nx, -3.5, 3.5) : H.clamp(nx, -1.35, 1.35);
+        }
+        st.lastStep += Math.hypot(nx - st.x, nz - st.z); st.x = nx; st.z = nz;
+        if (st.lastStep > 1.1) { st.lastStep = 0; H.thud(140 + Math.random() * 40, .35, .5) }
+        // which door are you near, and how deep in it
+        const c = Math.floor(st.z / 4), sd = st.x > 0 ? 1 : 0, mz = mod4(st.z);
+        const atDoor = mz > 1.4 && mz < 2.6, pull = atDoor ? H.clamp((Math.abs(st.x) - .6) / 1.9, 0, 1) : 0;
+        if (Math.abs(st.x) > 2.6) go(dest(c, sd));
+        if (st.z < -8) go('');                     // walk all the way back out the way you came
+        if (st.z > 120) go('machine');             // far enough and the corridor turns out to be made of code
+        st.up = st.pitch < -.24 && Math.abs(st.v) < .1 ? (st.up || 0) + dt : 0;
+        if (st.up > 4) go('cathedral');            // stand still and stare at the ceiling: it is higher than it should be
+        g?.draw({ X: st.x, Z: st.z, YAW: yaw, PITCH: st.pitch, PULL: pull });
+        if (!st.gone && Math.abs(st.x) < 1.4) H.mem.roomsZ = st.z;
+        if (s) {
+          const t = H.ac.currentTime;
+          s.hum.gain.setTargetAtTime(Math.random() < .06 ? .005 : .035, t, .02);
+          s.door.frequency.setTargetAtTime(TONE[kidx(c, sd)], t, .1);
+          s.dg.gain.setTargetAtTime(pull * pull * .09, t, .2);
+        }
+      });
+    },
+    sound(ac, bus) {
+      const hum = H.gain(.035, bus);
+      H.osc('sawtooth', 60, H.filter('lowpass', 320, 2, hum)); H.osc('sine', 120, H.gain(.5, hum));
+      H.noise(H.filter('lowpass', 180, 1, H.gain(.05, bus)));
+      const dg = H.gain(0, bus), door = H.osc('triangle', 220, H.filter('lowpass', 1200, 1, dg));
+      s = { hum, dg, door };
+    }
+  });
+}

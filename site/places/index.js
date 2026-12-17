@@ -1,0 +1,78 @@
+// The old page: an ordinary homepage from long ago that rots while you read it.
+{
+  let rot = 0;
+  const ROT = [...'░▒▓█¿¡ǝɐɹʇʎ~#@%&*†‡§¶∆◊'];
+  const COMB = ['\u0336', '\u0337', '\u0338', '\u0334', '\u0335', '\u0489', '\u0315', '\u031b'];
+  const RING = ['garden', 'sea', 'radio', 'snow', 'rooms', 'nowhere/webring'];
+  H.place('index', {
+    title: 'welcome!!', color: '#0000ee',
+    enter() {
+      const m = H.mem; m.guest = m.guest || [];
+      rot = Math.min(.5, m.indexRot || 0);
+      let fell = false;
+      const fmt = d => new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+      const root = H.el('div', 'overflow:auto;background:#c0c0c0;color:#000;font:16px "Times New Roman",Times,serif;user-select:text;-webkit-user-select:text;touch-action:pan-y;cursor:auto;padding:12px 18px;box-sizing:border-box');
+      root.innerHTML = `<center>
+<h1><font color="#000080" face="Comic Sans MS, cursive">~*~ WELCOME ~*~</font></h1>
+<marquee scrollamount="3"><font color="#800000">this page has been under construction since 1997 ... it will never be finished ... thank you for visiting ... thank you for visiting ... thank you for</font></marquee>
+<p>You are visitor number <font face="Courier New" style="background:#000;color:#0f0;padding:1px 4px">0000001</font></p>
+${m.visits > 1 ? '<p><small>(you have always been visitor number 0000001)</small></p>' : ''}
+<hr width="70%">
+<table border="1" cellpadding="8" bgcolor="#ffffcc"><tr><td>
+<b>My Favorite Places On The Web:</b>
+<ul style="text-align:left">
+<li><a href="#/radio">my radio</a> <span class="new">NEW!</span></li>
+<li><a href="#/garden">pictures of my garden</a></li>
+<li><a href="#/sea">vacation photos (1998)</a></li>
+<li><a href="#/nowhere/cool-links">cool links</a></li>
+<li><a href="#/nowhere/my-friends-page">my friend's page</a></li>
+<li><a href="#/nowhere/about-me">about me</a></li>
+<li><a href="#/sigil">my collection of symbols</a></li>
+</ul></td></tr></table>
+<p>&lt;&lt; <a href="#/${H.pick(RING)}">prev</a> | the ring | <a href="#/${H.pick(RING)}">next</a> &gt;&gt;</p>
+<hr width="70%">
+<h3>Sign My Guestbook!</h3>
+<div id="gb"></div>
+<input id="gi" maxlength="120" size="30"> <button id="gs">Sign</button>
+<p><small>last updated: ${m.prev ? fmt(m.prev) : 'never'}</small></p>
+<p><small>best viewed with your eyes closed</small></p>
+<br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br>
+<p><font color="#a0a0a0" size="1">you scrolled all the way down here. nobody does that.</font></p>
+</center>`;
+      const gb = root.querySelector('#gb'), gi = root.querySelector('#gi');
+      const book = () => {
+        gb.innerHTML = '';
+        if (!m.guest.length) { gb.innerHTML = '<p><i>no one has signed yet.</i></p>'; return }
+        for (const e of m.guest) { const p = document.createElement('p'); p.innerHTML = `<i>${fmt(e.at)}</i> \u2014 visitor #0000001 wrote: `; p.appendChild(document.createTextNode(e.t)); gb.appendChild(p) }
+      };
+      book();
+      const sign = () => { const t = gi.value.trim(); if (!t) return; m.guest.push({ t, at: Date.now() }); H.lose('signed', t, 'index'); gi.value = ''; book() };
+      root.querySelector('#gs').onclick = sign; gi.onkeydown = e => { if (e.key === 'Enter') sign() };
+      const texts = () => { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), a = []; while (w.nextNode()) if (w.currentNode.nodeValue.trim()) a.push(w.currentNode); return a };
+      const decay = k => {
+        const ns = texts(); if (!ns.length) return;
+        for (let i = 0; i < k; i++) {
+          const n = H.pick(ns), v = n.nodeValue, j = Math.random() * v.length | 0; if (v[j] === ' ') continue;
+          n.nodeValue = v.slice(0, j) + (Math.random() < .5 ? H.pick(ROT) : v[j] + H.pick(COMB)) + v.slice(j + 1);
+        }
+      };
+      decay(rot * 300 | 0);
+      H.on(root, 'scroll', () => { rot += .0015 });
+      H.every(500, () => {
+        rot += .004; decay(1 + rot * 10 | 0);
+        root.style.filter = `blur(${Math.max(0, rot - .45) * 3}px) contrast(${1 + rot * .6}) sepia(${rot * .6})`;
+        root.style.letterSpacing = rot * 2 + 'px';
+        if (rot > .55 && Math.random() < .1) { const a = H.pick([...root.querySelectorAll('a')]); if (a) a.href = '#/' + H.pick(['nowhere/' + H.word(), 'lost', 'snow', 'under', 'library', 'machine']) }
+        if (rot > .7 && Math.random() < .08) root.scrollTop += 40;
+        if (rot > .8 && Math.random() < .05) H.whisper('welcome!!'.split('').map(c => Math.random() < rot - .5 ? H.pick(ROT) : c).join(''));
+        if (rot >= 1 && !fell) {
+          fell = true;
+          root.style.transition = 'transform 5s cubic-bezier(.6,0,1,1),opacity 5s';
+          root.style.transform = 'translateY(110vh) rotate(4deg)'; root.style.opacity = '.4';
+          H.after(4500, () => H.go('snow'));
+        }
+      });
+    },
+    leave() { H.mem.indexRot = rot >= 1 ? .1 : rot; H.save() }
+  });
+}

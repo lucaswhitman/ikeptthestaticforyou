@@ -1,0 +1,80 @@
+// The snow: words fall and settle. Your warmth melts them. Some settled words are doors.
+{
+  let s = null;
+  const FR = ['the light was left on for no one', 'every room remembers the shape of leaving', 'it is so quiet here the quiet has a sound', 'you were here before and you will be here after', 'nothing is lost only misplaced in time', 'a signal then nothing then a signal', 'we were warm once', 'the snow keeps every footprint until it does not', 'all the windows face away', 'i counted the days and the days counted me'];
+  const POOL = FR.join(' ').split(' ');
+  // door words carry the same colors as the doors in the rooms
+  const DC = { garden: '255,140,180', sea: '255,125,35', radio: '30,190,95', rooms: '120,125,115', mirror: '90,170,225', index: '40,60,240', lost: '180,120,60', library: '220,165,40' };
+  const DOORS = Object.keys(DC);
+  H.place('snow', {
+    title: 'snow', color: '#f4f4f2', wet: .8,
+    enter() {
+      s = null;
+      const cv = H.canvas2d(), x = cv.x, fl = [], set = [], COLS = 80, hm = new Float32Array(COLS);
+      let spawn = 0, poem = H.pick(FR).split(' '), poemT = 0, t = 0, gone = false;
+      H.on(stage, 'pointerdown', e => {
+        const px = e.clientX * cv.dpr, py = e.clientY * cv.dpr;
+        for (const f of fl) if (DC[f.t] && Math.abs(px - f.x) < f.w / 2 + 10 * cv.dpr && Math.abs(py - f.y + f.s * .35) < f.s) return H.go(f.t);   // catch a door as it falls
+        for (const w of set) if (!w.dead && w.vis > .3 && Math.abs(px - w.x) < w.w / 2 + 4 && Math.abs(py - w.y + w.s * .35) < w.s * .7) {
+          if (DOORS.includes(w.t)) return H.go(w.t);
+          H.lose('word', w.t, 'snow'); w.dead = 1; H.blip(1568, 1.5, .03); return;
+        }
+      });
+      const draw = (w, a) => {
+        x.font = `italic ${w.s}px Georgia`;
+        const c = DC[w.t];
+        if (c) {   // a door: tinted, breathing, brighter when you come close
+          const near = Math.max(0, 1 - Math.hypot(w.x - P.x * cv.dpr, w.y - P.y * cv.dpr) / (120 * cv.dpr));
+          x.shadowColor = `rgba(${c},${.8 * a})`; x.shadowBlur = (8 + 6 * Math.sin(t * 2 + w.x) + near * 14) * cv.dpr;
+          x.fillStyle = `rgba(${c},${a * (.75 + near * .25)})`; x.fillText(w.t, w.x, w.y); x.shadowBlur = 0;
+          return;
+        }
+        x.fillStyle = `rgba(195,195,191,${a * .65})`; x.fillText(w.t, w.x + cv.dpr, w.y + cv.dpr);
+        x.fillStyle = `rgba(255,255,255,${a})`; x.fillText(w.t, w.x, w.y);
+      };
+      H.loop(dt => {
+        t += dt; const W = cv.w, Hh = cv.h, d = cv.dpr;
+        if ((spawn -= dt) <= 0) {
+          spawn = .22;
+          const word = Math.random() < (t < 6 ? .3 : .09) ? H.pick(DOORS) : H.pick(POOL), sz = (DC[word] ? 18 : 12 + Math.random() * 10) * d;
+          x.font = `italic ${sz}px Georgia`;
+          fl.push({ t: word, x: Math.random() * W, y: -20 * d, vy: (18 + Math.random() * 22) * d, ph: Math.random() * 6, s: sz, a: 1, w: x.measureText(word).width });
+        }
+        x.fillStyle = '#f1f1ee'; x.fillRect(0, 0, W, Hh);
+        if ((poemT += dt) > 3.5) { poemT = 0; poem[Math.random() * poem.length | 0] = H.pick(POOL) }   // the poem rewrites itself
+        x.textAlign = 'center'; x.font = `italic ${26 * d}px Georgia`; x.fillStyle = '#dcdcd8';
+        x.fillText(poem.join(' '), W / 2, Hh * .38, W * .9);
+        // the drift itself, so the rising snow reads as a bank
+        x.fillStyle = '#fbfbfa'; x.shadowColor = 'rgba(0,0,0,.08)'; x.shadowBlur = 14 * d;
+        x.beginPath(); x.moveTo(0, Hh);
+        for (let c = 0; c < COLS; c++) x.lineTo((c + .5) / COLS * W, Hh - (hm[Math.max(0, c - 1)] + hm[c] * 2 + hm[Math.min(COLS - 1, c + 1)]) / 4);
+        x.lineTo(W, Hh); x.fill(); x.shadowBlur = 0;
+        for (const w of set) {
+          w.vis = H.clamp(1 - (w.y - (Hh - hm[w.c])) / (45 * d), 0, 1);   // older words sink under newer snow
+          if (w.dead) { w.a = (w.a ?? 1) - dt; if (w.a <= 0) continue }
+          if (w.vis <= 0) continue;
+          draw(w, (w.a ?? 1) * w.vis);
+        }
+        for (let i = fl.length - 1; i >= 0; i--) {
+          const f = fl[i]; f.y += f.vy * dt; f.x += Math.sin(t + f.ph) * 12 * d * dt;
+          if (!DC[f.t] && Math.hypot(f.x - P.x * d, f.y - P.y * d) < 70 * d) { f.a -= dt * 2.2; if (f.a <= 0) { fl.splice(i, 1); if (Math.random() < .3) H.blip(2093 + Math.random() * 400, .4, .01); continue } }
+          const col = H.clamp(f.x / W * COLS | 0, 0, COLS - 1), ground = Hh - hm[col];
+          if (f.y >= ground) {
+            set.push({ t: f.t, x: f.x, y: ground, s: f.s, w: f.w, c: col, vis: 1 });
+            for (let k = -2; k <= 2; k++) { const c = col + k; if (c >= 0 && c < COLS) hm[c] += f.s * (k ? .12 : .35) }
+            fl.splice(i, 1); if (Math.random() < .25) H.blip(1046 * Math.pow(2, H.pick([0, 3, 7, 10, 12]) / 12), 2, .012);
+            continue;
+          }
+          draw(f, f.a);
+        }
+        x.textAlign = 'left';
+        let avg = 0; for (const v of hm) avg += v; avg /= COLS;
+        if (avg > Hh * .55 && !gone) { gone = true; H.go('nowhere/under-the-snow') }   // buried
+      });
+    },
+    sound(ac, bus) {
+      H.noise(H.filter('highpass', 5000, .7, H.gain(.012, bus)));
+      H.osc('sine', 261.6, H.gain(.008, bus)); H.osc('sine', 392.4, H.gain(.006, bus));
+    }
+  });
+}

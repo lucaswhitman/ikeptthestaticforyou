@@ -1,0 +1,63 @@
+// The moths: you are the only light. They come to you. Writing hides in the dark — your light reveals it.
+// Stay still too long and they come too close.
+{
+  let s = null;
+  const HIDDEN = [['the library', 'library', .2, .25], ['the garden', 'garden', .75, .7], ['the well', 'well', .62, .2], ['a sigil', 'sigil', .15, .78], ['we only wanted to be warm', null, .4, .5], ['go toward the light', null, .78, .42], ['the eye is open', 'oracle', .3, .9]];
+  H.place('moths', {
+    title: 'the moths', color: '#d8cfa8', wet: .6,
+    enter() {
+      s = null;
+      const cv = H.canvas2d(), x = cv.x, hid = document.createElement('canvas'), hx = hid.getContext('2d');
+      const moths = [...Array(110)].map(() => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, vx: 0, vy: 0, ph: Math.random() * 6, dead: false, burn: 0 }));
+      let still = 0, lx = P.x, ly = P.y, burned = 0;
+      const drawHidden = () => {
+        hid.width = cv.w; hid.height = cv.h; const d = cv.dpr;
+        hx.textAlign = 'center'; hx.font = `italic ${17 * d}px Georgia`; hx.fillStyle = 'rgba(255,225,170,.9)';
+        for (const [t, , px, py] of HIDDEN) hx.fillText(t, px * cv.w, py * cv.h);
+      };
+      drawHidden(); H.on(window, 'resize', drawHidden);
+      H.on(stage, 'pointerdown', e => {
+        const d = cv.dpr;
+        for (const [t, to, px, py] of HIDDEN) if (to && Math.abs(e.clientX - px * innerWidth) < t.length * 5 && Math.abs(e.clientY - py * innerHeight + 5) < 16) return H.go(to);
+      });
+      H.loop((dt, now) => {
+        const W = cv.w, Hh = cv.h, d = cv.dpr;
+        const mv = Math.hypot(P.x - lx, P.y - ly); lx = P.x; ly = P.y;
+        still = mv < 1 ? still + dt : Math.max(0, still - dt * 3);
+        const scare = Math.min(1, P.speed / 25);
+        x.fillStyle = '#030201'; x.fillRect(0, 0, W, Hh);
+        // the lantern
+        const r = (150 + Math.sin(now * 9) * 4 + Math.random() * 4) * d;
+        x.save(); x.beginPath(); x.arc(P.x * d, P.y * d, r * 1.1, 0, 7); x.clip();
+        const lg = x.createRadialGradient(P.x * d, P.y * d, 0, P.x * d, P.y * d, r * 1.1);
+        lg.addColorStop(0, 'rgba(255,190,110,.35)'); lg.addColorStop(.5, 'rgba(120,70,30,.12)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
+        x.fillStyle = lg; x.fillRect(0, 0, W, Hh);
+        x.globalAlpha = .55; x.drawImage(hid, 0, 0); x.globalAlpha = 1;
+        const fade = x.createRadialGradient(P.x * d, P.y * d, r * .3, P.x * d, P.y * d, r * 1.1);
+        fade.addColorStop(0, 'rgba(3,2,1,0)'); fade.addColorStop(1, 'rgba(3,2,1,1)'); x.fillStyle = fade; x.fillRect(0, 0, W, Hh);
+        x.restore();
+        x.fillStyle = 'rgba(255,230,180,.9)'; x.beginPath(); x.arc(P.x * d, P.y * d, 2.5 * d, 0, 7); x.fill();
+        for (const m of moths) {
+          if (m.dead) { if (m.y < innerHeight + 10) { m.y += 60 * dt; m.x += Math.sin(now * 3 + m.ph) * 20 * dt; x.fillStyle = 'rgba(80,60,40,.6)'; x.fillRect(m.x * d, m.y * d, 2 * d, 2 * d) } continue }
+          const dx = P.x - m.x, dy = P.y - m.y, dist = Math.hypot(dx, dy) + .01;
+          const pull = scare > .4 ? -120 * scare : 40 + still * 25;
+          m.vx += (dx / dist * pull + Math.sin(now * 4 + m.ph) * 90 + (dy / dist) * 50) * dt;
+          m.vy += (dy / dist * pull + Math.cos(now * 3.3 + m.ph * 2) * 90 - (dx / dist) * 50) * dt;
+          m.vx *= Math.pow(.3, dt); m.vy *= Math.pow(.3, dt);
+          m.x += m.vx * dt; m.y += m.vy * dt;
+          if (still > 6 && dist < 10 && Math.random() < dt * .5) { m.dead = true; burned++; H.blip(3000 + Math.random() * 2000, .08, .03, 'square'); continue }
+          const lit = Math.max(.08, 1 - dist / 220), flap = Math.abs(Math.sin(now * 28 + m.ph)) * 4 * d;
+          x.fillStyle = `rgba(230,215,180,${lit})`;
+          x.beginPath(); x.ellipse(m.x * d - flap * .6, m.y * d, flap + d, 1.6 * d, .4, 0, 7); x.ellipse(m.x * d + flap * .6, m.y * d, flap + d, 1.6 * d, -.4, 0, 7); x.fill();
+        }
+        if (s) { const near = moths.filter(m => !m.dead && Math.hypot(P.x - m.x, P.y - m.y) < 80).length; s.flutter.gain.setTargetAtTime(near * .002, H.ac.currentTime, .2) }
+      });
+      H.track(() => { if (burned) H.lose('moths', `${burned} moth${burned > 1 ? 's' : ''} that came too close to you`, 'moths') });
+    },
+    sound(ac, bus) {
+      const flutter = H.gain(0, bus), bp = H.filter('bandpass', 180, 2, flutter); H.noise(bp);
+      H.osc('sine', 146.8, H.gain(.012, bus)); H.osc('sine', 220.4, H.gain(.008, bus));
+      s = { flutter };
+    }
+  });
+}

@@ -1,0 +1,9 @@
+{
+  // Published as a Cloudflare Worker with static assets, deployed from main on every push.
+  // No build step: the site runs as-is. Deploy command: `npx wrangler deploy` (build command left empty).
+  // Only site/ is published; the rest of the repo (this file, serve.py) never is.
+  "name": "ikeptthestaticforyou",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./site" },
+  "routes": [{ "pattern": "ikeptthestaticforyou.com", "custom_domain": true }, { "pattern": "www.ikeptthestaticforyou.com", "custom_domain": true }]
+}

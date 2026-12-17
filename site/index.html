@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title> </title>
+<link rel="icon" id="fav" href="data:,">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;color:#ccc;font:14px/1.4 Georgia,serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#stage{position:fixed;inset:0}
+#stage>*{position:fixed;inset:0}
+#stage>.door{position:absolute;inset:auto;z-index:5}
+#stage canvas{width:100%;height:100%;display:block}
+#veil{position:fixed;inset:0;background:#000;pointer-events:none;opacity:1;transition:opacity .9s;z-index:9}
+body.nocursor,body.nocursor *{cursor:none!important}
+.dlg{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:20;background:#ececec;color:#111;font:13px system-ui,sans-serif;padding:18px 22px 14px;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.6);min-width:220px;text-align:left}
+.dlg p{margin:0 0 14px}.dlg div{text-align:right}.dlg button{font:13px system-ui,sans-serif;margin-left:6px;padding:3px 14px}
+.new{color:red;font-weight:bold;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{visibility:hidden}}
+@keyframes pulse{50%{opacity:.25}}
+@keyframes drift{50%{transform:translate(3px,-5px) rotate(var(--r))}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="veil"></div>
+<script src="core.js"></script>
+<script src="places/threshold.js"></script>
+<script src="places/rooms.js"></script>
+<script src="places/garden.js"></script>
+<script src="places/radio.js"></script>
+<script src="places/sea.js"></script>
+<script src="places/index.js"></script>
+<script src="places/snow.js"></script>
+<script src="places/mirror.js"></script>
+<script src="places/lost.js"></script>
+<script src="places/stillness.js"></script>
+<script src="places/under.js"></script>
+<script src="places/nowhere.js"></script>
+<script src="places/library.js"></script>
+<script src="places/oracle.js"></script>
+<script src="places/orrery.js"></script>
+<script src="places/sigil.js"></script>
+<script src="places/machine.js"></script>
+<script src="places/fever.js"></script>
+<script src="places/cathedral.js"></script>
+<script src="places/moths.js"></script>
+<script src="places/well.js"></script>
+<script>H.boot()</script>
+</body>
+</html>
