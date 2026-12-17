@@ -9,6 +9,9 @@ float hsh(float n){return fract(sin(n*12.9898)*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hsh(i.x+i.y*57.),hsh(i.x+1.+i.y*57.),f.x),mix(hsh(i.x+(i.y+1.)*57.),hsh(i.x+1.+(i.y+1.)*57.),f.x),f.y);}
 float hb(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
 float kidx(float c,float s){return mod(c*7.+s*11.+floor(c/3.)*3.+SEED,13.);}
+// most doorways open onto nothing. the few that lead somewhere are far apart, and none near the start
+float lit(float c,float s){return step(3.,c)*step(mod(c*5.+s*3.+floor(c/7.)*2.+SEED,9.),.5);}
+float seenAt(float cc){return smoothstep(22.,7.,abs(cc*4.+2.-Z));}   // a door's light does not carry far
 vec3 pcol(float k){
   if(k<.5)return vec3(1.,.08,.04);   // red: deeper rooms
   if(k<1.5)return vec3(1.,.6,.75);   // pink: garden
@@ -32,7 +35,7 @@ float map(vec3 p){
   return d;
 }
 vec3 nor(vec3 p){vec2 e=vec2(.002,0);return normalize(vec3(map(p+e.xyy)-map(p-e.xyy),map(p+e.yxy)-map(p-e.yxy),map(p+e.yyx)-map(p-e.yyx)));}
-float lamp(float c){float alive=step(.2,hsh(c*3.7));float fl=step(.08,hsh(c+floor(T*12.)));return alive*mix(.15,1.,fl);}
+float lamp(float c){float alive=step(.2+clamp((Z-16.)/160.,0.,.5),hsh(c*3.7));float fl=step(.08,hsh(c+floor(T*12.)));return alive*mix(.15,1.,fl);}
 void main(){
   vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
   vec3 ro=vec3(X,.2+sin(Z*1.57+X)*.02,Z);
@@ -43,25 +46,26 @@ void main(){
   vec3 p=ro+rd*t,n=nor(p);
   float c=floor(p.z/4.);vec3 q=p;q.z=mod(p.z,4.)-2.;
   vec2 tc=abs(n.x)>.5?p.zy:abs(n.y)>.5?p.xz:p.xy;
-  vec3 alb=vec3(.44,.45,.42)*(.88+.08*vn(tc*3.)+.06*vn(tc*17.)+.03*vn(tc*60.));
+  float deep=smoothstep(16.,140.,Z);
+  vec3 alb=mix(vec3(.44,.45,.42),vec3(.52,.48,.33),deep)*(.88+.08*vn(tc*3.)+.06*vn(tc*17.)+.03*vn(tc*60.));
   if(abs(n.x)>.5){if(p.y<-.15)alb*=.78;if(abs(p.y+.15)<.02)alb=vec3(.3,.3,.28);}
   if(n.y>.5){vec2 g=abs(fract(p.xz*1.)-.5);alb*=.72+.28*smoothstep(.5,.47,max(g.x,g.y));alb*=.9+.1*vn(p.xz*2.3);}
   if(n.y<-.5){vec2 g=abs(fract(p.xz*vec2(1.,.5))-.5);alb*=.8+.2*smoothstep(.5,.48,max(g.x,g.y));}
   vec3 col=vec3(0.);
   for(int k=-1;k<=1;k++){
     float cc=c+float(k);vec3 l=vec3(0.,1.9,cc*4.+2.)-p;float dl=length(l);l/=dl;
-    col+=alb*max(dot(n,l),0.)*lamp(cc)*2./(1.+dl*dl*.35)*vec3(.95,1.,.92);
+    col+=alb*max(dot(n,l),0.)*lamp(cc)*2./(1.+dl*dl*.35)*mix(vec3(.95,1.,.92),vec3(1.,.97,.7),deep);
     for(int sd=0;sd<2;sd++){
       float sf=float(sd);vec3 pc=pcol(kidx(cc,sf));
       vec3 lc=vec3(sf>.5?2.:-2.,.1,cc*4.+2.)-p;float dc=length(lc);lc/=dc;
-      col+=alb*pc*(max(dot(n,lc),0.)*.8+.2)*(3.2+.5*sin(T*1.3+cc))/(1.+dc*dc*.6);
+      col+=alb*pc*(max(dot(n,lc),0.)*.8+.2)*(3.2+.5*sin(T*1.3+cc))/(1.+dc*dc*.6)*lit(cc,sf)*seenAt(cc);
     }
   }
   if(q.y>1.97&&abs(q.x)<.22&&abs(q.z)<1.1)col=vec3(.9,.97,.88)*lamp(c)*1.3;
   float ax=abs(q.x),az=abs(q.z);
-  if(ax>1.5&&ax<1.62&&q.y<.82&&((az>.45&&az<.56)||(q.y>.7&&az<.56)))col=pcol(kidx(c,q.x>0.?1.:0.))*1.4;   // glowing door frame
-  if(ax>3.65&&az<.45&&q.y<.7)col=pcol(kidx(c,q.x>0.?1.:0.))*(1.1+.15*sin(T*2.+c));  // the door itself
-  col=mix(col,vec3(.03,.035,.035),1.-exp(-t*.07));
+  if(ax>1.5&&ax<1.62&&q.y<.82&&((az>.45&&az<.56)||(q.y>.7&&az<.56)))col=mix(col,pcol(kidx(c,q.x>0.?1.:0.))*1.4,lit(c,q.x>0.?1.:0.)*seenAt(c));   // glowing door frame, only where there is a door
+  if(ax>3.65&&az<.45&&q.y<.7)col=mix(col*.4,pcol(kidx(c,q.x>0.?1.:0.))*(1.1+.15*sin(T*2.+c)),lit(c,q.x>0.?1.:0.)*seenAt(c));  // the door itself, or a blank wall
+  col=mix(col,mix(vec3(.03,.035,.035),vec3(.045,.042,.03),deep),1.-exp(-t*(.07+deep*.06)));
   col*=1.-(.35+PULL*.5)*length(uv);
   col+=(hsh(dot(gl_FragCoord.xy,vec2(1.,113.))+T)-.5)*.05;
   gl_FragColor=vec4(pow(max(col,0.),vec3(.85)),1.);
@@ -69,6 +73,7 @@ void main(){
   let seed = 0;   // reshuffled every visit: the same doorway rarely leads to the same place twice
   const kidx = (c, sd) => (((c * 7 + sd * 11 + Math.floor(c / 3) * 3 + seed) % 13) + 13) % 13;
   const dest = (c, sd) => ['nowhere/red-room-' + c, 'garden', 'radio', 'sea', 'snow', 'index', 'lost', 'mirror', 'library', 'sigil', 'fever', 'moths'][kidx(c, sd)] ?? (c % 2 ? H.fresh(['laundromat', 'platform', 'stairwell', 'hotel', 'foodcourt', 'fort', 'aurora', 'human', 'jisei']) : `nowhere/door-${c}-${sd ? 'east' : 'west'}`);   // the unmarked doors open onto the newer wings
+  const lit = (c, sd) => c >= 3 && ((((c * 5 + sd * 3 + Math.floor(c / 7) * 2 + seed) % 9) + 9) % 9) < .5;
   const TONE = [41, 523, 392, 220, 1046, 330, 262, 1568, 147, 185, 466, 698, 98];
   const mod4 = v => ((v % 4) + 4) % 4;
   H.place('rooms', {
@@ -76,7 +81,7 @@ void main(){
     enter() {
       s = null; seed = Math.random() * 13 | 0;
       const st = { x: 0, z: H.mem.roomsZ || 0, head: 0, look: 0, pitch: 0, v: 0, lastStep: 0, gone: false };
-      if (st.z > 110 || st.z < 6) st.z = 6;   // arrive a few rooms in, not with your back to the exit
+      if (st.z > 400 || st.z < 6) st.z = 6;   // arrive a few rooms in, not with your back to the exit
       const t0 = performance.now();
       const g = H.shader(FRAG, { scale: .7 }), keys = {};
       H.dbg = st;
@@ -115,9 +120,12 @@ void main(){
         // which door are you near, and how deep in it
         const c = Math.floor(st.z / 4), sd = st.x > 0 ? 1 : 0, mz = mod4(st.z);
         const atDoor = mz > 1.4 && mz < 2.6, pull = atDoor ? H.clamp((Math.abs(st.x) - .6) / 1.9, 0, 1) : 0;
-        if (Math.abs(st.x) > 2.6) go(dest(c, sd));
+        if (Math.abs(st.x) > 2.6 && lit(c, sd)) go(dest(c, sd));
+        // a dark alcove is a dead end. but step back out and the corridor may not be where you left it
+        if (Math.abs(st.x) > 2.2 && !lit(c, sd)) st.inDark = 1;
+        if (st.inDark && Math.abs(st.x) < 1.3) { st.inDark = 0; if (Math.random() < .3) { st.z += 4 * (Math.random() < .3 ? -1 : 1) * (5 + Math.random() * 9 | 0); st.z = Math.max(6, st.z); if (s) H.thud(48, 1.6, .5) } }
         if (st.z < -8) go('');                     // walk all the way back out the way you came
-        if (st.z > 120) go('machine');             // far enough and the corridor turns out to be made of code
+        if (st.z > 420) go('machine');             // far enough and the corridor turns out to be made of code
         st.up = st.pitch < -.24 && Math.abs(st.v) < .1 ? (st.up || 0) + dt : 0;
         if (st.up > 4) go('cathedral');            // stand still and stare at the ceiling: it is higher than it should be
         g?.draw({ X: st.x, Z: st.z, YAW: yaw, PITCH: st.pitch, PULL: pull, SEED: seed });
@@ -135,6 +143,8 @@ void main(){
       H.osc('sawtooth', 60, H.filter('lowpass', 320, 2, hum)); H.osc('sine', 120, H.gain(.5, hum));
       H.noise(H.filter('lowpass', 180, 1, H.gain(.05, bus)));
       const dg = H.gain(0, bus), door = H.osc('triangle', 220, H.filter('lowpass', 1200, 1, dg));
+      // footsteps that are not yours, somewhere behind, never when you look
+      H.every(7000, () => { if (Math.random() < .3) for (let i = 0; i < 3 + Math.random() * 4; i++) H.after(i * 550, () => H.thud(130 + Math.random() * 30, .3, .12)) });
       s = { hum, dg, door };
     }
   });
