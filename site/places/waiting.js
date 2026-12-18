@@ -93,7 +93,7 @@ void main(){
         const px = e.clientX, py = e.clientY, k = hit(px, py); if (!k) return;
         fl = { k, m: mag(px), t: 0 }; if (s) H.blip(k === 'win' ? 880 : 440, 1.5, .03);
         if (k === 'win') return go('witness');
-        if (k === 'door') return go(H.fresh(['machine', 'hotel', 'human', 'platform']));
+        if (k === 'door') return go(H.fresh(['machine', 'hotel', 'human', 'platform', 'elevator']));
         if (k === 'tv') return go('radio');
         go(MAGS[fl.m]);
       });

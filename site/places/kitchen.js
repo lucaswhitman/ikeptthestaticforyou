@@ -154,7 +154,7 @@ void main(){
         if (k === 'clock') return go('waiting');
         if (k === 'fridge') { st.open = .01; return H.after(1100, () => go('snow')) }
         if (k === 'win') return go(night ? 'orbit' : 'sea');
-        if (k === 'door') return go(H.fresh(['attic', 'attic', 'fort', 'stairwell', 'hotel']));
+        if (k === 'door') return go(H.fresh(['attic', 'attic', 'fort', 'stairwell', 'hotel', 'dollhouse']));
       });
       H.track(() => window.speechSynthesis?.cancel());
       const steam = [];

@@ -122,7 +122,7 @@ void main(){
   col*=1.-.5*dot(uv,uv);
   gl_FragColor=vec4(col,1.);
 }`;
-  const DOORS = ['attic', 'kitchen', 'waiting', 'pool', 'rooms', 'hotel', 'witness', 'machine', 'cathedral', 'index', 'radio', 'library'];
+  const DOORS = ['attic', 'kitchen', 'waiting', 'pool', 'rooms', 'hotel', 'witness', 'machine', 'cathedral', 'index', 'radio', 'library', 'elevator', 'ballroom', 'cinema'];
   H.place('stairwell', {
     title: 'the stairwell', color: '#8a9a8c', wet: .85, ownKeys: true,
     enter() {

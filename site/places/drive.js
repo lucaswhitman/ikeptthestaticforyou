@@ -117,7 +117,7 @@ void main(){
       H.loop((dt, now) => {
         const W = cv.w, Hh = cv.h, d = cv.dpr;
         st.sleep = H.clamp(st.sleep + (P.down ? dt / 4 : P.speed < .5 ? dt / (H.touch ? 50 : 14) : -dt / 3), 0, 1);   // a phone lies still in your hand: drowsiness comes slower there
-        if (st.sleep >= 1) { H.lose('carried', 'someone carried you inside', 'drive'); go(H.fresh(['kitchen', 'attic', 'stillness', 'fort', 'platform', 'foodcourt'])) }
+        if (st.sleep >= 1) { H.lose('carried', 'someone carried you inside', 'drive'); go(H.fresh(['kitchen', 'attic', 'stillness', 'fort', 'platform', 'foodcourt', 'payphone', 'wheat'])) }
         st.age += dt; st.wipeT -= dt;
         if (st.wipeT <= 0 && st.wipe < 0) { st.wipe = 0; st.wipeT = 6 + Math.random() * 5 }
         let wa = 0;

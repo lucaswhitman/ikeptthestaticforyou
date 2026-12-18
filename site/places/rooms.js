@@ -72,7 +72,7 @@ void main(){
 }`;
   let seed = 0;   // reshuffled every visit: the same doorway rarely leads to the same place twice
   const kidx = (c, sd) => (((c * 7 + sd * 11 + Math.floor(c / 3) * 3 + seed) % 13) + 13) % 13;
-  const dest = (c, sd) => ['nowhere/red-room-' + c, 'garden', 'radio', 'sea', 'snow', 'index', 'lost', 'mirror', 'library', 'sigil', 'fever', 'moths'][kidx(c, sd)] ?? (c % 2 ? H.fresh(['laundromat', 'platform', 'stairwell', 'hotel', 'foodcourt', 'fort', 'aurora', 'human', 'jisei']) : `nowhere/door-${c}-${sd ? 'east' : 'west'}`);   // the unmarked doors open onto the newer wings
+  const dest = (c, sd) => ['nowhere/red-room-' + c, 'garden', 'radio', 'sea', 'snow', 'index', 'lost', 'mirror', 'library', 'sigil', 'fever', 'moths'][kidx(c, sd)] ?? (c % 2 ? H.fresh(['laundromat', 'platform', 'stairwell', 'hotel', 'foodcourt', 'fort', 'aurora', 'human', 'jisei', 'starlings', 'aquarium', 'wheat', 'elevator', 'showroom', 'cinema', 'payphone', 'dollhouse', 'ballroom', 'lighthouse']) : `nowhere/door-${c}-${sd ? 'east' : 'west'}`);   // the unmarked doors open onto the newer wings
   const lit = (c, sd) => c >= 3 && ((((c * 5 + sd * 3 + Math.floor(c / 7) * 2 + seed) % 9) + 9) % 9) < .5;
   const TONE = [41, 523, 392, 220, 1046, 330, 262, 1568, 147, 185, 466, 698, 98];
   const mod4 = v => ((v % 4) + 4) % 4;

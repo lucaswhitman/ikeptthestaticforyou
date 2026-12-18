@@ -20,6 +20,7 @@ const CAST = {
   passenger: ['Jessica', 'Sarah', 'Lily'],
   low: ['Callum', 'Clyde', 'Adam'],
   eye: ['River', 'Charlotte', 'Lily', 'Alice'],
+  caller: ['Lily', 'Charlotte', 'River', 'Alice'],
 };
 // [file, who, text, stability] — lower stability = more emotional, less even
 const LINES = [
@@ -34,6 +35,20 @@ const LINES = [
   ['radio_notsupposed', 'low', 'You are not supposed to be here.', .3],
   ['fort_dinner', 'mother', '[calling from another room] Dinner! ... [softer] Come eat, sweetheart, it\u2019s getting cold.', .5],
   ['platform_pass', 'announcer', 'The next train does not stop at this station. Please stand well back from the platform edge.', .7],
+  ['payphone_0', 'caller', '[whispers] Oh. You picked up.', 0],
+  ['payphone_1', 'caller', '[whispers] I didn\u2019t think anyone still answered these.', 0],
+  ['payphone_2', 'caller', '[quietly] I\u2019ve been calling this number every night. [pause] You\u2019re the first one who answered.', 0],
+  ['payphone_3', 'caller', '[whispers] I\u2019m on the other side of the field. [pause] Can you see my light?', 0],
+  ['payphone_4', 'caller', '[whispers] Don\u2019t hang up yet. Just... stay on the line a while.', 0],
+  ['payphone_5', 'caller', '[softly] It\u2019s raining here too. [pause] I can hear it on your end.', 0],
+  ['payphone_6', 'caller', '[softly, concerned] Are you warm enough? It\u2019s late to be standing by a road.', 0],
+  ['payphone_7', 'caller', '[whispers] Will you tell someone something for me? [pause] Tell them it wasn\u2019t their fault.', 0],
+  ['payphone_8', 'caller', '[whispers] Tell them I kept the static. [pause] They\u2019ll know what it means.', 0],
+  ['payphone_9', 'caller', '[softly] When the next car goes by, close your eyes. [pause] That\u2019s when I\u2019m closest.', 0],
+  ['payphone_10', 'caller', '[whispers] You don\u2019t need a number. Just spell the place you want to go.', 0],
+  ['payphone_11', 'caller', '[breathing] [whispers] ...sorry. I just wanted to hear someone there.', 0],
+  ['payphone_12', 'caller', '[whispers] I have to go. [pause] Someone else is waiting for this phone.', 0],
+  ['payphone_13', 'caller', '[softly] Go home a different way tonight.', 0],
 ];
 // the eye: every answer it can give, read straight out of site/places/oracle.js so the two never drift
 {
@@ -58,6 +73,16 @@ const SFX = [
   ['fort_room', 'inside a blanket fort, house sounds muffled through fabric, distant television voices, quiet room tone, seamless loop', 20],
   ['aurora_room', 'vast frozen lake at night, faint wind over snow, distant ice booming and singing, very quiet, seamless loop', 20],
   ['jisei_room', 'quiet traditional Japanese room, wind moving through pine trees outside a paper screen, very soft, distant birds, seamless loop', 20],
+  ['aquarium_room', 'closed public aquarium at night, deep water filter and pump drone, faint mains hum, occasional bubbles, large empty room, seamless loop', 20],
+  ['lighthouse_room', 'night wind on a rocky headland, surf breaking on rocks below, slow mechanical turning hum of a lighthouse lamp, seamless loop', 20],
+  ['dollhouse_room', 'dark nursery at night, slow mantel clock ticking, faint old house creaks, very quiet room tone, seamless loop', 20],
+  ['cinema_room', 'empty old movie theatre, film projector whirr and shutter clatter from a booth behind, optical soundtrack hiss, large hall, seamless loop', 20],
+  ['showroom_room', 'night rain on a shop window, faint electrical hum and CRT television whine, muffled street outside, very low, seamless loop', 20],
+  ['elevator_room', 'inside an old cable elevator, low motor room hum, faint cable creak, distant building tone, seamless loop', 20],
+  ['starlings_room', 'dusk over a reedbed, vast distant rush of thousands of starling wings, soft bird calls, wind in reeds, seamless loop', 20],
+  ['wheat_room', 'wheat field at golden hour, warm wind moving through tall grain, distant insects, a far-off bird, seamless loop', 20],
+  ['ballroom_room', 'vast empty ballroom at night, high ceiling reverb, faint creak of parquet, drapes stirring in a draft, the tiny tinkle of a crystal chandelier, very quiet, seamless loop', 20],
+  ['payphone_room', 'roadside at night by a highway, light drizzle on asphalt, buzzing sodium streetlight, crickets in a dark field, distant traffic swells, seamless loop', 20],
 ];
 
 const post = async (path, body) => {
