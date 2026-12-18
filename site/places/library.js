@@ -23,12 +23,19 @@
       let pos = m.libPos || 0, vel = 0, hover = -1, lastH = -1, open = null, drag = null, moved = 0;
       const book = H.el('div', 'display:none;background:rgba(0,0,0,.55);z-index:4;align-items:center;justify-content:center');
       const page = H.el('div', 'background:#efe3c8;color:#2a1e10;font:17px/1.7 Georgia,serif;width:min(560px,88vw);max-height:80vh;overflow:auto;padding:38px 46px;box-sizing:border-box;box-shadow:0 20px 80px #000;border-radius:2px;user-select:text;-webkit-user-select:text;touch-action:pan-y', book);
-      const close = () => { book.style.display = 'none'; open = null; H.thud(900, .25, .3) };
+      const close = () => { book.style.display = 'none'; open = null; H.disarm(); H.thud(900, .25, .3) };
       book.onclick = e => { if (e.target === book) close() };
       // gold words warm when you lean over them, and burn bright when taken
       page.onpointerover = e => { const t = e.target; if (t.dataset?.go) { t.style.color = '#c48a12'; t.style.textShadow = '0 0 8px rgba(230,170,60,.55)'; H.blip(880 + Math.random() * 60, 1.2, .012) } };
       page.onpointerout = e => { const t = e.target; if (t.dataset?.go && !t.taken) { t.style.color = ''; t.style.textShadow = '' } };
-      page.onclick = e => { const t = e.target, d = t.dataset?.go; if (d) { t.taken = 1; t.style.color = '#e8a820'; t.style.textShadow = '0 0 18px rgba(255,190,60,.95)'; H.after(300, () => H.go(d)) } };
+      // the first touch makes a gold word glow and whisper, in the margin, where it goes; the second takes you there
+      let lit = null; const unlit = () => { if (!lit) return; lit.taken = 0; lit.style.color = lit.style.textShadow = ''; lit.glow?.cancel(); lit.querySelector('i')?.remove(); lit = null };
+      page.onclick = e => { const t = e.target.closest?.('[data-go]'), d = t?.dataset.go; if (!d) return unlit();
+        if (H.arm(t)) { t.glow?.cancel(); t.style.color = '#e8a820'; t.style.textShadow = '0 0 18px rgba(255,190,60,.95)'; return H.after(300, () => H.go(d)) }
+        unlit(); lit = t; t.taken = 1; t.style.color = '#c48a12'; t.glow = t.animate([{ textShadow: '0 0 5px rgba(230,170,60,.45)' }, { textShadow: '0 0 15px rgba(255,180,60,.95)' }], { duration: 800, direction: 'alternate', iterations: Infinity });
+        const n = t.appendChild(document.createElement('i')); n.textContent = H.NAMES[d] || d; n.style.cssText = 'position:absolute;left:50%;bottom:100%;transform:translateX(-50%);font:italic 12px Georgia;color:#b07a18;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity 1.2s';
+        t.style.position = 'relative'; requestAnimationFrame(() => { n.style.opacity = .8 }); H.whisper(H.NAMES[d] || d, 3000); H.blip(660, 2.4, .02); H.blip(990, 2.4, .012, 'sine', H.bus, .15);
+        H.after(9000, () => { if (lit === t && !(H._arm?.k === t && performance.now() - H._arm.t < 8900)) unlit() }) };
       const spine = i => { const r = H.rng(i * 7919 + 13); return { r, w: 18 + r() * 26, h: .55 + r() * .4, hue: H.pick([350, 15, 120, 210, 260, 35, 25, 0], r) + r() * 10, sat: 25 + r() * 35, lum: 12 + r() * 16, gold: r() < .5, bands: 2 + (r() * 4 | 0), label: r() < .55, labelHue: H.pick([0, 30, 120, 220], r) } };
       let woodBack = null, leather = null;
       const noiseCanvas = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), id = g.createImageData(128, 128); for (let j = 0; j < id.data.length; j += 4) { const v = Math.random() * 255; id.data[j] = id.data[j + 1] = id.data[j + 2] = v; id.data[j + 3] = 90 } g.putImageData(id, 0, 0); g.globalCompositeOperation = 'multiply'; return c };

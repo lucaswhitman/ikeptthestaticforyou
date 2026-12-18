@@ -5,7 +5,7 @@
 {
   let s = null;
   const FRAG = `
-uniform vec3 RO,TA;uniform float FOC,SEG,PH,CARD,KIND,FADE,BURN,WR,OCC,FLARE,EXH,SPD,LEAD;uniform vec3 SC,FC,OCCP;
+uniform vec3 RO,TA;uniform float HOLD,AJ,FOC,SEG,PH,CARD,KIND,FADE,BURN,WR,OCC,FLARE,EXH,SPD,LEAD;uniform vec3 SC,FC,OCCP;
 uniform sampler2D TX;
 float hh(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+1.),f.x),f.y);}
@@ -97,7 +97,7 @@ float shd(vec3 o,vec3 d,float mt){SHD=1.;float res=1.,t=.05+.1*hh(gl_FragCoord.x
 // in the beam: where on the film this bit of air is
 vec2 beamUV(vec3 q){vec3 d=q-PJ;float k=(SCN.z-PJ.z)/d.z;vec2 h=PJ.xy+d.xy*k;return (h-SCN.xy)/(2.*SH)+.5;}
 void main(){
-  TF=floor(T*24.)/24.;
+  TF=floor(T*24./(1.+HOLD*30.))/24.;
   vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
   vec3 ro=RO,ww=normalize(TA-ro),uu=normalize(cross(vec3(0,1,0),ww)),vv=cross(ww,uu);
   vec3 rd=normalize(uv.x*uu+uv.y*vv+FOC*ww);
@@ -128,6 +128,7 @@ void main(){
   vec3 L=FC*(dif*em*sh*9./(1.+dl*dl*.04));
   for(int i=0;i<3;i++){float z=2.+float(i)*4.;vec3 a=vec3(sign(p.x)*7.6,4.2,z)-p;float da=length(a);L+=vec3(1.,.6,.3)*.45*max(dot(n,a/da),0.)/(1.+da*da*.6);L+=vec3(1.,.55,.25)*.4*exp(-abs(p.y-4.7)*1.1)*exp(-abs(p.z-z)*1.1)*step(7.7,abs(p.x));}
   vec3 ex=vec3(7.15,2.55,14.1)-p;float de=length(ex);L+=vec3(.1,.9,.35)*(.25+EXH*.4)*max(dot(n,ex/de),0.)/(1.+de*de*1.2);
+  vec3 lb=vec3(6.9,1.,14.)-p;float dlb=length(lb);L+=vec3(1.,.78,.5)*AJ*5.*(.3+.7*max(dot(n,lb/dlb),0.))/(1.+dlb*dlb*.3);   // the exit door ajar: the lobby's light on the carpet
   L+=vec3(.035,.03,.04)+FC*(.7+.5*max(n.y,0.)+.35*max(-n.z,0.));   // what the screen throws back off everything
   for(int i=0;i<10;i++){vec3 a=vec3(sign(p.x)*3.9,fy(float(i)+1.25)+.12,float(i)+1.5)-p;float da=dot(a,a);L+=vec3(1.,.55,.25)*.22/(da*5.+.06)*(.5+.5*max(dot(n,a*inversesqrt(da)),0.));}   // the little lamps along the aisle
   vec3 col=alb*L*ao+emit;
@@ -140,6 +141,7 @@ void main(){
     float conc=clamp(pow((SCN.z-PJ.z)/max(q.z-PJ.z,.5),.7),1.,4.);vcol+=(FC+vec3(.07,.065,.055))*(.25+dens+sp)*conc*(1.-.4*length(b-.5));}}
   col+=vcol/26.*tm*.2*(m==4.?.2:1.)*(1.-.5*smoothstep(-.1,.4,dot(rd,normalize(SCN-PJ))-.9));   // the cone reads from the side; looking down it, the picture stays clean
   col+=vec3(.1,.9,.35)*(.008+EXH*.01)/(1e-3+length(cross(rd,vec3(7.15,2.55,14.2)-ro))*length(cross(rd,vec3(7.15,2.55,14.2)-ro)))*.06;   // the sign's own halo
+  {vec3 c=cross(rd,vec3(6.95,1.1,14.1)-ro);col+=vec3(1.,.8,.55)*AJ*.0025/(1e-3+dot(c,c));}
   if(m!=4.){vec3 sh2=ro+rd*((SCN.z-ro.z)/rd.z);float sd=length(max(abs(sh2.xy-SCN.xy)-SH,0.));col+=FC*.35*exp(-sd*2.2)*step(0.,rd.z);}   // halation: the screen is brighter than the eye can hold
   // grade
   col*=1.35;col=col/(1.+col*.45);float lu=dot(col,vec3(.3,.59,.11));col=mix(col,col*vec3(.82,.95,1.15),smoothstep(.2,.0,lu)*.5);col=pow(col,vec3(.95));
@@ -237,20 +239,28 @@ void main(){
       H.track(() => { stage.style.cursor = '' });
       H.on(stage, 'pointerdown', e => {
         if (st.gone) return; const t = pick(e.clientX, e.clientY);
+        if (t !== 'exit' && !(t === 'screen' && (st.seg.k === 'reel' || st.seg.k === 'shot'))) { if (st.hold > 0 || st.ajar > 0) { H.disarm(); st.hold = st.ajar = 0 } return }
+        if (!H.arm(t)) {   // the first touch only stops things: the frame holds and the projector slows; or the exit door opens a crack onto the lobby
+          if (t === 'exit') { st.ajar = 9; s?.door(); H.whisper('the lobby lights are on', 2500) }
+          else { st.hold = 9; s?.whirr(); H.whisper(st.seg.k === 'reel' ? 'the moon' : H.NAMES[st.seg.sh.n] || '', 2500) }
+          return;
+        }
+        st.hold = 0;
         if (t === 'exit') { st.exh = 2; s?.door(); return go(H.fresh(['foodcourt', 'platform', 'drive', 'waiting', 'hotel', 'payphone']), 1000) }
         if (t === 'screen' && st.seg.k === 'reel') { st.fl = .01; s?.flare(); H.whisper('the moon', 2500); return go(H.fresh(['orbit', 'aurora', 'lighthouse', 'nowhere/the-moon']), 1100) }   // step into the film: it only goes one place
         if (t === 'screen' && st.seg.k === 'shot') { st.fl = .01; s?.flare(); H.whisper(H.NAMES[st.seg.sh.n] || '', 2500); return go(st.seg.sh.n, 1100) }
       });
       H.loop((dt, now) => {
-        const hv = H.touch ? null : pick(P.x, P.y), ff = P.down && !hv && !st.gone ? 5 : 1;   // hold to run the film faster
+        const hv = H.touch ? null : pick(P.x, P.y); st.hold = Math.max(0, (st.hold || 0) - dt); st.ajar = Math.max(0, (st.ajar || 0) - dt);
+        const ff = st.hold > 0 && !st.fl ? 0 : P.down && !hv && !st.gone ? 5 : 1;   // hold to run the film faster
         stage.style.cursor = !st.gone && (hv === 'exit' || (hv === 'screen' && (st.seg.k === 'shot' || st.seg.k === 'reel'))) ? 'pointer' : '';
-        st.exh += ((hv === 'exit' ? 1 : 0) - st.exh) * Math.min(1, dt * 4);
+        st.exh += ((hv === 'exit' || st.ajar > 0 ? 1 + (st.ajar > 0 ? .4 : 0) : 0) - st.exh) * Math.min(1, dt * 4);
         if (hv !== st.hv) { st.hv = hv; if (hv === 'exit') s?.buzz(); if (hv === 'screen' && st.seg.k === 'shot') s?.whirr() }
-        s?.speed(ff);
+        s?.speed(ff || .25);
         st.t += dt * ff; const sg = st.seg; if (st.t > sg.d) next();
         const seg = st.seg, t = st.t;
         let SEG = 3, PH = 0, CARDv = 0, FADE = 0, BURN = 0, LEAD = 0, KIND = 0, WR = 0, SC = [1, 1, 1], b = 0;
-        if (seg.k === 'reel') { SEG = 4; b = .55; if (vid) { vid.playbackRate = ff > 1 ? 4 : 1; if (vid.readyState >= 2) { X.fillStyle = '#000'; X.fillRect(0, 0, 1024, 748); X.drawImage(vid, 13, 0, 998, 748); upload() } } }
+        if (seg.k === 'reel') { SEG = 4; b = .55; if (vid) { vid.playbackRate = ff > 1 ? 4 : 1; if (!ff !== vid.paused) ff ? vid.play().catch(() => {}) : vid.pause(); if (vid.readyState >= 2) { X.fillStyle = '#000'; X.fillRect(0, 0, 1024, 748); X.drawImage(vid, 13, 0, 998, 748); upload() } } }
         else if (seg.k === 'white') { SEG = 1; b = 1.25 }
         else if (seg.k === 'lead') { SEG = 0; const n = 8 - Math.floor(t / .7); LEAD = t / .7; if (n !== st.lastLead && n >= 3) { st.lastLead = n; drawLead(n); s?.tick() } if (n < 3 && st.lastLead !== 0) { st.lastLead = 0; frame(); upload(); s?.pop() } b = .5 }
         else if (seg.k === 'card') { SEG = 2; CARDv = H.clamp(Math.min(t / .4, (seg.d - t) / .4), 0, 1); b = .3 * CARDv }
@@ -265,7 +275,7 @@ void main(){
           b = CARDv * .3 + FADE * BRIGHT[KIND] * 1.3;
         }
         if (st.fl) { st.fl = Math.min(1, st.fl + dt * 1.6); b += st.fl * 1.5 }
-        const flick = 1 + .06 * Math.sin(now * 150) * Math.sin(now * 37);
+        const flick = 1 + .06 * Math.sin(now * (ff ? 150 : 6)) * Math.sin(now * (ff ? 37 : 1.5));
         const tint = SEG === 2 && seg.k === 'shot' && FADE > 0 ? SC.map(v => .5 + .5 * v) : [1, .93, .82];
         const fc = tint.map(v => v * Math.max(b, .12) * flick * .42); st.fc = st.fc.map((v, i) => v + (fc[i] - v) * Math.min(1, dt * 12));
         // where you are looking: a little, toward the pointer
@@ -273,7 +283,7 @@ void main(){
         const ro = RO0, ta = [TA0[0] + st.look[0] + (innerWidth < innerHeight ? 1.6 : 0), TA0[1] + st.look[1], TA0[2]], ww = norm(sub(ta, ro)), uu = norm(cross([0, 1, 0], ww)); cam = [ro, ww, uu, cross(ww, uu)];
         const occP = [st.occX, (11.5 - st.occRow) * .13, st.occRow];
         if (g) { g.gl.activeTexture(g.gl.TEXTURE0); g.gl.bindTexture(g.gl.TEXTURE_2D, tex) }
-        g?.draw({ RO: ro, TA: ta, FOC: foc(), SEG, PH, CARD: CARDv, KIND, FADE, BURN, WR, OCC: st.occ, OCCP: occP, FLARE: st.fl, EXH: st.exh, SPD: ff, LEAD, SC, FC: st.fc });
+        g?.draw({ AJ: st.aj = (st.aj || 0) + ((st.ajar > 0 ? 1 : 0) - (st.aj || 0)) * Math.min(1, dt * 3), HOLD: ff ? 0 : 1, RO: ro, TA: ta, FOC: foc(), SEG, PH, CARD: CARDv, KIND, FADE, BURN, WR, OCC: st.occ, OCCP: occP, FLARE: st.fl, EXH: st.exh, SPD: ff, LEAD, SC, FC: st.fc });
       });
     },
     sound(ac, bus) {

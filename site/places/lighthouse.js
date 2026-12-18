@@ -82,7 +82,7 @@ void main(){
       const fog = hr >= 3 && hr < 8 ? 1.5 : 1;   // the hours before dawn are the thickest
       // things on the water, placed by where they sit from where you stand
       const at = (cb, cd) => [RO[0] + Math.sin(cb) * cd, RO[2] + Math.cos(cb) * cd];
-      const ob = (k, cb, cd, o = {}) => { const [wx, wz] = at(cb, cd); return { k, wx, wz, vis: 0, seen: false, hov: 0, fl: 0, ...o } };
+      const ob = (k, cb, cd, o = {}) => { const [wx, wz] = at(cb, cd); return { k, wx, wz, vis: 0, seen: false, hov: 0, fl: 0, ans: 0, ...o } };
       const rockShape = () => { const k = R() * 9; return [...Array(25)].map((_, i) => [i / 24 - .5, i === 0 || i === 24 ? 0 : Math.max(.1, Math.pow(Math.sin(i / 24 * Math.PI), .7) * (.75 + .25 * Math.sin(i * .45 + k) * Math.sin(i * .21 + k * 2)) + Math.sin(i * 2.3 + k) * Math.sin(i * .9) * .08)]) };
       const fig = M.lhFig && M.lhFig.length === 2 ? { wx: M.lhFig[0], wz: M.lhFig[1] } : null;
       const obs = [ob('rock', .32, 120, { sh: rockShape(), w: 14, h: 5 }), ob('rock', .62, 190, { sh: rockShape(), w: 11, h: 4 }), ob('rock', .2, 330, { sh: rockShape(), w: 24, h: 8 }),
@@ -117,6 +117,15 @@ void main(){
       H.on(stage, 'pointerdown', e => {
         if (st.gone) return;
         const o = hit(e.clientX, e.clientY);
+        if (o && !H.arm(o.k)) {   // the first time, the light stays on it, and it answers
+          st.hold = o; st.holdT = 9; o.ans = 1; H.blip(392, 2.5, .025);
+          if (o.k === 'house') o.win = 2;
+          if (o.k === 'boat') { o.lamp = true; H.blip(1046, 1.5, .012, 'sine', H.bus, .4) }
+          if (o.k === 'foam') o.text = H.phrase() || H.pick(FOAM);
+          if (o.k === 'figure') H.whisper('it lifts its head', 2500);
+          return;
+        }
+        if (!o && st.hold) { st.hold = null; H.disarm() }
         if (o) { o.fl = .01; st.lock = 1; H.blip(392, 3, .05); H.blip(587.3, 3, .03, 'sine', H.bus, .12); H.lose('lighthouse', `a ${o.k === 'foam' ? 'line written in foam' : o.k} the light found`, 'lighthouse'); return H.after(1100, () => go(DEST[o.k]())) }
         const n = obs.find(o => (o.k === 'buoy' || o.k === 'rock') && o.vis > .2 && inBox(o, e.clientX, e.clientY, 10));
         if (n) { n.hov = 2; n.k === 'buoy' ? (H.blip(523.3, 5, .05), H.blip(1244, 3.5, .02)) : H.thud(140, 1.6, .25) }   // the buoy's bell; the rocks take a wave
@@ -217,7 +226,8 @@ void main(){
         // the light lingers on whatever you are looking at; holding hurries it round
         const lookAt = hovO ? 1 - .7 * H.clamp(hovO.vis, 0, 1) : 1;
         if (drag) { drag.t += dt; st.held = drag.moved < 8 && drag.t > .35 ? Math.min(1, st.held + dt * 2) : 0 } else st.held = Math.max(0, st.held - dt * 2);
-        const prevB = st.B; if (!st.lock) st.B += st.om * dt * lookAt * (1 + st.held * 5);
+        if (st.hold && (st.holdT -= dt) <= 0) { st.hold.ans = 0; st.hold = null }
+        const prevB = st.B; if (st.hold && !drag) st.B += wrap(Math.atan2(st.hold.wx, st.hold.wz) - st.B) * Math.min(1, dt * 2); else if (!st.lock) st.B += st.om * dt * lookAt * (1 + st.held * 5);
         if (s && Math.floor(st.B * 16) !== Math.floor(prevB * 16)) H.thud(2600 + R() * 600, .05, .02 + st.held * .01);   // the clockwork, tooth by tooth
         const fa = wrap(BC - st.B), flash = Math.exp(-fa * fa / .012);
         if (s && flash > .5 && st.flash <= .5) { H.blip(1318.5, 2.5, .025); H.blip(1975.5, 2, .012) }   // it sings as it passes over you
@@ -257,13 +267,14 @@ void main(){
             x.fillStyle = shade(.55, 1); x.beginPath(); x.moveTo(X - 3 * S2 * f, yb - .7 * S2); x.lineTo(X + 3.2 * S2 * f, yb - 1 * S2); x.lineTo(X + 2.4 * S2 * f, yb + .35 * S2); x.lineTo(X - 2.4 * S2 * f, yb + .35 * S2); x.fill();
             x.fillStyle = shade(.3, 1); x.fillRect(X + (f > 0 ? -1.4 : -.6) * S2, yb - 2.3 * S2, 2 * S2, 1.5 * S2);
             x.strokeStyle = shade(.6, .9); x.lineWidth = Math.max(1, .12 * S2); x.beginPath(); x.moveTo(X - 1 * S2 * f, yb - .8 * S2); x.lineTo(X - 1 * S2 * f, yb - 6 * S2); x.stroke();
-            if (o.lamp) { x.fillStyle = `rgba(255,190,110,${Math.min(1, v)})`; x.shadowColor = '#fa6'; x.shadowBlur = 14 * d; x.beginPath(); x.arc(X + .2 * S2 * f, yb - 2.8 * S2, Math.max(1.3 * d, .3 * S2), 0, 7); x.fill() }
+            if (o.lamp) { const sw = o.ans ? Math.sin(now * 2.2) * .9 : 0, lx = X + (.2 * f + sw) * S2, ly = yb - (2.8 - Math.abs(sw) * .3) * S2; if (o.ans) { x.strokeStyle = shade(.6, .9); x.lineWidth = Math.max(1, .1 * S2); x.beginPath(); x.moveTo(X + .2 * S2 * f, yb - 4.2 * S2); x.lineTo(lx, ly); x.stroke() } x.fillStyle = `rgba(255,190,110,${Math.min(1, v)})`; x.shadowColor = '#fa6'; x.shadowBlur = (14 + o.ans * 30) * d; x.beginPath(); x.arc(lx, ly, Math.max(1.3 * d, (.3 + o.ans * .25) * S2), 0, 7); x.fill() }   // someone aboard swings the lantern at you
             o.box = [p.x - 4.5 * p.s, p.y - 8.5 * p.s, p.x + 4.5 * p.s, p.y + 1.5 * p.s];
           } else if (o.k === 'figure') {   // facing you. a little too tall.
             const k = S * 1.7, gw = x.createLinearGradient(0, Y - 1.8 * k, 0, Y);
             gw.addColorStop(0, shade(.95, 1)); gw.addColorStop(1, shade(.35, 1)); x.fillStyle = gw;
             x.beginPath(); x.arc(X, Y - 1.68 * k, .12 * k, 0, 7); x.fill();
             x.beginPath(); x.moveTo(X - .2 * k, Y - 1.52 * k); x.lineTo(X + .2 * k, Y - 1.52 * k); x.lineTo(X + .16 * k, Y); x.lineTo(X - .16 * k, Y); x.fill();
+            if (o.ans) { x.strokeStyle = gw; x.lineWidth = Math.max(1, .09 * k); x.beginPath(); x.moveTo(X + .18 * k, Y - 1.45 * k); x.lineTo(X + .3 * k, Y - 2.05 * k); x.stroke() }   // a hand raised, against the light
             x.shadowBlur = 0; x.globalAlpha = .2; x.fillRect(X - .14 * k, Y, .28 * k, 1.3 * k); x.globalAlpha = 1;   // its reflection
             const rr = .6 + (now * .4 % 1); x.strokeStyle = shade(.8, .3 * (1.6 - rr)); x.lineWidth = d; x.beginPath(); x.ellipse(X, Y, rr * k, rr * k * .16, 0, 0, 7); x.stroke();
             o.box = [p.x - .7 * p.s * 1.7 - 6, p.y - 1.9 * p.s * 1.7 - 6, p.x + .7 * p.s * 1.7 + 6, p.y + 6];

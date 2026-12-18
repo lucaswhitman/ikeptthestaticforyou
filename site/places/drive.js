@@ -112,7 +112,21 @@ void main(){
       const proj = (wx, wy, wz) => [innerWidth / 2 + wx / wz * innerHeight, innerHeight / 2 - (HZ + (wy - 1.2) / wz) * innerHeight];
       const onSign = (px, py) => { const gs = st.sign; if (!gs || !gs.r) return false; const [x0, y0, x1, y1] = gs.r; return px > x0 - 10 && px < x1 + 10 && py > y0 - 10 && py < y1 + 10 };
       H.track(() => { stage.style.cursor = '' });
-      H.on(stage, 'pointerdown', e => { if (!onSign(e.clientX, e.clientY)) return; st.sign.fl = .01; if (s) H.blip(660, 1.6, .04); go(st.sign.to) });
+      const onRadio = (px, py) => Math.abs(px - innerWidth / 2) < 40 && Math.abs(py - innerHeight / 2 - .21 * innerHeight) < 18;
+      const cap = H.el('div', 'inset:auto 0 6vh 0;text-align:center;font:italic 15px Georgia;color:#cfe8dc;opacity:0;transition:opacity 2s;pointer-events:none;text-shadow:0 0 10px #000');
+      const say = t => { cap.textContent = t; cap.style.opacity = .7; clearTimeout(st.capT); st.capT = setTimeout(() => { cap.style.opacity = 0 }, 4000) };
+      H.track(() => clearTimeout(st.capT));
+      H.on(stage, 'pointerdown', e => {
+        if (onRadio(e.clientX, e.clientY)) {   // a toy: turn the dial. every station is playing the same song, a little wrong
+          st.fm = H.pick(['88.8', '91.3', '66.6', '104.7', '0.0', '93.1', '101.9']); H.thud(3000, .5, .25);
+          if (s) { const r = .8 + Math.random() * .5; s.r.forEach((o, i) => o.frequency.setTargetAtTime([261.6, 329.6, 392, 523.3][i] * r * (1 + (Math.random() - .5) * .03), H.ac.currentTime, .15)) }
+          return say(H.pick(['\u2026and the low tonight\u2026', 'a song your mother hums', 'a man reading numbers', 'nothing, just breathing', 'someone asking for you by name']));
+        }
+        if (!onSign(e.clientX, e.clientY)) return H.disarm();
+        const gs = st.sign;
+        if (!H.arm('sign' + gs.exit)) { gs.blink = 1; return say(H.pick(['the blinker is on', 'is this our exit?', 'are we getting off here?', 'they slow down for you'])) }   // the first touch puts the blinker on; the second takes the exit
+        gs.fl = .01; if (s) H.blip(660, 1.6, .04); go(gs.to);
+      });
       H.track(() => window.speechSynthesis?.cancel());
       H.loop((dt, now) => {
         const W = cv.w, Hh = cv.h, d = cv.dpr;
@@ -128,9 +142,10 @@ void main(){
         st.signT -= dt;
         if (st.signT <= 0 && !st.sign) { const [txt, to] = SIGNS[Math.random() * SIGNS.length | 0]; st.sign = { txt, to, z: 170, exit: 1 + (Math.random() * 30 | 0) }; st.signT = 9 + Math.random() * 6 }
         if (st.sign) {
-          const gs = st.sign; gs.z -= SPEED * dt * (gs.fl ? .4 : 1);   // the one you chose seems to slow for you
+          const gs = st.sign; gs.blink = gs.blink && H._arm?.k === 'sign' + gs.exit; gs.z -= SPEED * dt * (gs.fl ? .4 : gs.blink ? .3 : 1);
+          if (gs.blink && s && (st.bt = (st.bt || 0) - dt) <= 0) { st.bt = .42; H.thud((st.bk = !st.bk) ? 2400 : 1800, .04, .25) }   // tick, tock   // the one you chose seems to slow for you
           const hov = !H.touch && onSign(P.x, P.y); if (hov && !gs.hov && s) H.blip(988, 1, .012); gs.hov = hov; gs.ha = H.clamp((gs.ha || 0) + (hov ? dt * 3 : -dt * 2), 0, 1); if (gs.fl) gs.fl = Math.min(1, gs.fl + dt * 3);
-          stage.style.cursor = hov ? 'pointer' : '';
+          stage.style.cursor = hov || !H.touch && onRadio(P.x, P.y) ? 'pointer' : '';
           if (gs.z < 6) { st.sign = null; stage.style.cursor = '' } else {
             const [cx, cy] = proj(7, 5.4, gs.z), sw = 3.4 / gs.z * innerHeight, sh = 1.3 / gs.z * innerHeight;
             gs.r = [cx - sw, cy - sh, cx + sw, cy + sh];
@@ -140,7 +155,7 @@ void main(){
             const ex = y => glassW(-(y - innerHeight / 2) / innerHeight) * innerHeight;
             x.moveTo(innerWidth / 2 - ex(top), top); x.lineTo(innerWidth / 2 + ex(top), top); x.lineTo(innerWidth / 2 + ex(bot), bot); x.lineTo(innerWidth / 2 - ex(bot), bot); x.clip();
             const fog = Math.min(1, 40 / gs.z), lit = Math.max(Math.min(1, 25 / gs.z), gs.ha * .75, gs.fl || 0);   // near your hand it catches the headlights
-            const glow = Math.max(gs.ha * .5, gs.fl || 0); if (glow) { const rr = sw * (1.6 + (gs.fl || 0)), bg = x.createRadialGradient(cx, cy, 0, cx, cy, rr); bg.addColorStop(0, `rgba(170,255,210,${.22 * glow})`); bg.addColorStop(1, 'rgba(120,255,190,0)'); x.fillStyle = bg; x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.fill() }
+            const glow = Math.max(gs.ha * .5, gs.fl || 0, gs.blink ? .55 + .35 * Math.sin(now * 15) : 0); if (glow) { const rr = sw * (1.6 + (gs.fl || 0)), bg = x.createRadialGradient(cx, cy, 0, cx, cy, rr); bg.addColorStop(0, `rgba(170,255,210,${.22 * glow})`); bg.addColorStop(1, 'rgba(120,255,190,0)'); x.fillStyle = bg; x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.fill() }
             x.globalAlpha = fog * .92;
             const pb = proj(7, 0, gs.z)[1]; x.fillStyle = '#141414'; x.fillRect(cx + sw * .55, cy + sh, Math.max(1, sw * .04), pb - cy - sh); x.fillRect(cx - sw * .6, cy + sh, Math.max(1, sw * .04), pb - cy - sh);
             const gr = x.createLinearGradient(0, cy - sh, 0, cy + sh); gr.addColorStop(0, `rgb(${18 + lit * 20},${80 + lit * 50},${50 + lit * 30})`); gr.addColorStop(1, `rgb(${8 + lit * 10},${50 + lit * 30},${30 + lit * 20})`);
@@ -153,8 +168,9 @@ void main(){
             x.restore();
           }
         }
+        if (!st.sign) stage.style.cursor = !H.touch && onRadio(P.x, P.y) ? 'pointer' : '';
         x.save(); x.scale(d, d); x.textAlign = 'center'; x.font = '11px "Courier New",monospace'; x.fillStyle = 'rgba(120,255,190,.75)'; x.shadowColor = '#3f9'; x.shadowBlur = 8;
-        x.fillText('88.8', innerWidth / 2, innerHeight / 2 + .215 * innerHeight); x.restore();
+        x.fillText(st.fm || '88.8', innerWidth / 2, innerHeight / 2 + .215 * innerHeight); x.restore();
         st.talkT -= dt; if (st.talkT <= 0 && s) { { const k = st.ti++ % TALK.length; H.voice('drive_' + k, TALK[k], k % 2 ? 1.2 : .8, .85, .4) } st.talkT = 12 + Math.random() * 10 }
       });
     },
@@ -163,9 +179,9 @@ void main(){
       H.noise(H.filter('lowpass', 400, .7, H.gain(.08, bus)));
       H.noise(H.filter('highpass', 3000, .5, H.gain(.015, bus)));
       const radio = H.gain(.01, H.filter('lowpass', 900, .7, bus));
-      [261.6, 329.6, 392, 523.3].forEach((f, i) => H.osc('sine', f * (1 + i * .001), radio));
+      const r = [261.6, 329.6, 392, 523.3].map((f, i) => H.osc('sine', f * (1 + i * .001), radio));
       H.clip('drive_rain', .35, true);
-      s = {};
+      s = { r };
     }
   });
 }

@@ -1,5 +1,6 @@
 // Are you human: a gentle check that keeps asking. The questions get softer and stranger. It never decides.
 // "having trouble?" leads to the witness; the audio challenge is only the radio; enough rounds and it lets you go.
+// The audio challenge plays once before it takes you to the radio; help answers once before it takes you to the witness.
 {
   let s = null;
   const ROUNDS = [
@@ -245,8 +246,14 @@ void main(){vec2 uv=gl_FragCoord.xy/R;float as=R.x/R.y;
         });
       };
       reload.onclick = () => { click(); deal(Math.random() < .3) };   // sometimes a new challenge is the same challenge
-      audio.onclick = () => { if (s) H.thud(1800, 1.2, .2); msg.textContent = 'Press play and listen carefully.'; H.after(900, () => go('radio')) };
-      const away = (el, to) => () => { el.style.color = '#d0342c'; click(); H.after(450, () => go(to)) };   // it answers before it lets you go
+      audio.onclick = () => {
+        if (!H.arm('audio')) {   // the challenge itself: static, and a voice reading something under it
+          msg.textContent = 'Type what you hear.'; if (s) H.thud(1800, 1.2, .2);
+          H.say(H.pick(['seven. four. the kitchen light is on.', 'she is not angry. she is waiting.', 'blue. coat. stairs. you.', 'one of these is your name', 'please stay on the line']), .2, .6, .5); return }
+        msg.textContent = 'Press play and listen carefully.'; H.after(900, () => go('radio')) };
+      const away = (el, to) => () => {
+        if (!H.arm('help')) { msg.textContent = H.pick(['Help is on its way.', 'Many people have trouble. You are not many people.', 'Take a breath. Then select the squares.', 'We can wait.']); $('.hv-help').textContent = 'still having trouble?'; click(); return }
+        el.style.color = '#d0342c'; click(); H.after(450, () => go(to)) };   // it answers before it lets you go
       help.onclick = away(help, 'witness'); $('.hv-help').onclick = away($('.hv-help'), 'witness');
       H.on(window, 'keydown', e => { if (e.key === 'Enter') (st.open ? btn : ck).onclick() });
       H.loop(() => bg?.draw({}));

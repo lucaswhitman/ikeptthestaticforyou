@@ -19,7 +19,12 @@
       drawHidden(); H.on(window, 'resize', drawHidden);
       const at = (px, py) => spots.find(o => o.to && Math.abs(px - o.cx) < o.w / 2 + 6 && Math.abs(py - o.cy) < 16);
       H.track(() => { stage.style.cursor = '' });
-      H.on(stage, 'pointerdown', e => { const o = at(e.clientX, e.clientY); if (o && !taken) { taken = o; H.blip(660, 1.5, .03); H.after(450, () => H.go(o.to)) } });   // the words catch fire a moment before they take you
+      // the first touch: the phrase catches the light and keeps it, and a moth comes down to sit on it. the second: the words catch fire and take you
+      let caught = null; const held = () => caught && H._arm?.k === caught.t && performance.now() - H._arm.t < 9000;
+      H.on(stage, 'pointerdown', e => { const o = at(e.clientX, e.clientY); if (!o) { H.disarm(); return } if (taken) return;
+        if (H.arm(o.t)) { taken = o; H.blip(660, 1.5, .03); return H.after(450, () => H.go(o.to)) }
+        caught = o; o.ck = 0; H.blip(523, 2.5, .02); H.blip(784, 2, .01, 'sine', H.bus, .2);
+        const m = moths.filter(m => !m.dead).sort((a, b) => Math.hypot(a.x - o.cx, a.y - o.cy) - Math.hypot(b.x - o.cx, b.y - o.cy))[0]; if (m) { moths.forEach(q => { if (q.land === o) q.land = null }); m.land = o; m.lx = (Math.random() - .5) * o.w * .7 } });
       H.loop((dt, now) => {
         const W = cv.w, Hh = cv.h, d = cv.dpr;
         const mv = Math.hypot(P.x - lx, P.y - ly); lx = P.x; ly = P.y;
@@ -36,6 +41,12 @@
         const fade = x.createRadialGradient(P.x * d, P.y * d, r * .3, P.x * d, P.y * d, r * 1.1);
         fade.addColorStop(0, 'rgba(3,2,1,0)'); fade.addColorStop(1, 'rgba(3,2,1,1)'); x.fillStyle = fade; x.fillRect(0, 0, W, Hh);
         x.restore();
+        if (caught && !held() && !taken) { moths.forEach(q => { if (q.land === caught) q.land = null }); caught = null }
+        if (caught && caught !== taken) {   // a caught phrase stays lit, out in the dark, wherever the lantern goes
+          caught.ck = Math.min(1, caught.ck + dt * 1.5); const c = caught.ck * (.75 + .25 * Math.sin(now * 3));
+          x.save(); x.font = `italic ${17 * d}px Georgia`; x.textAlign = 'center'; x.shadowColor = 'rgba(255,170,70,.9)'; x.shadowBlur = 16 * c * d;
+          x.fillStyle = `rgba(255,215,160,${.75 * c})`; x.fillText(caught.t, caught.cx * d, (caught.cy + 5) * d); x.restore();
+        }
         const o = taken || at(P.x, P.y); if (o !== warm) { if (o && !taken) H.blip(523 + Math.random() * 20, 1.4, .01); warm = o }
         if (!H.touch) stage.style.cursor = o ? 'pointer' : '';
         if (o) {   // a phrase that leads somewhere glows warmer under the lantern, as if the paper were singed
@@ -46,6 +57,11 @@
         x.fillStyle = 'rgba(255,230,180,.9)'; x.beginPath(); x.arc(P.x * d, P.y * d, 2.5 * d, 0, 7); x.fill();
         for (const m of moths) {
           if (m.dead) { if (m.y < innerHeight + 10) { m.y += 60 * dt; m.x += Math.sin(now * 3 + m.ph) * 20 * dt; x.fillStyle = 'rgba(80,60,40,.6)'; x.fillRect(m.x * d, m.y * d, 2 * d, 2 * d) } continue }
+          if (m.land) {   // settled on the words: wings slow, folding and opening
+            m.x += (m.land.cx + m.lx - m.x) * Math.min(1, dt * 2.5); m.y += (m.land.cy - 9 - m.y) * Math.min(1, dt * 2.5);
+            const fw = (1 + Math.abs(Math.sin(now * 2.2 + m.ph)) * 3.5) * d; x.fillStyle = 'rgba(240,225,190,.95)';
+            x.beginPath(); x.ellipse(m.x * d - fw * .6, m.y * d, fw + d, 2 * d, .5, 0, 7); x.ellipse(m.x * d + fw * .6, m.y * d, fw + d, 2 * d, -.5, 0, 7); x.fill(); continue;
+          }
           const dx = P.x - m.x, dy = P.y - m.y, dist = Math.hypot(dx, dy) + .01;
           const pull = scare > .4 ? -120 * scare : 40 + still * 25;
           m.vx += (dx / dist * pull + Math.sin(now * 4 + m.ph) * 90 + (dy / dist) * 50) * dt;

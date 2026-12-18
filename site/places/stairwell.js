@@ -1,6 +1,7 @@
 // The stairwell: concrete switchback stairs around a gap that has no bottom. Hold (or scroll, or arrow keys) to go down; scroll up to climb.
 // Every half-landing has a steel door, a stenciled floor number, and a wired-glass window. The numbers stop making sense.
 // The doors lead into the house. The window leads wherever its sky does. The gap leads to the well.
+// A door's first touch only clunks the push bar and lets the light out; a window's only warms. Touch again to go. Tap the air and you call down the shaft.
 {
   let s = null;
   const FRAG = `
@@ -176,12 +177,24 @@ void main(){
       H.track(() => { stage.style.cursor = '' });
       H.on(stage, 'pointerup', e => {
         if (performance.now() - pressAt > 280 || Math.hypot(e.clientX - px0, e.clientY - py0) > 12 || hv.fl) return;
-        const t = hit(e.clientX, e.clientY); if (!t) return;
-        hv.t = t; hv.key = t.k + t.j; hv.fl = .001; const j = t.j;
+        const t = hit(e.clientX, e.clientY);
+        if (!t) { st.open = null; H.disarm(); return call() }
+        if (t.k !== 'gap' && !H.arm(t.k + t.j)) {   // first touch: the push bar clunks and the door gives an inch; the window warms. it stays like that a while
+          st.open = { t, at: performance.now() };
+          if (t.k === 'door') { H.thud(600, .08, .3); H.thud(110, .6, .25) } else H.blip(1320, 2, .015);
+          return;
+        }
+        st.open = null; hv.t = t; hv.key = t.k + t.j; hv.fl = .001; const j = t.j;
         if (t.k === 'door') { H.thud(120, .5, .35); H.lose('door', 'a door on floor ' + label(j), 'stairwell'); return H.after(650, () => go(H.pick(DOORS.concat(['nowhere/floor-' + label(j).toLowerCase()]), H.rng(seed + j)))) }
         if (t.k === 'win') { const ph = ((hr / 24 + .25 + j * .37) % 1 + 1) % 1, q = Math.floor(ph * 4); H.blip(1320, 2, .02); return H.after(650, () => go(['orbit', 'sea', 'garden', 'sea'][q])) }
         H.lose('fell', 'you let go over the stairwell', 'stairwell'); H.thud(50, 1.6, .3); H.after(900, () => go('well'));   // the gap between the flights
       });
+      // call down the shaft: your voice goes down and down. sometimes, far below, something knocks back
+      const call = () => {
+        if (!s) return; const f = 380 + Math.random() * 120;
+        for (let i = 0; i < 6; i++) H.blip(f * (1 - i * .04), .5, .03 * Math.pow(.55, i), 'triangle', H.bus, i * .38);
+        if (Math.random() < .3) H.after(3200 + Math.random() * 2000, () => { [0, 1, 2].forEach(i => H.after(i * 260, () => H.thud(70, .25, .18))); if (Math.random() < .5) H.whisper('floor ' + label(Math.floor(st.d) + 9), 2500) });
+      };
       const hint = H.el('div', 'position:absolute;inset:auto 0 5vh 0;text-align:center;font:italic 12px Georgia;color:rgba(200,210,200,.0);transition:color 2s;pointer-events:none');
       hint.textContent = 'hold to go down'; H.after(2500, () => hint.style.color = 'rgba(200,210,200,.35)'); H.after(9000, () => hint.style.color = 'rgba(200,210,200,0)');
       let lastFloor = 0;
@@ -219,23 +232,26 @@ void main(){
         if (!hv.fl && key !== hv.key) { hv.key = key; hv.t = t; hv.a = 0; if (t) H.blip(t.k === 'gap' ? 220 : t.k === 'win' ? 1568 : 880, 1.2, .012) }
         if (!hv.fl) stage.style.cursor = t ? 'pointer' : '';
         hv.a = Math.min(1, hv.a + dt * 2.5); if (hv.fl) hv.fl += dt;
-        const L = hv.t, A = L ? hv.a * (1 + hv.fl * 5) : 0;
-        if (L) {
+        if (st.open && performance.now() - st.open.at > 9000) st.open = null;
+        const draw = (L, A, fl) => {
           ox.save(); ox.globalCompositeOperation = 'lighter';
           const quad = (pts, f) => { const q = pts.map(proj); if (q.some(v => v[2] < .3)) return; ox.beginPath(); q.forEach(([qx, qy], i) => ox[i ? 'lineTo' : 'moveTo'](qx * dd, qy * dd)); ox.closePath(); f() };
           if (L.k === 'door') {
             const y = L.y, v = seen([-2.3, y + 1, 0]) * .7 + .3;
-            quad([[-2.37, y + .01, -.48], [-2.37, y + .01, .48], [-2.37, y + 2.06, .48], [-2.37, y + 2.06, -.48]], () => { ox.shadowColor = `rgba(255,190,120,${Math.min(1, .6 * A * v)})`; ox.shadowBlur = 16 * dd; ox.strokeStyle = `rgba(255,214,160,${Math.min(.9, .28 * A * v)})`; ox.lineWidth = 1.5 * dd; ox.stroke(); if (hv.fl) { ox.fillStyle = `rgba(255,220,170,${Math.min(.85, hv.fl * 1.3)})`; ox.fill() } });
+            quad([[-2.37, y + .01, -.48], [-2.37, y + .01, .48], [-2.37, y + 2.06, .48], [-2.37, y + 2.06, -.48]], () => { ox.shadowColor = `rgba(255,190,120,${Math.min(1, .6 * A * v)})`; ox.shadowBlur = 16 * dd; ox.strokeStyle = `rgba(255,214,160,${Math.min(.9, .28 * A * v)})`; ox.lineWidth = 1.5 * dd; ox.stroke(); if (fl) { ox.fillStyle = `rgba(255,220,170,${Math.min(.85, fl * 1.3)})`; ox.fill() } });
             quad([[-2.37, y + .01, -.5], [-2.37, y + .01, .5], [-2.2, y + .01, .5], [-2.2, y + .01, -.5]], () => { ox.fillStyle = `rgba(255,200,130,${Math.min(.8, .3 * A * v)})`; ox.shadowColor = 'rgba(255,170,90,.9)'; ox.shadowBlur = 22 * dd; ox.fill() });   // the strip of light under it
           } else if (L.k === 'win') {
-            const y = L.y; quad([[-2.25, y + .9, 2.17], [-1.25, y + .9, 2.17], [-1.25, y + 2, 2.17], [-2.25, y + 2, 2.17]], () => { ox.fillStyle = `rgba(255,236,210,${Math.min(.9, .09 * A + hv.fl * 1.2)})`; ox.shadowColor = 'rgba(255,230,200,.5)'; ox.shadowBlur = 30 * dd; ox.fill() });
+            const y = L.y; quad([[-2.25, y + .9, 2.17], [-1.25, y + .9, 2.17], [-1.25, y + 2, 2.17], [-2.25, y + 2, 2.17]], () => { ox.fillStyle = `rgba(255,236,210,${Math.min(.9, .09 * A + fl * 1.2)})`; ox.shadowColor = 'rgba(255,230,200,.5)'; ox.shadowBlur = 30 * dd; ox.fill() });
           } else {
             const [gx, gy] = proj([0, 1.62 - st.d * 3 - 3.2, 0]), r = Math.min(W, Hh) * .22;
-            ox.globalCompositeOperation = 'source-over'; const gr = ox.createRadialGradient(gx * dd, gy * dd, 0, gx * dd, gy * dd, r * (1 + hv.fl * 6));
-            gr.addColorStop(0, `rgba(0,0,0,${Math.min(1, .35 * A)})`); gr.addColorStop(.6, `rgba(0,0,0,${Math.min(1, .12 * A + hv.fl * .8)})`); gr.addColorStop(1, `rgba(0,0,0,${Math.min(1, hv.fl * .9)})`); ox.fillStyle = gr; ox.fillRect(0, 0, W, Hh);   // it pulls a little dark up out of itself
+            ox.globalCompositeOperation = 'source-over'; const gr = ox.createRadialGradient(gx * dd, gy * dd, 0, gx * dd, gy * dd, r * (1 + fl * 6));
+            gr.addColorStop(0, `rgba(0,0,0,${Math.min(1, .35 * A)})`); gr.addColorStop(.6, `rgba(0,0,0,${Math.min(1, .12 * A + fl * .8)})`); gr.addColorStop(1, `rgba(0,0,0,${Math.min(1, fl * .9)})`); ox.fillStyle = gr; ox.fillRect(0, 0, W, Hh);   // it pulls a little dark up out of itself
           }
           ox.restore();
-        }
+        };
+        const L = hv.t, A = L ? hv.a * (1 + hv.fl * 5) : 0;
+        if (L) draw(L, A, hv.fl);
+        if (st.open && !hv.fl) draw(st.open.t, 1.6 + .2 * Math.sin(performance.now() / 300), .13 + .03 * Math.sin(performance.now() / 170));   // left ajar: light leaking round it, breathing
         if (s) s.wind.gain.setTargetAtTime(.02 + Math.min(.05, st.d * .003) + (L?.k === 'gap' ? .03 * A : 0), H.ac.currentTime, .5);
       });
     },

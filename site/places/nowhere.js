@@ -53,8 +53,11 @@ void main(){
         const dx = .08 + r() * .84, dy = .1 + r() * .8, q = r();
         const out = i === 0;   // every nowhere has one way out: it glows steadily while the others flicker
         const to = depth >= 5 ? (r() < .5 ? 'under' : 'well') : out ? H.fresh(REAL.concat(DEEP), r) : q < home * .55 ? H.fresh(DEEP, r) : q < home ? H.fresh(REAL, r) : q < .3 && depth > 1 ? segs.slice(0, -1).join('/') + '/' + H.word(r) : path + '/' + H.word(r);
-        const d = { x: dx, y: dy, h: 0, on: false, out }; doors.push(d);
-        H.door(dx - .04, dy - .05, .08, .1, to, { hover: v => { d.on = v }, go: () => { d.on = true; d.h = 2.2 }, tone: 200 + r() * 600, cursor: 'pointer' });   // taken: it flares before the dark
+        const d = { x: dx, y: dy, h: 0, on: false, out, k: 'door' + i }; doors.push(d);
+        // touched once it opens a crack, and what is behind it shows faintly; touched again it flares and takes you
+        d.lab = H.el('div', `left:${dx * 100}%;top:${(dy + .065) * 100}%;right:auto;bottom:auto;transform:translateX(-50%);font:italic 13px Georgia;color:#fff;mix-blend-mode:difference;opacity:0;transition:opacity 1.4s;pointer-events:none;white-space:nowrap`);
+        d.lab.textContent = H.NAMES[to] ?? to.split('/').pop().replace(/-/g, ' ');
+        H.door(dx - .04, dy - .05, .08, .1, null, { hover: v => { d.on = v }, go: () => { if (H.arm(d.k)) { d.on = true; d.h = 2.2; H.go(to) } else { d.ajar = 1; d.lab.style.opacity = .55; H.thud(160 + r() * 120, .9, .25); H.blip(90, 3, .03) } }, tone: 200 + r() * 600, cursor: 'pointer' });
       }
       while (doors.length < 3) doors.push({ x: -9, y: -9, h: 0, pad: 1 });
       if (r() < .55) {
@@ -71,10 +74,16 @@ void main(){
           e.style.opacity = 0; e.style.pointerEvents = 'none';
         });
       }
+      // touch the empty air and a word is left there, drifting up; it closes any door you had opened
+      H.on(stage, 'click', e => { H.disarm(); const w = H.el('div', `left:${e.clientX}px;top:${e.clientY}px;right:auto;bottom:auto;transform:translate(-50%,-50%);font:italic 14px Georgia;color:#fff;mix-blend-mode:difference;pointer-events:none;transition:transform 7s ease-out,opacity 7s,filter 7s;white-space:nowrap`);
+        w.textContent = Math.random() < .15 ? name : Math.random() < .1 ? 'you' : H.word(); H.blip(300 + Math.random() * 900, 2, .015);
+        requestAnimationFrame(() => requestAnimationFrame(() => { w.style.transform = `translate(-50%,-${120 + Math.random() * 160}px)`; w.style.opacity = 0; w.style.filter = 'blur(4px)' })); H.after(7200, () => w.remove()) });
+      const ajar = d => d.ajar && H._arm?.k === d.k && performance.now() - H._arm.t < 9000;
       H.loop(dt => {
         for (const d of doors) {   // doors breathe faintly, and stir as you draw near
           const near = Math.max(0, 1 - Math.hypot(P.nx - d.x, (P.ny - d.y) * innerHeight / innerWidth) / .25);
-          const want = d.on ? 1 : Math.max(near * .6, d.out ? .32 : .1 + .1 * Math.sin(performance.now() / 700 + d.x * 9) * (Math.random() < .1 ? 0 : 1));
+          if (d.ajar && !ajar(d)) { d.ajar = 0; d.lab.style.opacity = 0 }
+          const want = d.ajar ? 1.5 + .3 * Math.sin(performance.now() / 300) : d.on ? 1 : Math.max(near * .6, d.out ? .32 : .1 + .1 * Math.sin(performance.now() / 700 + d.x * 9) * (Math.random() < .1 ? 0 : 1));
           d.h += (want - d.h) * Math.min(1, dt * 3);
         }
         const Q = i => [doors[i].x, 1 - doors[i].y, doors[i].h];

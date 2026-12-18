@@ -120,7 +120,9 @@ void main(){
       const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
       // every pane leads somewhere its color remembers; the rose leads to the eye
       const GLASS = [[[.1, .2, .9], ['sea', 'pool', 'snow']], [[.85, .08, .12], ['fever', 'sigil']], [[1, .72, .15], ['garden', 'orrery']], [[.1, .6, .3], ['garden', 'moths']], [[.6, .15, .7], ['aurora', 'orbit']]];
-      let pick = null, fl = 0, hv = false, hva = 0, hvT = 0;
+      let pick = null, fl = 0, hv = false, hva = 0, hvT = 0, held = 0;
+      // first touch on glass: the nave floods with that pane's colour and the glass keeps blazing; touch glass again to go where that colour leads (panes are mosaics, so keyed on glass not colour)
+      const flood = H.el('div', 'pointer-events:none;mix-blend-mode:screen;opacity:0;transition:opacity 1.2s,background 1.2s');
       H.track(() => { stage.style.cursor = '' });
       H.on(stage, 'pointerdown', e => { pick = [e.clientX / innerWidth, 1 - e.clientY / innerHeight] });
       H.loop(dt => {
@@ -143,17 +145,21 @@ void main(){
           gl.readPixels(px[0], px[1], 9, 9, gl.RGBA, gl.UNSIGNED_BYTE, all); gl.disable(gl.SCISSOR_TEST);
           let b = all.subarray(160, 164); for (let i = 0; i < 324; i += 4) if (all[i] > b[0]) b = all.subarray(i, i + 4);
           const kind = Math.round(b[0] / 255 * 4), rgb = [b[1] / 255, b[2] / 255, b[3] / 255];
-          return kind && { kind, near: GLASS.reduce((a, q) => { const d = Math.hypot(...q[0].map((v, i) => v / Math.max(...q[0]) - rgb[i])); return d < a[0] ? [d, q[1]] : a }, [9, null])[1] };
+          const [, near, gi] = GLASS.reduce((a, q, j) => { const d = Math.hypot(...q[0].map((v, i) => v / Math.max(...q[0]) - rgb[i])); return d < a[0] ? [d, q[1], j] : a }, [9, null, 0]);
+          return kind && { kind, near, gi };
         };
         if (g && pick && !fl) {
           const h = pickAt(pick);
-          if (h) { fl = .01; if (s) H.blip(784, 2.5, .03); H.after(1400, () => go(h.kind === 2 ? 'oracle' : H.fresh(h.near))) }
+          if (h && H.arm(h.kind === 2 ? 'rose' : 'glass')) { held = 0; flood.style.opacity = 0; fl = .01; if (s) H.blip(784, 2.5, .03); H.after(1400, () => go(h.kind === 2 ? 'oracle' : H.fresh(h.near))) }
+          else if (h) { const c = h.kind === 2 ? [1, .85, .4] : GLASS[h.gi][0]; held = 1; flood.style.background = `radial-gradient(ellipse at 50% 30%,rgba(${c.map(v => v * 255 | 0)},.55),rgba(${c.map(v => v * 160 | 0)},.25) 70%)`; flood.style.opacity = 1; if (s) [0, 7, 12].forEach((n, i) => H.blip(392 * Math.pow(2, n / 12), 3, .014, 'sine', H.bus, i * .18)) }
+          else if (s) { const f = CH[s.k][Math.random() * 4 | 0] * (Math.random() < .5 ? 2 : 4); H.blip(f, 2.4, .02); H.blip(f * 1.005, 2.4, .012) }   // stone: it sings back one note of the chord
           pick = null;
         }
         // a hand over the glass: every pane in the nave warms a little, and a far bell of a note answers
         if (g && !H.touch && !fl && (hvT -= dt) <= 0) { hvT = .15; const on = !!pickAt([P.nx, 1 - P.ny]); if (on && !hv && s) H.blip(1175, 1.6, .012); hv = on; stage.style.cursor = on ? 'pointer' : '' }
         hva = H.clamp(hva + (hv && !fl ? dt * 2 : -dt * 2), 0, 1);
-        g?.draw({ ...U, PK: 0, FL: fl || hva * .18 });
+        if (held && (held = Math.max(0, held - dt / 9)) < .3) flood.style.opacity = held / .3;
+        g?.draw({ ...U, PK: 0, FL: fl || Math.max(hva * .18, held * .7) });
         if (s) s.out.gain.setTargetAtTime(.5 + glow * .5, H.ac.currentTime, 1);
       });
     },
@@ -168,8 +174,8 @@ void main(){
         return o;
       });
       let k = 0;
-      H.every(9000, () => { k = (k + 1) % CH.length; voices.forEach((o, i) => o.frequency.setTargetAtTime(CH[k][i], H.ac.currentTime + i * .4, 1.5)) });
-      s = { out };
+      H.every(9000, () => { k = s.k = (k + 1) % CH.length; voices.forEach((o, i) => o.frequency.setTargetAtTime(CH[k][i], H.ac.currentTime + i * .4, 1.5)) });
+      s = { out, k: 0 };
     }
   });
 }

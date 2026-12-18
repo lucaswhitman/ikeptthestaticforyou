@@ -120,7 +120,7 @@ void main(){
       // the farmhouse and the figure at the trees: places in screen terms, being so far away
       const house = () => { const hs = Hh * .05 * (1 + Math.min(Z0, 40) * .006); return { x: W * (SX > 0 ? (W < 600 ? .16 : .2) : (W < 600 ? .84 : .8)), y: HZp() + hs * .12, s: hs } };
       const fig = () => ({ x: W * (SX > 0 ? .42 : .58), y: HZp() + 1, s: Hh * .02 });
-      let hot = null, warm = null, hov = { house: 0, fig: 0, path: 0 };
+      let hot = null, warm = null, hov = { house: 0, fig: 0, path: 0 }; const open = { house: 0, fig: 0 };
       const target = (px, py) => {
         const h = house(); if (Math.abs(px - h.x) < h.s * 1.3 && py > h.y - h.s * 1.4 && py < h.y + h.s * .3) return 'house';
         const f = fig(); if (Math.hypot(px - f.x, py - f.y + f.s) < 26) return 'fig';
@@ -129,7 +129,13 @@ void main(){
       };
       H.track(() => { stage.style.cursor = '' });
       H.on(stage, 'pointerdown', e => {
-        const tg = target(e.clientX, e.clientY); if (!tg || gone) return;
+        const tg = target(e.clientX, e.clientY); if (gone) return;
+        if (!tg) { H.disarm(); open.house = open.fig = 0; return }
+        if (tg !== 'path' && !H.arm(tg)) {   // the first time, they only answer: a light goes on in the house, or the one at the trees lifts its hand
+          open.house = open.fig = 0; open[tg] = 9;
+          if (tg === 'house') { H.thud(1800, .05, .04); H.blip(392, 2.5, .015) } else { H.blip(41, 3, .05, 'triangle'); H.whisper('it saw you', 2500) }
+          return;
+        }
         gone = tg; flare = 1; hov[tg] = 2;
         if (tg === 'house') { H.blip(523, 2, .03); H.blip(659, 2, .02, 'sine', H.bus, .15); H.after(1100, () => H.go(H.fresh(['kitchen', 'attic', 'dollhouse']))) }
         if (tg === 'fig') { H.blip(55, 3, .06, 'triangle'); H.lose('wheat', 'someone standing at the edge of the trees'); H.after(1400, () => H.go(H.fresh(['nowhere/treeline', 'under', 'lost', 'stairwell', 'well']))) }
@@ -150,7 +156,8 @@ void main(){
         if (!onIt) sc.away += dt; else { if (sc.away > 2.5) step(); sc.away = 0 }
         if (walk > .5 && t - lastStep > 6) { lastStep = t; step() }
         sc.wz = Math.max(sc.wz, Z0 + 2.4); sc.lean = Math.max(0, sc.lean - dt * 1.5);
-        for (const k in hov) hov[k] += ((hot === k ? 1 : gone === k ? 2 : 0) - hov[k]) * Math.min(1, dt * 4);
+        for (const k in open) open[k] = Math.max(0, open[k] - dt);
+        for (const k in hov) hov[k] += ((gone === k ? 2 : hot === k || open[k] > 0 ? 1 : 0) - hov[k]) * Math.min(1, dt * 4);
         if (hot !== warm) { if (hot && s) H.blip(hot === 'fig' ? 82 : hot === 'house' ? 784 : 1175, 1.4, hot === 'fig' ? .03 : .012, hot === 'fig' ? 'triangle' : 'sine'); warm = hot }
         if (!H.touch) stage.style.cursor = hot ? 'pointer' : '';
         flare = Math.max(0, flare - dt * .7);
@@ -167,12 +174,14 @@ void main(){
           x.fillRect(X - u * .6, Y - u * 1.05, u * .1, u * .3);
           x.beginPath(); x.moveTo(X + u * .4, Y); x.lineTo(X + u * .4, Y - u * .38); x.lineTo(X + u * 1.25, Y - u * .38); x.lineTo(X + u * 1.25, Y); x.fill();   // the low barn
           x.beginPath(); x.moveTo(X + u * 1.4, Y); x.lineTo(X + u * 1.4, Y - u * .85); x.arc(X + u * 1.55, Y - u * .85, u * .15, Math.PI, 0); x.lineTo(X + u * 1.7, Y); x.fill();   // the silo
-          x.fillStyle = `rgba(255,${150 + hov.house * 60 | 0},${50 + hov.house * 80 | 0},${Math.min(1, wl + .2)})`; x.fillRect(X - u * .45, Y - u * .5, u * .2, u * .2); x.fillStyle = `rgba(160,110,80,${.3 + hov.house * .5})`; x.fillRect(X - u * .05, Y - u * .5, u * .2, u * .2);
+          x.fillStyle = `rgba(255,${150 + hov.house * 60 | 0},${50 + hov.house * 80 | 0},${Math.min(1, wl + .2)})`; x.fillRect(X - u * .45, Y - u * .5, u * .2, u * .2); x.fillStyle = open.house > 0 ? `rgba(255,${200 + Math.random() * 20 | 0},140,${Math.min(1, (9 - open.house) * 3)})` : `rgba(160,110,80,${.3 + hov.house * .5})`; x.fillRect(X - u * .05, Y - u * .5, u * .2, u * .2);
+          if (open.house > 0) { const k = (t * .33) % 1; x.save(); x.beginPath(); x.rect(X - u * .45, Y - u * .5, u * .6, u * .2); x.clip(); x.fillStyle = 'rgba(30,14,10,.9)'; const sx = X - u * (.55 - k * .8); x.fillRect(sx - u * .035, Y - u * .42, u * .07, u * .14); x.beginPath(); x.arc(sx, Y - u * .45, u * .03, 0, 7); x.fill(); x.restore() }   // someone crosses the lit room, and crosses back
         }
         // something at the edge of the trees. it was there before you came.
         { const f = fig(), X = f.x * d, Y = f.y * d, u = f.s * d, a = .55 + hov.fig * .4;
           x.fillStyle = NI ? `rgba(4,6,12,${a})` : `rgba(40,26,30,${a * .8})`;
           x.beginPath(); x.arc(X, Y - u * 1.85, u * .16, 0, 7); x.moveTo(X - u * .2, Y); x.lineTo(X - u * .22, Y - u * 1.5); x.quadraticCurveTo(X, Y - u * 1.75, X + u * .22, Y - u * 1.5); x.lineTo(X + u * .2, Y); x.fill();
+          if (open.fig > 0) { const a = Math.min(1, (9 - open.fig) / 1.5); x.strokeStyle = x.fillStyle; x.lineWidth = Math.max(1, u * .09); x.lineCap = 'round'; x.beginPath(); x.moveTo(X + u * .18, Y - u * 1.42); x.lineTo(X + u * (.25 + .1 * a), Y - u * (.9 + 1.25 * a)); x.stroke() }   // one arm, lifted, very slowly
           if (hov.fig > .05) { x.fillStyle = `rgba(255,240,220,${hov.fig * .6})`; x.fillRect(X - u * .08, Y - u * 1.9, u * .04, u * .035); x.fillRect(X + u * .04, Y - u * 1.9, u * .04, u * .035) }   // it was facing you
         }
         // the power line, walking off to the house

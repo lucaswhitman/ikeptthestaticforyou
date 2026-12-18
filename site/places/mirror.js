@@ -19,7 +19,7 @@
       const refl = H.touch ? H.el('div', 'position:absolute;left:0;right:0;top:44px;text-align:center;font:13px Georgia;letter-spacing:.08em;color:#2c2c2e;transform:scaleX(-1);white-space:nowrap;overflow:hidden;pointer-events:none', root) : null;
       if (refl) H.every(220, () => { refl.textContent = document.title });
       const marq = 'you are looking in the wrong place \u00b7 ';
-      let typed = '', mi = 0, quiet = 0, gx = innerWidth - P.x, gy = P.y, blink = 0, caught = false;
+      let held = 0, typed = '', mi = 0, quiet = 0, gx = innerWidth - P.x, gy = P.y, blink = 0, caught = false;
       H.every(220, () => { if (typed || quiet > Date.now()) return; mi = (mi + 1) % marq.length; document.title = marq.slice(mi) + marq.slice(0, mi) });
       H.every(110, () => {   // the tab icon watches the cursor
         blink = Math.random() < .03 ? 3 : Math.max(0, blink - 1);
@@ -45,15 +45,18 @@
         document.title = typed ? '\u203a ' + [...typed].reverse().join('') : ' ';
       });
       H.on(stage, 'pointerdown', e => {
-        if (!caught && Math.hypot(e.clientX - gx, e.clientY - gy) < 22) {
+        if (!caught && Math.hypot(e.clientX - gx, e.clientY - gy) < (held > performance.now() ? 40 : 22)) {
+          if (!H.arm('ghost')) { held = performance.now() + 9000; H.blip(2400, .8, .03); H.blip(1200, 2, .02, 'sine', H.bus, .1); H.whisper(H.pick(['it stopped', 'it is looking at you', 'don\u2019t move']), 3500); return }   // first touch: it stops copying you, and turns around
           caught = true; ghost.style.transition = 'opacity 1.2s,filter 1.2s'; ghost.style.filter = 'drop-shadow(0 0 10px #fff) drop-shadow(0 0 30px #aac) brightness(2)'; H.blip(2400, 2, .04); H.lose('caught', 'you caught yourself, once', 'mirror'); H.whisper('oh. it\u2019s you.', 4000); H.after(1200, () => H.go(H.fresh(['lost', 'witness', 'letters'])));
         }
       });
+      H.on(stage, 'pointerdown', () => { if (held && Math.hypot(P.x - gx, P.y - gy) > 40) { held = 0; H.disarm() } });   // touch anywhere else and it goes back to copying you
       H.loop(dt => {
-        gx += (innerWidth - P.x - gx) * Math.min(1, dt * 3.5); gy += (P.y - gy) * Math.min(1, dt * 3.5);
+        const still = held > performance.now();
+        if (!still) { gx += (innerWidth - P.x - gx) * Math.min(1, dt * 3.5); gy += (P.y - gy) * Math.min(1, dt * 3.5) }
         const nr = Math.hypot(P.x - gx, P.y - gy), hot = nr < 22;   // close, it starts to tremble, as if it could feel you too
-        ghost.style.transform = `translate(${gx + (nr < 80 ? (Math.random() - .5) * (80 - nr) / 25 : 0)}px,${gy}px) scaleX(-1)${caught ? ' scale(1.6)' : ''}`;
-        if (!caught) { ghost.style.opacity = hot ? 1 : .8; ghost.style.filter = hot ? 'drop-shadow(0 0 6px rgba(220,220,255,.7))' : ''; stage.style.cursor = hot ? 'pointer' : '' }
+        ghost.style.transform = `translate(${gx + (nr < 80 ? (Math.random() - .5) * (80 - nr) / 25 : 0)}px,${gy}px) ${still && !caught ? '' : 'scaleX(-1)'}${caught ? ' scale(1.6)' : ''}`;
+        if (!caught) { ghost.style.opacity = hot || still ? 1 : .8; ghost.style.filter = still ? `drop-shadow(0 0 ${8 + 5 * Math.sin(performance.now() / 250)}px rgba(220,220,255,.9))` : hot ? 'drop-shadow(0 0 6px rgba(220,220,255,.7))' : ''; stage.style.cursor = hot || (still && nr < 40) ? 'pointer' : '' }
         if (s) { const near = Math.max(0, 1 - Math.hypot(P.x - gx, P.y - gy) / 200); s.whine.gain.setTargetAtTime(near * near * .02, H.ac.currentTime, .1) }
       });
     },

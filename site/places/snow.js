@@ -41,7 +41,8 @@ void main(){
       H.track(() => { stage.style.cursor = '' });
       H.on(stage, 'pointermove', e => { stage.style.cursor = !leaving && under(e.clientX, e.clientY) ? 'pointer' : '' });
       H.on(stage, 'pointerdown', e => {
-        const w = !leaving && under(e.clientX, e.clientY); if (!w) return;
+        const w = !leaving && under(e.clientX, e.clientY); if (!w) { H.disarm(); return }
+        if (DC[w.t] && !H.arm('w' + (w.k ??= Math.random()))) { fl.concat(set).forEach(o => { o.held = 0 }); w.held = t + 9; H.blip(784, 2.5, .03); H.blip(1175, 3, .015, 'sine', H.bus, .25); H.whisper(H.NAMES[w.t] || w.t, 4000); return }   // first touch: it stops in the air, warms, and whispers where it goes
         if (DC[w.t]) { leaving = w; w.flare = 0; w.vy = 0; H.blip(1046, 2.5, .035); H.blip(1568, 2.5, .02, 'sine', H.bus, .1); return H.after(650, () => H.go(w.t)) }   // the word holds still and burns before it opens
         H.lose('word', w.t, 'snow'); w.dead = 1; H.blip(1568, 1.5, .03);
       });
@@ -49,7 +50,7 @@ void main(){
         x.font = `italic ${w.s}px Georgia`;
         const c = DC[w.t];
         if (c) {   // a door: tinted, breathing, brighter when you come close
-          const near = Math.max(0, 1 - Math.hypot(w.x - P.x * cv.dpr, w.y - P.y * cv.dpr) / (120 * cv.dpr)) + (w.flare ?? 0);
+          const near = Math.max(0, 1 - Math.hypot(w.x - P.x * cv.dpr, w.y - P.y * cv.dpr) / (120 * cv.dpr)) + (w.flare ?? 0) + (w.held > t ? 1.2 + .5 * Math.sin(t * 4) : 0);
           x.shadowColor = `rgba(${c},${.8 * a})`; x.shadowBlur = (8 + 6 * Math.sin(t * 2 + w.x) + near * 14) * cv.dpr;
           if (w.flare != null) { w.flare += 1 / 30; for (let k = 0; k < 3; k++) x.fillText(w.t, w.x, w.y) }   // layered, it blazes
           x.fillStyle = `rgba(${c},${a * (.75 + near * .25)})`; x.fillText(w.t, w.x, w.y); x.shadowBlur = 0;
@@ -83,7 +84,7 @@ void main(){
           draw(w, (w.a ?? 1) * w.vis);
         }
         for (let i = fl.length - 1; i >= 0; i--) {
-          const f = fl[i]; f.y += f.vy * dt * (P.down ? 2.5 : 1); f.x += Math.sin(t + f.ph) * 12 * d * dt;
+          const f = fl[i]; if (!(f.held > t)) { f.y += f.vy * dt * (P.down ? 2.5 : 1); f.x += Math.sin(t + f.ph) * 12 * d * dt }
           if (!DC[f.t] && Math.hypot(f.x - P.x * d, f.y - P.y * d) < 70 * d) { f.a -= dt * 2.2; if (f.a <= 0) { fl.splice(i, 1); if (Math.random() < .3) H.blip(2093 + Math.random() * 400, .4, .01); continue } }
           const col = H.clamp(f.x / W * COLS | 0, 0, COLS - 1), ground = Hh - hm[col];
           if (f.y >= ground) {

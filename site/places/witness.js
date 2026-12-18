@@ -72,6 +72,11 @@ void main(){
       H.on(stage, 'mousemove', e => { const st = near(e.clientX, e.clientY); stars.forEach(o => o.hov = o === st); stage.style.cursor = st ? 'pointer' : '' });
       H.on(stage, 'pointerdown', e => {
         const st = !leaving && near(e.clientX, e.clientY); if (!st) return next();
+        if (!H.arm('star' + stars.indexOf(st))) {   // first touch: it says that one again, and the star stays lit; touch it again to go
+          stars.forEach(o => o.lit = o === st); if (typing) line.textContent = typing;
+          typing = st.fact; ch = 0; line = H.el('div', 'color:#fff', text); while (text.children.length > 5) text.firstChild.remove();
+          if (s) H.blip(1175, 1.4, .02); return;
+        }
         leaving = st; st.flare = 0;
         text.innerHTML = ''; const l = H.el('div', 'opacity:1', text); l.textContent = st.fact;
         if (s) [0, 7, 12].forEach((n, k) => H.blip(784 * Math.pow(2, n / 12), 1.8, .03, 'sine', H.bus, k * .12));
@@ -99,7 +104,7 @@ void main(){
         for (const st of stars) {
           st.b = Math.min(1, st.b + dt * .8);
           if (st.flare != null) st.flare += dt;
-          const r = (1.2 + Math.sin(now * 2 + st.x * 30) * .4) * d * st.b * (st.hov ? 1.7 : 1) * (1 + (st.flare || 0) * 4);
+          const r = (1.2 + Math.sin(now * 2 + st.x * 30) * .4) * d * st.b * (st.hov ? 1.7 : 1) * (st.lit ? 1.8 : 1) * (1 + (st.flare || 0) * 4);
           const sx = st.x * W, sy = st.y * Hh, hg = x.createRadialGradient(sx, sy, 0, sx, sy, r * 14);
           hg.addColorStop(0, `rgba(235,240,255,${.9 * st.b})`); hg.addColorStop(.12, `rgba(190,205,255,${.35 * st.b})`); hg.addColorStop(1, 'rgba(120,140,255,0)');
           x.fillStyle = hg; x.beginPath(); x.arc(sx, sy, r * 14, 0, 7); x.fill();

@@ -78,7 +78,7 @@ void main(){
       deep.textContent = 'it is so quiet down here';
       const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
       const lightAt = () => { const k = 1.5 / st.L[2]; return [innerWidth / 2 + st.L[0] * k * innerHeight, innerHeight / 2 - (st.L[1] - st.cam) * k * innerHeight] };
-      let drag = null, hov = 0, sh = 0, took = null;
+      let drag = null, hov = 0, sh = 0, took = null, lz = 38; const op = { light: 0, sun: 0 };
       // the small light and the low sun both know when a hand is near
       const onLight = (ex, ey) => { const [lx, ly] = lightAt(); return st.cam > 0 && Math.hypot(ex - lx, ey - ly) < 28 };
       const onSun = (ex, ey) => st.cam > 0 && Math.hypot(ex - (innerWidth / 2 + .45 * innerHeight), ey - innerHeight * .41) < 45;
@@ -86,9 +86,12 @@ void main(){
       H.track(() => { stage.style.cursor = '' });
       H.on(stage, 'pointerdown', e => {
         if (took) return;
+        // first touch: the light swims toward you, or the sun leans down and the water goes gold. touch it again to take it
+        if (onLight(e.clientX, e.clientY) && !H.arm('light')) { op.light = 9; op.sun = 0; H.blip(1175, 2, .03); H.blip(1568, 3, .015, 'sine', H.bus, .4); H.whisper('it is coming closer', 3500); return }
+        if (onSun(e.clientX, e.clientY) && !H.arm('sun')) { op.sun = 9; op.light = 0; H.blip(196, 5, .04, 'triangle'); H.blip(294, 5, .02, 'triangle', H.bus, .3); H.whisper('it is warm', 3500); return }
         if (onLight(e.clientX, e.clientY)) { H.mem.seed = 1; H.mem.lightTaken = 1; H.lose('light', 'a small light you pulled out of the sea', 'sea'); return take('garden', 'light') }
         if (onSun(e.clientX, e.clientY)) { H.lose('sun', 'you touched the sun as it set', 'sea'); return take('orrery', 'sun') }   // the sun is a planet in a bigger machine
-        drag = { y: e.clientY, c: st.tc }; stage.style.cursor = 'grabbing';
+        H.disarm(); op.light = op.sun = 0; drag = { y: e.clientY, c: st.tc }; stage.style.cursor = 'grabbing';
       });
       H.on(window, 'pointermove', e => { if (drag) st.tc = H.clamp(drag.c - (e.clientY - drag.y) * .04, -34, 6); else if (!took) stage.style.cursor = onLight(e.clientX, e.clientY) || onSun(e.clientX, e.clientY) ? 'pointer' : '' });
       H.on(window, 'pointerup', () => { drag = null; stage.style.cursor = '' });
@@ -97,12 +100,13 @@ void main(){
       H.loop((dt, now) => {
         st.cam += (st.tc - st.cam) * Math.min(1, dt * 1.2);
         st.wind += ((.35 + P.nx * 1.1) - st.wind) * dt * .3;
-        st.L = [Math.sin(now * .07) * 4, .1 + Math.sin(now * 1.3) * .08 * st.wind, 38];
+        op.light = Math.max(0, op.light - dt); op.sun = Math.max(0, op.sun - dt); lz += ((op.light || took === 'light' ? 16 : 38) - lz) * Math.min(1, dt * .6);
+        st.L = [Math.sin(now * .07) * 4 * lz / 38, .1 + Math.sin(now * 1.3) * .08 * st.wind, lz];
         deep.style.color = st.cam < -12 ? 'rgba(160,220,220,.4)' : 'rgba(160,220,220,0)';
         if (st.cam < -32) { H.lose('sank', 'you sank all the way down', 'sea'); go('lost') }   // things that sink end up somewhere
         const [lx, ly] = lightAt(), near = (px, py, r) => H.clamp(1 - (Math.hypot(P.x - px, P.y - py) - r) / 140, 0, 1);
-        hov += ((took === 'light' ? 8 : st.cam > 0 ? near(lx, ly, 20) : 0) - hov) * Math.min(1, dt * (took ? 2 : 4));
-        sh += ((took === 'sun' ? 6 : st.cam > 0 ? near(innerWidth / 2 + .45 * innerHeight, innerHeight * .41, 40) : 0) - sh) * Math.min(1, dt * (took ? 2 : 4));
+        hov += ((took === 'light' ? 8 : op.light ? 2.2 + Math.sin(now * 3) * .6 : st.cam > 0 ? near(lx, ly, 20) : 0) - hov) * Math.min(1, dt * (took ? 2 : 4));
+        sh += ((took === 'sun' ? 6 : op.sun ? 1.3 + Math.sin(now * 1.5) * .3 : st.cam > 0 ? near(innerWidth / 2 + .45 * innerHeight, innerHeight * .41, 40) : 0) - sh) * Math.min(1, dt * (took ? 2 : 4));
         g?.draw({ CAM: st.cam, WIND: st.wind, L: st.L, HOV: hov, SH: sh });
         if (s) {
           const t = H.ac.currentTime, under = st.cam < 0;

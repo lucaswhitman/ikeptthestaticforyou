@@ -129,6 +129,7 @@ void main(){
       H.on(stage, 'pointerdown', e => {
         if (gone) return;
         if (onWord(e.clientX, e.clientY)) { gone = true; flare = 1; word.age = 99; H.blip(392, 2.5, .04); H.blip(587, 2.5, .03, 'sine', H.bus, .08); H.thud(900, 1.2, .15); H.lose('starlings', `a word the starlings made: ${word.txt}`); return H.after(900, () => H.go(word.to)) }
+        if (onStray(e.clientX, e.clientY) && !H.arm('stray')) { stray.wait = 9; H.blip(2900, .4, .03); H.blip(3500, .3, .02, 'sine', H.bus, .15); H.whisper('it waits for you', 2500); return }   // first touch: it stops in the air and circles, waiting
         if (onStray(e.clientX, e.clientY)) { gone = true; stray.go = 1; flare = .6; H.blip(2600, .5, .03); H.blip(3300, .4, .02, 'sine', H.bus, .12); return H.after(1300, () => H.go(H.fresh(['aurora', 'orbit', 'sea', 'platform', 'lighthouse', 'drive']))) }
         falcon = 1; if (s) { H.thud(700, 1.1, .18); H.thud(1800, .7, .08) }
       });
@@ -192,9 +193,10 @@ void main(){
         strayT -= dt; if (!stray && strayT < 0 && settle < 0) { const l = Math.random() < .5; stray = { x: l ? -20 : W + 20, y: Hh * (.12 + Math.random() * .3), vx: (l ? 1 : -1) * 48 * S, ph: Math.random() * 6, go: 0, glow: 0 } }
         if (stray) {
           const hv = onStray(P.x, P.y) && !H.touch;
-          stray.glow += ((hv || stray.go ? 1 : .25) - stray.glow) * Math.min(1, dt * 3);
+          stray.wait = Math.max(0, (stray.wait || 0) - dt); const wt = stray.wait > 0 && !stray.go;
+          stray.glow += ((hv || stray.go || wt ? 1 : .25) - stray.glow) * Math.min(1, dt * 3);
           if (stray.go) { stray.vx *= 1 + dt * 1.5; stray.y -= 40 * dt }
-          stray.x += stray.vx * dt * (hv ? .25 : 1); stray.y += Math.sin(t * 1.3 + stray.ph) * 12 * dt;
+          stray.x += stray.vx * dt * (wt ? 0 : hv ? .25 : 1) + (wt ? Math.cos(t * 2.4) * 30 * dt : 0); stray.y += Math.sin(t * 1.3 + stray.ph) * 12 * dt + (wt ? Math.sin(t * 2.4) * 14 * dt : 0);
           if (stray.x < -40 || stray.x > W + 40) { if (!stray.go) { stray = null; strayT = 25 + Math.random() * 30 } }
         }
         const hot = onWord(P.x, P.y) ? 'word' : onStray(P.x, P.y) ? 'stray' : null;

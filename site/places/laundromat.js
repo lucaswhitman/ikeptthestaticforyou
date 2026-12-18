@@ -1,12 +1,13 @@
 // The laundromat: noon light through the front windows, a wall of machines, every drum turning at its own speed.
 // Stay, and they slowly fall into step until they are one machine (hold to hurry it). One dryer holds clothes you remember.
 // At night: buzzing tubes, black glass, and someone's shadow on the floor by the bench with no one there to cast it.
-// Exits: the remembered dryer, the bulletin board, the front door, and the moment they all turn as one.
+// Exits: the remembered dryer, the bulletin board, the front door, and the moment they all turn as one. Each answers the first touch; the second goes.
+// Any other machine takes a coin: it lurches into a spin and you see whose laundry it is.
 {
   let s = null;
   const RO = [2.1, 1.5, -.55], TA = [-1.35, 1.12, 5.6];
   const FRAG = `
-uniform float FOC,SYNC,NIGHT,FL,HOV,HB,HD;
+uniform float FOC,SYNC,NIGHT,FL,HOV,HB,HD;uniform vec2 KK;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.07+3.1;a*=.5;}return s;}
@@ -75,6 +76,7 @@ vec3 drum(vec2 q,float id,float row,float mem){
   float sp=1.2+h(vec2(id,row))*2.6;if(h(vec2(id,row+3.))<.25)sp=0.;
   float ang=mix(T*sp+h(vec2(id,row+7.))*6.28,T*3.1,SYNC);
   if(mem>.5)ang=mix(-T*.5,T*3.1,SYNC);
+  if(abs(id+row*8.-KK.x)<.1)ang+=KK.y;   // the one you fed a coin
   vec2 rq=rot(ang)*(q/.215);
   vec3 c=vec3(.05,.055,.06)*(1.-.6*rr*rr);
   vec2 pg=rq*9.;float holes=smoothstep(.3,.22,length(fract(pg)-.5));c*=1.-.6*holes;
@@ -207,11 +209,26 @@ void main(){
       card.onclick = e => { e.stopPropagation(); go(H.fresh(['attic', 'kitchen', 'letters'])) };
       const inRect = (px, py, a, b, pad = 6) => { const [x0, y0] = proj(a), [x1, y1] = proj(b); return px > Math.min(x0, x1) - pad && px < Math.max(x0, x1) + pad && py > Math.min(y0, y1) - pad && py < Math.max(y0, y1) + pad };
       const DRYER = [1.17, 1.46, 5.3];
+      const cap = H.el('div', 'inset:auto 0 7vh 0;text-align:center;font:italic 15px/1.5 Georgia;color:#f4ece0;opacity:0;transition:opacity 1.5s;pointer-events:none;text-shadow:0 0 6px #000,0 0 14px #000;padding:0 10vw');
+      const say = t => { cap.textContent = t; cap.style.opacity = .9; clearTimeout(st.capT); st.capT = setTimeout(() => { cap.style.opacity = 0 }, 4500) };
+      // every other machine: put a coin in and it lurches round, and you see whose wash it is
+      const mach = (px, py) => { for (let i = 0; i < 16; i++) { if (i === 13) continue; const [x, y, f] = proj([-2.73 + (i % 8) * .78, i > 7 ? 1.46 : .5, 5.3]); if (Math.hypot(px - x, py - y) < .23 * f) return i } return -1 };
+      const WASH = ['a wedding dress, inside out', 'a child\u2019s raincoat with a name on the tag', 'hospital sheets', 'one sock, over and over', 'a uniform with the name cut off', 'your socks. you would know them anywhere', 'nothing. it is just turning', 'a coat that is still wearing someone', 'the curtains from a house that was sold', 'a little water. a little hair.'];
+      st.kk = [-9, 0, 0];
       H.on(stage, 'pointerdown', e => {
         const px = e.clientX, py = e.clientY;
         if (e.target === card) return;
-        const [dx, dy, df] = proj(DRYER); if (Math.hypot(px - dx, py - dy) < .3 * df) { st.card = true; card.style.opacity = 1; card.style.pointerEvents = 'auto'; H.thud(140, .4, .3); H.lose('found', 'clothes you remember, warm in a dryer', 'laundromat'); return }
-        const t = what(px, py); if (!t || st.pick) return;
+        const [dx, dy, df] = proj(DRYER); if (Math.hypot(px - dx, py - dy) < .3 * df) {
+          if (H.arm('dryer')) { st.pick = 'dryer'; H.thud(140, .4, .3); return H.after(700, () => go(H.fresh(['attic', 'kitchen', 'letters']))) }   // reach in
+          st.card = true; card.style.opacity = 1; card.style.pointerEvents = 'auto'; H.thud(140, .4, .3); H.blip(330, 2.5, .02); H.lose('found', 'clothes you remember, warm in a dryer', 'laundromat'); return }   // the door swings open: the warmth breathes out
+        const mi = mach(px, py); if (mi >= 0 && !st.pick) { H.disarm(); st.open = null; if (st.kk[0] !== mi) st.kk = [mi, 0, 0]; st.kk[2] += 16; H.blip(3136, .25, .02, 'triangle'); H.blip(2637, .4, .015, 'triangle', H.bus, .12); H.thud(70, .8, .25); return say(H.pick(WASH)) }
+        const t = what(px, py); if (st.pick) return; if (!t) { st.open = null; H.disarm(); return }
+        if (!H.arm(t)) {   // first touch: it answers. the second goes through
+          st.open = t; const me = st.openN = (st.openN || 0) + 1; H.after(9000, () => { if (st.openN === me) st.open = null });
+          if (t === 'board') { H.thud(2400, .12, .08); say(H.pick(['LOST: grey cat. answers to nothing.', 'ROOM FOR RENT. NO QUESTIONS.', 'has anyone seen my mother. she was here on tuesday.', 'FOUND: one glove. still warm.', 'piano lessons \u2014 ask for no one', 'if this is your sweater, it misses you'])) }
+          else { H.blip(2093, 1.6, .025); H.blip(2637, 1.2, .012, 'sine', H.bus, .08); say(st.night > .5 ? 'the bell over the door. outside it is very dark, and warm.' : 'the bell over the door. outside the street is white with noon.') }
+          return;
+        }
         st.pick = t; H.after(700, () => go(t === 'board' ? 'lost' : st.night > .5 ? H.fresh(['drive', 'orbit']) : H.fresh(['garden', 'sea'])));
         if (t === 'board') H.thud(2400, .12, .08); else { H.thud(300, .3, .15); H.blip(2093, 1.6, .02) }   // a pin; the bell over the door
       });
@@ -224,13 +241,14 @@ void main(){
         if (st.sync > .5 && !st.half) { st.half = true; H.whisper('they are all turning together now', 4000) }
         if (st.sync >= 1) { st.full += dt; if (st.full > 4) { H.lose('one', 'every machine turning as one', 'laundromat'); go(H.fresh(['machine', 'spectrum', 'fever'])) } }
         if (st.night > .3) { if (st.flT > 0) { st.flT -= dt; st.fl = Math.random() < .5 ? .1 : .7 } else { st.fl = Math.min(1, st.fl + dt * 6); if (Math.random() < dt * .35) st.flT = .04 + Math.random() * .4 } } else st.fl = 1;
-        const [dx, dy, df] = proj(DRYER), w = st.pick || (H.touch && !P.down ? null : what(P.x, P.y));
-        if (w !== near) { near = w; stage.style.cursor = w ? 'pointer' : ''; if (w) H.blip(w === 'dryer' ? 660 : w === 'board' ? 1760 : 1320, 1.2, .012) }
+        const [dx, dy, df] = proj(DRYER), hm = H.touch && !P.down ? -1 : mach(P.x, P.y), w = st.pick || (H.touch && !P.down ? null : what(P.x, P.y) || (hm >= 0 ? 'm' + hm : null));
+        if (w !== near) { near = w; stage.style.cursor = w ? 'pointer' : ''; if (w) H.blip(w === 'dryer' ? 660 : w === 'board' ? 1760 : w === 'door' ? 1320 : 330 + hm * 40, 1.2, .012) }
         const ease = (v, on, k = 1) => v + ((on ? k : 0) - v) * Math.min(1, dt * 5);
-        st.hov = ease(st.hov, w === 'dryer' || st.card, w === 'dryer' ? 1.6 : 1); st.hb = ease(st.hb, w === 'board', st.pick ? 3 : 1); st.hd = ease(st.hd, w === 'door', st.pick ? 4 : 1);
+        st.hov = ease(st.hov, w === 'dryer' || st.card, w === 'dryer' ? 1.6 : 1); st.hb = ease(st.hb, w === 'board' || st.open === 'board', st.pick || st.open === 'board' ? 3 : 1); st.hd = ease(st.hd, w === 'door' || st.open === 'door', st.pick ? 4 : st.open === 'door' ? 2.5 : 1);
+        st.kk[1] += st.kk[2] * dt; st.kk[2] *= Math.pow(.35, dt);
         if (st.card) { card.style.left = dx + 'px'; card.style.top = (dy - .3 * df) + 'px' }
         const [sx, sy, sf] = proj([-.7, 2.45, 6.06]); sign.style.left = sx + 'px'; sign.style.top = sy + 'px'; sign.style.fontSize = (.17 * sf) + 'px';
-        g?.draw({ FOC: foc(), SYNC: st.sync, NIGHT: st.night, FL: st.fl, HOV: st.hov, HB: st.hb, HD: st.hd });
+        g?.draw({ FOC: foc(), SYNC: st.sync, NIGHT: st.night, FL: st.fl, HOV: st.hov, HB: st.hb, HD: st.hd, KK: [st.kk[0], st.kk[1]] });
         if (s) {
           s.hum.gain.setTargetAtTime(.012 + .02 * st.fl * st.night, H.ac.currentTime, .02);
           // drums: each tumbles to its own beat until the beats agree

@@ -67,7 +67,7 @@ void main(){
   col*=1.-.45*dot(uv,uv);
   gl_FragColor=vec4(col,1.);
 }`;
-  const MAGS = ['garden', 'sea', 'orbit', 'library'];
+  const MAGS = ['garden', 'sea', 'orbit', 'library'], COVERS = ['BETTER GARDENS \u00b7 what grows over us', 'COASTAL LIVING \u00b7 the tide keeps your shape', 'SKY & STAR \u00b7 how far is far?', 'READER\u2019S DIGEST \u00b7 every book you never finished'];
   H.place('waiting', {
     title: 'please take a number', color: '#b8c4b0', wet: .45,
     enter() {
@@ -89,8 +89,20 @@ void main(){
       const led = H.el('div', 'position:absolute;inset:auto;transform:translate(-50%,-50%);font-family:"Courier New",monospace;color:#ff3a1a;text-shadow:0 0 6px #f20,0 0 14px #f20;letter-spacing:.08em;pointer-events:none');
       const ticket = H.el('div', 'position:absolute;inset:auto 5vw 5vh auto;padding:10px 14px;background:#f2efe4;color:#333;font:12px "Courier New",monospace;transform:rotate(-4deg);box-shadow:0 6px 20px rgba(0,0,0,.6);pointer-events:none;line-height:1.5');
       ticket.innerHTML = 'PLEASE WAIT<br>YOUR NUMBER<br><b style="font-size:20px">0000001</b>';
+      // take another number: it is always the same number
+      ticket.style.pointerEvents = 'auto'; ticket.style.cursor = 'pointer'; ticket.style.transition = 'transform .25s'; let tn = 0;
+      ticket.onpointerdown = e => { e.stopPropagation(); H.thud(2600, .12, .25); ticket.style.transform = `rotate(${-4 + (Math.random() - .5) * 14}deg) translateY(-6px)`; H.after(250, () => { ticket.style.transform = `rotate(${-4 + (Math.random() - .5) * 8}deg)` });
+        ticket.innerHTML = `${['PLEASE WAIT', 'PLEASE KEEP WAITING', 'YOU ARE NEXT', 'YOU WERE NEXT', 'WE HAVE YOUR NUMBER', 'PLEASE WAIT'][++tn % 6]}<br>YOUR NUMBER<br><b style="font-size:20px">0000001</b>` };
+      const cap = H.el('div', 'inset:auto 0 9vh 0;text-align:center;font:italic 15px Georgia;color:#dfe8d8;opacity:0;transition:opacity 2s;pointer-events:none;text-shadow:0 0 10px #000');
+      const say = t => { cap.textContent = t; cap.style.opacity = .7; clearTimeout(st.capT); st.capT = setTimeout(() => { cap.style.opacity = 0 }, 4000) };
+      H.track(() => clearTimeout(st.capT));
       H.on(stage, 'pointerdown', e => {
-        const px = e.clientX, py = e.clientY, k = hit(px, py); if (!k) return;
+        const px = e.clientX, py = e.clientY, k = hit(px, py); if (!k) return H.disarm();
+        if (k !== 'win' && !H.arm(k === 'mags' ? 'mags' + mag(px) : k)) {   // the first touch only wakes it
+          if (k === 'door') { [0, .35, .7].forEach(w => H.after(w * 1000, () => H.thud(170, .25, .5))); return say(H.pick(['not yet', 'we\u2019ll call you', 'someone knocks back', 'staff only'])) }
+          if (k === 'tv') { H.thud(4000, .8, .25); return say(H.pick(['channel 3: the weather, for a town that isn\u2019t there', 'channel 9: the sea, live, all night', 'channel 0: this room, from above. you are in it', 'channel 12: a radio, playing to no one'])) }
+          H.thud(3000, .15, .2); return say(COVERS[mag(px)]);
+        }
         fl = { k, m: mag(px), t: 0 }; if (s) H.blip(k === 'win' ? 880 : 440, 1.5, .03);
         if (k === 'win') return go('witness');
         if (k === 'door') return go(H.fresh(['machine', 'hotel', 'human', 'platform', 'elevator']));
@@ -119,6 +131,8 @@ void main(){
         stage.style.cursor = k ? 'pointer' : ''; hva = k ? Math.min(1, hva + dt * 2.5) : Math.max(0, hva - dt * 2); if (!hva) hv = null;
         x.clearRect(0, 0, cv.w, cv.h); x.save(); x.scale(cv.dpr, cv.dpr);
         if (hv) glowAt(hv, hm, hva * (.6 + .4 * st.fl), 0);
+        const hk = H._arm && performance.now() - H._arm.t < 9000 && !st.gone ? H._arm.k : null;   // what you touched stays lit, waiting for the second touch
+        if (hk) glowAt(hk.slice(0, 4) === 'mags' ? 'mags' : hk, +hk[4] || 0, 1.3 + .3 * Math.sin(performance.now() / 250), .2);
         if (fl) { fl.t += dt; glowAt(fl.k, fl.m, 2.6 * Math.max(0, 1 - fl.t / 1.2), fl.t * 1.4); if (fl.t > 1.2) fl = null }
         x.restore();
         if (s) s.hum.gain.setTargetAtTime(.012 + .025 * st.fl, H.ac.currentTime, .01);

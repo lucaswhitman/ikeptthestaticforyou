@@ -38,9 +38,11 @@
       s = null;
       const m = H.mem; m.sigils = m.sigils || [];
       const cv = H.canvas2d(), x = cv.x;
-      let strokes = [], cur = null, idle = 0, glow = 0, verdict = null, gone = false;
+      let strokes = [], cur = null, idle = 0, glow = 0, verdict = null, gone = false, now0 = 1;
       const old = m.sigils.slice(-6);   // ghosts of sigils you drew before
-      H.on(stage, 'pointerdown', e => { if (verdict) return; cur = [[e.clientX, e.clientY]]; strokes.push(cur); idle = 0 });
+      // the candles can be pinched out and lit again. the darker it gets, the more you see of what you drew before
+      const out = Array(7).fill(0), candle = (px, py) => { const R = Math.min(innerWidth, innerHeight) * .38 * 1.2; for (let k = 0; k < 7; k++) { const an = k / 7 * 6.2832 - 1.5708; if (Math.hypot(px - innerWidth / 2 - Math.cos(an) * R, py - innerHeight / 2 - Math.sin(an) * R + 4) < 22) return k } return -1 };
+      H.on(stage, 'pointerdown', e => { const k = candle(e.clientX, e.clientY); if (k >= 0) { out[k] = out[k] ? 0 : now0; H.thud(out[k] ? 500 : 1800, .3, .15); if (out.every(Boolean)) H.whisper('there. now you can see them', 3500); return } if (verdict) return; cur = [[e.clientX, e.clientY]]; strokes.push(cur); idle = 0 });
       H.on(window, 'pointermove', e => { if (cur) { cur.push([e.clientX, e.clientY]); idle = 0; if (s && Math.random() < .3) H.blip(600 + (1 - P.ny) * 900, .15, .01, 'triangle') } });
       H.on(window, 'pointerup', () => { cur = null });
       let floor = null; H.track(() => { stage.style.cursor = '' });
@@ -70,12 +72,14 @@
         if (!floor || floor.width !== W || floor.height !== Hh) floor = paintFloor(W, Hh, d);
         x.drawImage(floor, 0, 0);
         x.lineCap = x.lineJoin = 'round';
-        x.strokeStyle = 'rgba(210,200,230,.06)'; x.lineWidth = 2 * d;
+        now0 = now; const dark = out.filter(Boolean).length / 7; if (dark) { x.fillStyle = `rgba(0,0,0,${dark * .55})`; x.fillRect(0, 0, W, Hh) }
+        x.strokeStyle = `rgba(210,200,230,${.06 + dark * dark * .4})`; x.lineWidth = 2 * d;
         for (const o of old) for (const p of o.s) path(p.map(([a, b]) => [a * innerWidth, b * innerHeight]), d);
         // seven candles around the circle
         const R0 = Math.min(W, Hh) * .38;
         for (let k = 0; k < 7; k++) {
           const an = k / 7 * 6.2832 - 1.5708, cx = W / 2 + Math.cos(an) * R0 * 1.2, cy = Hh / 2 + Math.sin(an) * R0 * 1.2, f = .8 + .2 * Math.sin(now * 9 + k * 2) + Math.random() * .08;
+          if (out[k]) { x.fillStyle = '#d8cbb0'; x.fillRect(cx - 3 * d, cy - 2 * d, 6 * d, 14 * d); const sm = now - out[k]; if (sm < 4) { x.strokeStyle = `rgba(200,195,210,${.25 * (1 - sm / 4)})`; x.lineWidth = d; x.beginPath(); for (let j = 0; j < 12; j++) x.lineTo(cx + Math.sin(now * 2 + j * .7) * j * .8 * d, cy - 4 * d - j * 4 * d * (1 + sm * .3)); x.stroke() } continue }   // a wick, and smoke going up
           const gl = x.createRadialGradient(cx, cy, 0, cx, cy, 90 * d * f); gl.addColorStop(0, `rgba(255,170,80,${.16 * f})`); gl.addColorStop(1, 'rgba(255,120,40,0)');
           x.fillStyle = gl; x.beginPath(); x.arc(cx, cy, 90 * d * f, 0, 7); x.fill();
           x.fillStyle = '#d8cbb0'; x.fillRect(cx - 3 * d, cy - 2 * d, 6 * d, 14 * d);

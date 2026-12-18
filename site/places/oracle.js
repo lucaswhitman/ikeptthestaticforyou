@@ -131,7 +131,9 @@ void main(){
       // it only answers questions. tell it something and it just looks at you
       const QW = /^(who|what|when|where|why|how|which|whose|whom|is|are|am|was|were|do|does|did|will|would|should|shall|can|could|may|might|must|have|has|had|if|tell me|should i)\b/i;
       const NOT = ['that is not a question.', 'ask.', 'i only answer questions.', 'you are telling me. i already know.', 'say it like you want to know.', 'mm.', 'and?'];
-      H.on(stage, 'pointerdown', e => { if (e.target !== inp && !e.target.dataset?.go) setTimeout(() => inp.focus(), 0) });
+      H.on(stage, 'pointerdown', e => { if (e.target !== inp && !e.target.dataset?.go) setTimeout(() => inp.focus(), 0);
+        const ux = (e.clientX - innerWidth / 2) / innerHeight, uy = (innerHeight / 2 - e.clientY) / innerHeight;
+        if (Math.abs(ux) < .58 && Math.abs(uy) < .22 && st.closing <= 0) { st.closing = .45; st.dil = .035; if (s) H.thud(90, .25, .12) } });   // poke the eye: it flinches shut and the pupil pins down to nothing
       ans.onclick = e => { const d = e.target.dataset?.go; if (d) H.go(d) };
       const st = { lid: 1, blinkT: 2, dil: .1, look: [0, 0], sac: [0, 0], sacT: .5, closing: 0, t: 0 };
       inp.onkeydown = e => {

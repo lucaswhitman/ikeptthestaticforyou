@@ -112,15 +112,18 @@ void main(){
       // your reflection: where you were a moment ago. usually a short moment.
       const hist = []; let lag = .12, gone = 0, rx = 0, madT = 20 + R() * 25;
       sign.onpointerenter = () => { sign.style.color = 'rgba(150,255,180,.55)'; sign.style.textShadow = '0 0 18px rgba(80,255,140,.9)'; H.blip(1568, 1.2, .012) };
-      sign.onpointerleave = () => { if (!st.signF) { sign.style.color = 'rgba(120,255,160,.22)'; sign.style.textShadow = '0 0 10px rgba(80,255,140,.55)' } };
-      sign.onpointerdown = e => { e.stopPropagation(); if (st.dive || st.signF) return; st.signF = 1; sign.style.color = 'rgba(210,255,220,1)'; sign.style.textShadow = '0 0 30px #5f9,0 0 60px #3f8'; H.blip(784, 2, .04); H.after(1100, () => go(H.fresh(['hotel', 'stairwell', 'waiting', 'platform', 'foodcourt']))) };
+      sign.onpointerleave = () => { if (!st.signF && !(st.signT > 0)) { sign.style.color = 'rgba(120,255,160,.22)'; sign.style.textShadow = '0 0 10px rgba(80,255,140,.55)' } };
+      sign.onpointerdown = e => { e.stopPropagation(); if (st.dive || st.signF) return;
+        if (!H.arm('sign')) { st.signT = 9; sign.style.color = 'rgba(170,255,195,.8)'; sign.style.textShadow = '0 0 22px rgba(80,255,140,1)'; H.blip(1568, 1.6, .02); H.blip(60, 1.2, .04, 'square'); H.whisper('it is behind you', 2500); return }   // first: the sign hums on, behind you, and the glass shows the way out
+        st.signF = 1; sign.style.color = 'rgba(210,255,220,1)'; sign.style.textShadow = '0 0 30px #5f9,0 0 60px #3f8'; H.blip(784, 2, .04); H.after(1100, () => go(H.fresh(['hotel', 'stairwell', 'waiting', 'platform', 'foodcourt']))) };
       const toPx = j => [innerWidth / 2 + j.x * innerHeight, innerHeight / 2 - j.y * innerHeight];
       const at = (ex, ey) => { let b = null, bd = 1e9; for (const j of js) { const [px, py] = toPx(j), r = j.sz * innerHeight * 1.25 + (H.touch ? 14 : 0), d = Math.hypot(ex - px, ey - py + j.sz * innerHeight * .1); if (d < r && j.z < .85 && d / r < bd) { bd = d / r; b = j } } return b };
       let hov = null;
       H.track(() => { stage.style.cursor = '' });
       H.on(stage, 'pointerdown', e => {
         if (st.dive || st.gone) return;
-        const j = at(e.clientX, e.clientY); if (!j) return;
+        const j = at(e.clientX, e.clientY); if (!j) { H.disarm(); return }
+        if (!H.arm('j' + j.i)) { js.forEach(o => { o.look = 0 }); j.look = 9; j.lx = (e.clientX - innerWidth / 2) / innerHeight; j.ly = (innerHeight / 2 - e.clientY) / innerHeight + j.sz * .3; H.blip(659, 2.4, .03); H.blip(988, 2, .012, 'sine', H.bus, .3); return }   // first touch: it turns and comes to the glass to look at you
         st.dive = j; j.glow = 3; H.blip(392, 3, .04); H.blip(587.3, 3, .02, 'sine', H.bus, .2);
         H.lose('jelly', j === C ? 'a light someone was holding underwater' : 'a jellyfish you followed down', 'aquarium');
         H.after(j === C ? 1600 : 3400, () => go(j === C ? H.fresh(['letters', 'jisei', 'kitchen']) : H.fresh(['well', 'under', 'sea', 'pool', 'orbit'])));
@@ -133,6 +136,7 @@ void main(){
         // the tank light: one day it simply goes out
         if (st.t > st.out) { const k = st.t - st.out; st.lit = k < 3.5 ? (R() < .3 ? R() * .4 : .9) : Math.max(0, st.lit - dt * 2); if (k > 3.5 && !st.dark) { st.dark = 1; if (s) { s.hum.gain.setTargetAtTime(0, H.ac.currentTime, .05); H.thud(180, .4, .15) } } if (k > 13 && !st.gone) { H.lose('dark', 'an aquarium after the lights went out', 'aquarium'); go(H.fresh(['stillness', 'under', 'nowhere/after-hours', 'well'])) } }
         if (st.dive) { st.dp += dt * Math.min(1, st.dp + .3) * .6; st.lit = Math.max(.12, st.lit - dt * .3) }
+        if (st.signT > 0 && (st.signT -= dt) <= 0 && !st.signF) { sign.style.color = 'rgba(120,255,160,.22)'; sign.style.textShadow = '0 0 10px rgba(80,255,140,.55)' }
         st.fl = st.dark ? Math.min(1, st.fl + dt * .4) : 0;
         if (!st.dive && !H.touch) { const h = at(P.x, P.y); if (h !== hov) { if (h) H.blip(1046 + R() * 40, 1.6, .012); hov = h } stage.style.cursor = h ? 'pointer' : '' }
         if (H.touch && !st.dive) hov = P.down ? at(P.x, P.y) : null;
@@ -145,8 +149,9 @@ void main(){
           const [px, py] = toPx(j), dx = P.x - px, dy = py - P.y, near = H.clamp(1 - Math.hypot(dx, dy) / (j.sz * innerHeight * 3 + 90), 0, 1);
           j.tt = j === st.dive ? 0 : near > 0 && j.z < .9 ? -H.clamp(dx / (j.sz * innerHeight * 2 + 60), -1, 1) * .4 * near : Math.sin(now * .1 + j.sx) * .25;
           j.tilt += (j.tt - j.tilt) * Math.min(1, dt * 1.5);
-          j.glow += ((j === st.dive ? 3 : j === hov ? 1 : near * .35) - j.glow) * Math.min(1, dt * 3);
+          j.glow += ((j === st.dive ? 3 : j.look > 0 ? 1.6 + .4 * Math.sin(now * 4) : j === hov ? 1 : near * .35) - j.glow) * Math.min(1, dt * 3);
           if (j === st.dive) { j.x += (0 - j.x) * dt * .8; j.y += (.08 - j.y) * dt * .8; j.z = Math.max(0, j.z - dt * .3) }
+          else if (j.look > 0) { j.look -= dt; j.z = Math.max(0, j.z - dt * .35); j.x += (j.lx - j.x) * dt * .9; j.y += (j.ly - j.y) * dt * .9; j.tilt += (Math.sin(now * .7) * .15 - j.tilt) * dt * 2 }   // pressed close to the glass, looking back
           else if (j === C && st.t > arrive) { j.x += ((P.nx - .5) * asp * .25 + .12 - j.x) * dt * .15; j.y += (-.06 + Math.sin(now * .3) * .015 - j.y) * dt * .3 }
           else {
             const up = (con * .05 * (1 - st.sync * .3) - .022) * (1.2 - j.z * .6);

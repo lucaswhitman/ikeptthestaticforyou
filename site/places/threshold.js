@@ -54,13 +54,16 @@
       H.door(0, 0, .03, .045, 'mirror');      // the other one
       const dist = (dt, px, py) => Math.hypot(px - dt.p[0] * innerWidth, py - dt.p[1] * innerHeight);
       const hit = (px, py) => locked || leaving ? null : dots.find(dt => dist(dt, px, py) < 16 + dt.near * 34);
-      let leaving = null;
+      let leaving = null; const sparks = [];
       H.track(() => { stage.style.cursor = '' });
       H.on(stage, 'pointermove', e => { stage.style.cursor = hit(e.clientX, e.clientY) ? 'pointer' : '' });
       H.on(stage, 'pointerdown', e => {
         if (locked || leaving) return;
         const dt = hit(e.clientX, e.clientY);   // the light swells to take your hand before it lets you through
+        if (dt && !H.arm('dot' + dots.indexOf(dt))) { dots.forEach(o => { o.open = 0 }); dt.open = 9; H.blip(988, 2.5, .03); H.blip(1482, 3, .015, 'sine', H.bus, .2); H.whisper(H.NAMES[dt.to.split('/')[0]] || dt.to, 4000); return }   // first touch: it opens and says where it goes
         if (dt) { leaving = dt; dt.near = 1; m.dot = spot(); H.save(); H.blip(1318, 2, .04); return H.after(650, () => H.go(dt.to)) }
+        dots.forEach(o => { o.open = 0 }); H.disarm();
+        sparks.push({ x: e.clientX, y: e.clientY, t: 0 }); H.thud(2400 + Math.random() * 3000, .25, .03);   // the dark answers a touch with a little static
         press = { x: e.clientX, y: e.clientY, t: 0 };
       });
       H.on(window, 'pointerup', () => { press = null });
@@ -72,7 +75,8 @@
         near = 0;
         for (const dot of locked ? [] : dots) {
           const dd = dist(dot, P.x, P.y);
-          if (dot !== leaving) dot.near += ((dd < 170 ? 1 - dd / 170 : 0) - dot.near) * Math.min(1, dt * 2); near = Math.max(near, dot.near);
+          if (dot.open > 0) dot.open -= dt;
+          if (dot !== leaving) dot.near += ((dot.open > 0 ? 1 : dd < 170 ? 1 - dd / 170 : 0) - dot.near) * Math.min(1, dt * 2); near = Math.max(near, dot.near);
           if (dot === leaving) dot.flare = (dot.flare || 0) + dt * 2.5;
           const a = dot.flare ? Math.max(.2, .95 - dot.flare * .45) : Math.random() < .03 + dot.near * .6 ? .9 : dot.near * .35;
           if (a <= .01) continue;
@@ -80,7 +84,9 @@
           const g = x.createRadialGradient(cx, cy, 0, cx, cy, r * 6);
           g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(.18, `rgba(${col},${a * .5})`); g.addColorStop(1, `rgba(${col},0)`);
           x.fillStyle = g; x.fillRect(cx - r * 6, cy - r * 6, r * 12, r * 12);
+          if (dot.open > 0 && !leaving) { const o = Math.min(1, dot.open / 2, (9 - dot.open) * 2) * (.5 + .15 * Math.sin(performance.now() / 300)); x.font = `italic ${12 * d}px Georgia`; x.textAlign = 'center'; x.fillStyle = `rgba(${col},${o * .6})`; x.fillText(H.NAMES[dot.to.split('/')[0]] || dot.to, cx, cy + 34 * d); x.textAlign = 'start'; x.strokeStyle = `rgba(${col},${o * .25})`; x.lineWidth = d; x.beginPath(); x.arc(cx, cy, (14 + 4 * Math.sin(performance.now() / 250)) * d, 0, 7); x.stroke() }   // held open, breathing, waiting for the second touch
         }
+        for (let i = sparks.length; i--;) { const k = sparks[i]; k.t += dt; if (k.t > .8) { sparks.splice(i, 1); continue } for (let j = 0; j < 40; j++) { const a = Math.random() * 7, rr = Math.random() * k.t * 120 * d; x.fillStyle = `rgba(255,255,255,${(.8 - k.t) * .5})`; x.fillRect(k.x * d + Math.cos(a) * rr, k.y * d + Math.sin(a) * rr, d, d) } }
         if (press) { // hold still with a finger down and something opens
           press.t += dt; if (Math.hypot(P.x - press.x, P.y - press.y) > 20) press.t = 0;
           const k = press.t / 2.5;

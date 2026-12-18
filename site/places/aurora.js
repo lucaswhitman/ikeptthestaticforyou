@@ -1,5 +1,6 @@
 // The aurora: curtains of light over a frozen lake. Move and you bow them like strings; they ring.
 // Hold still and the light begins to spell. The lake reflects a sky that is not quite this one.
+// Touch a word once and it rings and holds; touch the cabin window once and its lamp lays a path across the ice. Again, and you go.
 {
   let s = null;
   const RO = [0, 4, 0], TA = [0, 7.5, 40];
@@ -159,6 +160,12 @@ void main(){
       let near = null, hv = 0; H.track(() => { stage.style.cursor = '' });
       H.on(stage, 'pointerdown', e => {
         if (st.pick) return; const t = what(e.clientX, e.clientY);
+        if (t && !H.arm(t === 'word' ? st.word.t : t)) {   // first touch: it answers, and holds
+          st.open = t; const me = st.openN = (st.openN || 0) + 1; H.after(9000, () => { if (st.openN === me) st.open = null });
+          if (s) t === 'word' ? [0, 12, 19].forEach((n, k) => H.blip(220 * Math.pow(2, n / 12), 4, .012, 'sine', H.bus, k * .3)) : H.blip(392, 2.5, .015);
+          return;
+        }
+        st.open = null;
         if (t) { st.pick = t; const w = st.word; if (t === 'word') { H.lose('read', `the sky spelled \u201c${w.t}\u201d`, 'aurora'); if (s) [0, 7, 12].forEach((n, k) => H.blip(440 * Math.pow(2, n / 12), 3, .015, 'sine', H.bus, k * .08)) } else H.thud(500, .3, .1);
           return H.after(800, () => go(t === 'word' ? w.to : 'kitchen')) }   // it flares before it lets you through
         const [, ly] = proj([0, 0, 18]), [, ly2] = proj([0, 0, 46]);
@@ -179,10 +186,14 @@ void main(){
         const nw = st.pick || (H.touch && !P.down ? null : what(P.x, P.y));
         if (nw !== near) { near = nw; hv = 0; stage.style.cursor = nw ? 'pointer' : ''; if (nw && s) H.blip(nw === 'win' ? 784 : 1760, 1.5, .01) }
         hv = Math.min(st.pick ? 4 : 1, hv + dt * (st.pick ? 5 : 2));
-        if (near === 'word') st.spell = Math.max(st.spell, .9);   // a word you are touching does not fade
-        const [wx, wy] = win(), fl = .8 + .2 * Math.sin(performance.now() / 900), wh = near === 'win' ? hv : 0, wr = (26 + 22 * wh) * d;   // someone in the cabin turns up the lamp
+        if (near === 'word' || (st.open === 'word' && st.word)) st.spell = Math.max(st.spell, .9);   // a word you are touching does not fade
+        const [wx, wy] = win(), fl = .8 + .2 * Math.sin(performance.now() / 900), wh = near === 'win' ? hv : st.open === 'win' ? 1.2 : 0, wr = (26 + 22 * wh) * d;   // someone in the cabin turns up the lamp
         const gw = x.createRadialGradient(wx * d, wy * d, 0, wx * d, wy * d, wr); gw.addColorStop(0, `rgba(255,180,90,${Math.min(1, .35 * fl + .35 * wh)})`); gw.addColorStop(1, 'rgba(255,140,60,0)');
         x.fillStyle = gw; x.fillRect(wx * d - wr, wy * d - wr, wr * 2, wr * 2);
+        if (st.open === 'win') {   // a path of lamplight laid across the ice, all the way to your feet
+          const pg = x.createLinearGradient(0, wy * d, 0, Hh); pg.addColorStop(0, `rgba(255,170,80,${.4 * fl})`); pg.addColorStop(1, 'rgba(255,140,60,0)');
+          x.save(); x.filter = `blur(${9 * d}px)`; x.fillStyle = pg; x.beginPath(); x.moveTo(wx * d - 2 * d, wy * d + 6 * d); x.lineTo(wx * d + 2 * d, wy * d + 6 * d); x.lineTo(wx * d + 40 * d, Hh); x.lineTo(wx * d - 30 * d, Hh); x.fill(); x.restore();
+        }
         if (st.word) {
           const w = st.word, fs = Math.min(innerWidth / (w.t.length * .62), 64) * d, n = w.t.length;
           off.width = W; off.height = fs * 3;

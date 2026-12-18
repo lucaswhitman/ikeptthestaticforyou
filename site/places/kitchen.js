@@ -130,8 +130,8 @@ void main(){
       // a thing just out of frame still answers at the edge of it (narrow screens lose the phone and the doorway)
       const box = (a, b, pad = 6) => { const [x0, y0] = proj(a), [x1, y1] = proj(b); let l = Math.min(x0, x1) - pad, r = Math.max(x0, x1) + pad; if (r < 28) [l, r] = [-8, 28]; if (l > innerWidth - 28) [l, r] = [innerWidth - 28, innerWidth + 8]; return [l, Math.min(y0, y1) - pad, r, Math.max(y0, y1) + pad] };
       const inBox = (px, py, a, b, pad) => { const [l, t, r, bt] = box(a, b, pad); return px > l && px < r && py > t && py < bt };
-      const ORDER = ['phone', 'note', 'cup', 'clock', 'fridge', 'win', 'door'], hit = (px, py) => ORDER.find(k => inBox(px, py, ...HOT[k]));
-      const HOT = { phone: [[-2.76, 1.48, 3.9], [-2.54, 1.12, 3.9]], note: [[1.58, 1.47, 3.24], [1.81, 1.27, 3.24]], fridge: [[1.4, 1.85, 3.26], [2.2, 0, 3.26]], win: [[-1.1, 2, 4], [.6, 1.1, 4]], clock: [[.83, 2.37, 4], [1.17, 2.03, 4]], cup: [[.38, 1.07, 3.48], [.52, .93, 3.48]], door: [[2.32, 2.1, 4], [2.88, 0, 4]] };
+      const ORDER = ['phone', 'note', 'cup', 'pot', 'clock', 'fridge', 'win', 'door'], hit = (px, py) => ORDER.find(k => inBox(px, py, ...HOT[k]));
+      const HOT = { phone: [[-2.76, 1.48, 3.9], [-2.54, 1.12, 3.9]], note: [[1.58, 1.47, 3.24], [1.81, 1.27, 3.24]], fridge: [[1.4, 1.85, 3.26], [2.2, 0, 3.26]], win: [[-1.1, 2, 4], [.6, 1.1, 4]], clock: [[.83, 2.37, 4], [1.17, 2.03, 4]], cup: [[.38, 1.07, 3.48], [.52, .93, 3.48]], pot: [[-1.99, 1.2, 3.62], [-1.61, .94, 3.62]], door: [[2.32, 2.1, 4], [2.88, 0, 4]] };
       const note = H.el('div', 'position:absolute;inset:auto;padding:14px 18px;background:#f4e48c;color:#4a3a1a;font:italic 15px/1.6 Georgia;box-shadow:0 8px 24px rgba(0,0,0,.5);transform:rotate(-3deg);opacity:0;transition:opacity .4s;pointer-events:none');
       const ph = H.phrase(), esc = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
       note.innerHTML = ph && Math.random() < .45   // she found your letter
@@ -141,18 +141,35 @@ void main(){
       H.track(() => { stage.style.cursor = '' });
       let hv = null, hva = 0, fl = null;   // what the hand is near, how warm it has grown; the flare when you take it
       const say = t => { H.whisper(t, 2500); thought.textContent = t; thought.style.color = 'rgba(255,225,190,.55)'; H.after(3500, () => { thought.style.color = 'rgba(255,225,190,0)' }) };
+      // first touch plays, the second goes through: the thing you touched stays awake a while, waiting for you
+      const held = () => H._arm && performance.now() - H._arm.t < 9000 ? H._arm.k : null;
       H.on(stage, 'pointerdown', e => {
         const px = e.clientX, py = e.clientY, night = st.min > 21 * 60 + 15, k = hit(px, py);
-        if (k && k !== 'note') fl = { k, t: 0 };
+        if (!k) return H.disarm();
+        if (k === 'pot') {   // a toy: the lid rattles, the steam comes up all at once
+          [0, .07, .15, .26].forEach(w => H.after(w * 1000, () => H.thud(2600 + Math.random() * 900, .06, .12)));
+          const [px0, py0] = proj([-1.8, 1.13, 3.62]); for (let i = 0; i < 16; i++) steam.push({ x: px0 + (Math.random() - .5) * 40, y: py0 - Math.random() * 20, a: .3, r: 8 + Math.random() * 10, v: 40 + Math.random() * 40 });
+          return say(H.pick(['don\u2019t let it boil over', 'she\u2019ll be back for it', 'it has been simmering for years', 'whatever it is, it is almost ready']));
+        }
         if (k === 'phone') {
-          if (st.ringing > 0 && !st.call) { st.call = true; st.ringing = 0; H.thud(400, .2, .5); H.voice('kitchen_voicemail', MSG, 1.15, .82, .75); H.lose('message', 'a voicemail: \u201ccall me back when you can\u201d', 'kitchen') }
-          else if (!st.call) { st.dial = 3; H.thud(400, .2, .5) }
+          if (st.ringing > 0 && !st.call) { fl = { k, t: 0 }; st.call = true; st.ringing = 0; H.thud(400, .2, .5); H.voice('kitchen_voicemail', MSG, 1.15, .82, .75); H.lose('message', 'a voicemail: \u201ccall me back when you can\u201d', 'kitchen') }
+          else if (!st.call && !H.arm('phone')) { st.ring1 = 1.3; H.after(1900, () => H.thud(520, 1.3, .14)); H.after(3400, () => H.thud(380, 1.7, .11)); H.after(1800, () => say('it rang once. someone on the line is breathing')) }   // it rings once, and someone is there
+          else if (!st.call) { fl = { k, t: 0 }; st.dial = 3; H.thud(400, .2, .5) }
           return;
+        }
+        if (k === 'clock' || k === 'fridge' || k === 'win' || k === 'door') {
+          if (!H.arm(k)) {
+            if (k === 'clock') { st.min += 41 + Math.random() * 30; [0, .12, .24].forEach(w => H.after(w * 1000, () => H.thud(3200, .03, .2))); return say('it is later than you thought') }
+            if (k === 'fridge') { H.thud(90, .6, .3); return say(H.pick(['it is so cold in there', 'there is nothing in it but light', 'it hums like someone is inside'])) }
+            if (k === 'win') { st.fogW = H.pick(['hi', 'home', 'm', 'come back', night ? 'look up' : 'the sea']); return say(night ? 'your breath fogs the glass. the stars come out' : 'your breath fogs the glass. the sea is that way') }
+            H.thud(140, .9, .25); return say(H.pick(['is that you?', 'the hall goes further than it used to', 'someone is on the stairs', 'the hall light is on']));
+          }
+          fl = { k, t: 0 };
         }
         if (k === 'note') { if (H.touch && !(st.noteT > 0)) { st.noteT = 5; return } fl = { k, t: 0 }; return go('letters') }   // a finger reads it first, then takes it
         if (k === 'cup') { st.sips++; say(['it\u2019s still warm', 'just how you like it', 'you finish it'][Math.min(2, st.sips - 1)]); if (st.sips >= 3) H.after(1500, () => go('drive')); return }
         if (k === 'clock') return go('waiting');
-        if (k === 'fridge') { st.open = .01; return H.after(1100, () => go('snow')) }
+        if (k === 'fridge') { st.fridge = 1; return H.after(1100, () => go('snow')) }
         if (k === 'win') return go(night ? 'orbit' : 'sea');
         if (k === 'door') return go(H.fresh(['attic', 'attic', 'fort', 'stairwell', 'hotel', 'dollhouse']));
       });
@@ -166,9 +183,10 @@ void main(){
         if (st.ring <= 0 && !st.call) { st.ringing = 9; st.ring = 70 }
         if (st.ringing > 0) { st.ringing -= dt; if (st.ringing <= 0 && !st.call) H.lose('missed', 'a call you didn\u2019t answer', 'kitchen') }
         if (st.dial > 0) { st.dial -= dt; if (st.dial <= 0) go('nowhere/the-number-you-dialed') }
-        if (st.open) st.open = Math.min(1, st.open + dt * 1.5);
+        st.open = H.clamp(st.open + (st.fridge ? dt * 1.5 : ((held() === 'fridge' ? .6 : 0) - st.open) * Math.min(1, dt * 3)), 0, 1);   // ajar while you decide
+        if (st.ring1 > 0) st.ring1 -= dt;
         const [lx, ly] = proj([-.2, 1.98, 1.5]);
-        g?.draw({ DUSK: dusk, RING: st.ringing > 0 && (st.ringing % 3) > 1.2 ? 1 : 0, OPEN: st.open, HH: (st.min / 60) % 12, MM: st.min % 60, LAMP: [(lx - innerWidth / 2) / innerHeight, -(ly - innerHeight / 2) / innerHeight], FOC: foc() });
+        g?.draw({ DUSK: dusk, RING: st.ringing > 0 && (st.ringing % 3) > 1.2 || st.ring1 > 0 ? 1 : 0, OPEN: st.open, HH: (st.min / 60) % 12, MM: st.min % 60, LAMP: [(lx - innerWidth / 2) / innerHeight, -(ly - innerHeight / 2) / innerHeight], FOC: foc() });
         // steam from the pot and the cup
         const pot = proj([-1.8, 1.13, 3.62]), cup = proj([.45, 1.06, 3.48]);
         if (Math.random() < .6) steam.push({ x: pot[0] + (Math.random() - .5) * 18, y: pot[1], a: .16, r: 5, v: 26 });
@@ -187,6 +205,11 @@ void main(){
         const glowAt = (key, a, grow) => { const [l, t, r, b] = box(...HOT[key]), cx = H.clamp((l + r) / 2, 0, innerWidth), cy = (t + b) / 2, rr = Math.min(Math.max(r - l, b - t), 160) * (.9 + grow) + 24;
           const gr = x.createRadialGradient(cx, cy, 0, cx, cy, rr); gr.addColorStop(0, `rgba(255,222,175,${.26 * a})`); gr.addColorStop(.4, `rgba(255,190,120,${.1 * a})`); gr.addColorStop(1, 'rgba(255,170,100,0)'); x.fillStyle = gr; x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.fill() };
         if (hv) glowAt(hv, hva * (.85 + .15 * Math.sin(now * 3)), 0);
+        const hk = held(); if (HOT[hk] && !st.gone) glowAt(hk, .75 + .3 * Math.sin(now * 4), .2);   // what you touched stays lit, waiting
+        if (hk === 'win' && st.fogW) {   // breath on the window, and something written in it from the other side
+          const [l, t, r, b] = box(...HOT.win, 0); x.fillStyle = 'rgba(225,230,240,.16)'; x.fillRect(l, t, r - l, b - t);
+          x.save(); x.translate((l + r) / 2, (t + b) / 2); x.scale(-1, 1); x.font = `italic ${(b - t) * .28 | 0}px Georgia`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = 'rgba(10,12,20,.4)'; x.fillText(st.fogW, 0, 0); x.restore();
+        }
         if (fl) { fl.t += dt; glowAt(fl.k, 2.6 * Math.max(0, 1 - fl.t / 1.2), fl.t * 1.6); if (fl.t > 1.2) fl = null }
         x.restore();
         const n0 = proj([1.58, 1.47, 3.24]);
@@ -197,7 +220,7 @@ void main(){
         if (st.lineT <= 0) { thought.textContent = H.pick(LINES); thought.style.color = 'rgba(255,225,190,.55)'; H.after(6000, () => { thought.style.color = 'rgba(255,225,190,0)' }); st.lineT = 25 + Math.random() * 20 }
         if (s) {
           const t = H.ac.currentTime;
-          s.ring.gain.setTargetAtTime(st.ringing > 0 && (st.ringing % 3) > 1.2 && Math.sin(now * 125) > 0 ? .06 : 0, t, .004);
+          s.ring.gain.setTargetAtTime((st.ringing > 0 && (st.ringing % 3) > 1.2 || st.ring1 > 0) && Math.sin(now * 125) > 0 ? .06 : 0, t, .004);
           s.dial.gain.setTargetAtTime(st.dial > 0 ? .05 : 0, t, .01);
           if ((st.tick = (st.tick || 0) - dt * fast) <= 0) { st.tick = 1; H.thud(3200, .03, .15) }
         }

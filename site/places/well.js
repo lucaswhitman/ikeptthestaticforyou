@@ -38,9 +38,18 @@ void main(){
       const txt = H.el('div', 'display:flex;align-items:center;justify-content:center;color:rgba(255,230,180,0);font:italic 16px Georgia;letter-spacing:.08em;pointer-events:none;transition:color 3s;text-shadow:0 0 12px #000');
       let drag = null;
       H.on(window, 'wheel', e => { st.v += Math.max(0, e.deltaY) * .0015 }, { passive: true });
-      H.on(stage, 'pointerdown', e => { drag = e.clientY });
-      H.on(window, 'pointermove', e => { if (drag != null) { st.v += Math.max(0, e.clientY - drag) * .005; drag = e.clientY } });
-      H.on(window, 'pointerup', () => { drag = null });
+      let moved = 0, t0 = 0;
+      H.on(stage, 'pointerdown', e => { drag = e.clientY; moved = 0; t0 = performance.now() });
+      H.on(window, 'pointermove', e => { if (drag != null) { moved += Math.abs(e.clientY - drag); st.v += Math.max(0, e.clientY - drag) * .005; drag = e.clientY } });
+      H.on(window, 'pointerup', e => { if (drag != null && moved < 8 && performance.now() - t0 < 350) pebble(e.clientX, e.clientY); drag = null });
+      // a quick touch drops a pebble. it spirals in toward the middle, and you listen for it to land. sometimes it doesn't
+      const pebble = (px, py) => {
+        const p = H.el('div', `left:${px - 3}px;top:${py - 3}px;right:auto;bottom:auto;width:6px;height:6px;border-radius:50%;background:#ffe6b4;box-shadow:0 0 8px #ffd890;pointer-events:none;transition:transform 2.6s cubic-bezier(.3,0,.9,.6),opacity 2.6s ease-in`);
+        requestAnimationFrame(() => requestAnimationFrame(() => { p.style.transform = `translate(${innerWidth / 2 - px}px,${innerHeight / 2 - py}px) rotate(400deg) scale(.1)`; p.style.opacity = 0 }));
+        [0, .5, 1, 1.5, 2].forEach((w, i) => H.blip(900 * Math.pow(.7, i), .25, .02, 'sine', H.bus, w));
+        const ok = Math.random() < .8; H.after(ok ? 3500 + Math.random() * 3000 : 6000, () => { if (ok) { H.thud(400, .5, .12); H.blip(1600, .8, .01) } else H.whisper('it has not landed yet', 3500) });
+        H.after(2700, () => p.remove());
+      };
       H.loop((dt, now) => {
         st.v = Math.min(1.5, st.v * Math.pow(.6, dt) + (P.down ? .8 : 0) * dt + .06 * dt);   // drifts down by itself in about two minutes; hold to plunge
         st.d += st.v * dt; st.ph += st.v * dt * .6;

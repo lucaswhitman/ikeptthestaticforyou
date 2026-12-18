@@ -121,10 +121,18 @@ void main(){
       H.track(() => { stage.style.cursor = '' });
       H.on(stage, 'pointerdown', e => {
         const px = e.clientX, py = e.clientY, k = hit(px, py);
+        if (k && !H.arm(k)) {   // the first touch only wakes it: a whistle from the empty chair, or the drain swallowing
+          if (k === 'chair') { if (s) [0, .09, .18, .27, .5].forEach((w, j) => H.blip(2800 + j % 2 * 300, .08, .03, 'square', s.lp, w)); sign.textContent = 'LIFEGUARD ON DUTY'; H.after(9000, () => { sign.textContent = 'POOL CLOSED \u00b7 NO LIFEGUARD ON DUTY' }); return say(H.pick(['no running', 'someone is watching you swim', 'the chair is still wet'])) }
+          H.thud(70, 1.6, .6); if (s) [0, .3, .5, .9, 1.2].forEach((w, j) => H.blip(300 + j * 90, .12, .03, 'sine', s.lp, w)); return say(H.pick(['it swallows', 'it is pulling, gently', 'something down there is breathing out']));
+        }
         if (k) { fl = { k, t: 0 }; if (s) H.blip(k === 'chair' ? 1318 : 196, 2, .04); return go(k === 'chair' ? 'witness' : 'well') }
+        H.disarm();
         const { ro, rd } = ray(px, py);
         if (rd[1] < 0 && ro[1] > WL) { const t = (WL - ro[1]) / rd[1], hx = ro[0] + rd[0] * t, hz = ro[2] + rd[2] * t; if (Math.abs(hx) < 4 && hz > 0 && hz < 25) { st.drop = [hx, hz, 0]; if (s) H.blip(420 + Math.random() * 300, .35, .05) } }
       });
+      const cap = H.el('div', 'inset:auto 0 8vh 0;text-align:center;font:italic 15px Georgia;color:#bfe6ee;opacity:0;transition:opacity 2s;pointer-events:none;text-shadow:0 0 10px #000');
+      const say = t => { cap.textContent = t; cap.style.opacity = .7; clearTimeout(st.capT); st.capT = setTimeout(() => { cap.style.opacity = 0 }, 4000) };
+      H.track(() => clearTimeout(st.capT));
       H.on(window, 'wheel', e => { st.sink = H.clamp(st.sink + e.deltaY * .0005, 0, 1) }, { passive: true });
       H.loop(dt => {
         if (st.drop[2] >= 0) st.drop[2] += dt;
@@ -138,6 +146,7 @@ void main(){
         x.clearRect(0, 0, cv.w, cv.h); x.save(); x.scale(cv.dpr, cv.dpr);
         const bloom = (key, a, grow) => { const [cx, cy, r] = where(key), rr = r * (1 + grow), gr = x.createRadialGradient(cx, cy, 0, cx, cy, rr); gr.addColorStop(0, `rgba(200,245,255,${.3 * a})`); gr.addColorStop(.4, `rgba(120,215,235,${.08 * a})`); gr.addColorStop(1, 'rgba(90,200,230,0)'); x.fillStyle = gr; x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.fill() };
         if (hv) bloom(hv, hva * (.8 + .2 * Math.sin(performance.now() / 300)), 0);   // a light comes on under the water, or on the chair's white paint
+        const hk = H._arm && performance.now() - H._arm.t < 9000 && !st.gone ? H._arm.k : null; if ((hk === 'chair' || hk === 'drain') && hit(...where(hk)) === hk) bloom(hk, 1 + .3 * Math.sin(performance.now() / 200), .25);   // what you touched stays lit, waiting
         if (fl) { fl.t += dt; bloom(fl.k, 2.6 * Math.max(0, 1 - fl.t / 1.2), fl.t * 1.2); if (fl.t > 1.2) fl = null }
         x.restore();
         sign.style.opacity = 1 - st.sink * 2;

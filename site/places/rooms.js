@@ -90,7 +90,10 @@ void main(){
       H.on(window, 'wheel', e => { st.v += e.deltaY * .003 }, { passive: true });
       let lastX = null;
       H.on(window, 'pointermove', e => { if (H.touch && P.down && lastX != null) st.head -= (e.clientX - lastX) * .006; lastX = e.clientX });
-      H.on(window, 'pointerdown', e => { lastX = e.clientX });
+      let downT = 0;
+      H.on(window, 'pointerdown', e => { lastX = e.clientX; downT = performance.now() });
+      // a quick tap is a knock on the wall. sometimes, somewhere down the corridor, something knocks back
+      H.on(window, 'pointerup', () => { if (performance.now() - downT > 220 || st.gone) return; H.thud(320, .12, .5); H.after(140, () => H.thud(300, .12, .4)); if (Math.random() < .45) H.after(1800 + Math.random() * 2500, () => { for (let i = 0; i < 2 + (Math.random() * 3 | 0); i++) H.after(i * 170, () => H.thud(260 + Math.random() * 20, .15, .12)) }) });
       const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
       H.loop(dt => {
         // turning

@@ -55,6 +55,9 @@ H.canvas2d = (scale = 1) => {
   fit(); H.on(window, 'resize', fit); return o;
 };
 // an invisible door, in fractions of the viewport
+// first touch plays, second commits: H.arm(key) is false the first time a thing is touched (do something in the world), true if touched again soon after
+H.arm = (key, ms = 9000) => { const t = performance.now(), a = H._arm; if (a && a.k === key && t - a.t < ms) { H._arm = null; return true } H._arm = { k: key, t }; return false };
+H.disarm = () => { H._arm = null };
 H.door = (x, y, w, h, to, o = {}) => {
   const d = H.el('div', `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%;cursor:${o.cursor || 'default'}`);
   d.className = 'door';
@@ -209,7 +212,7 @@ async function route() {
   leave();
   H.prevPath = H.path ?? ''; H.path = path;
   const first = path.split('/')[0], name = first in H.places && first !== 'nowhere' ? first : 'nowhere';
-  H.curName = name; H.cur = H.places[name];
+  H.curName = name; H.cur = H.places[name]; H._arm = null;
   M.seen[name] = (M.seen[name] || 0) + 1; M.trail = (M.trail || []).concat([[name, Date.now()]]).slice(-120); H.save();   // the order you walked in, for anything that wants to remember it
   document.title = H.cur.title ?? ' ';
   (H.cur.fav || (() => H.favDot(H.cur.color || '#222')))();

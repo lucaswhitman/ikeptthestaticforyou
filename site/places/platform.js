@@ -1,7 +1,8 @@
 // The platform: a station under a canopy, tracks running into the distance, the sky whatever time it really is.
 // The board lists places in the house. Most trains do not stop. In one window of one carriage, someone who looks like you.
 // Touch a line on the board and that train will come for you (hold to make it come sooner). When the doors open, step in.
-// Also: the WAY OUT sign. And if you touch the train as it passes, you might catch whoever was in the window.
+// Also: the WAY OUT sign (touch it once and the stairs breathe up at you; again to go). And if you touch the train as it passes, whoever was in the window
+// looks back; touch it again before it is gone and you catch them. The lines that go nowhere flip their status when you touch them.
 {
   let s = null;
   const RO = [2.35, 2.62, -2], TA = [.15, 2.05, 30];
@@ -196,18 +197,24 @@ void main(){
       way.style.transition = 'filter .4s,box-shadow .4s';
       way.onpointerenter = () => { way.style.filter = 'brightness(1.35)'; way.style.boxShadow = '0 6px 18px rgba(0,0,0,.45),0 0 30px rgba(60,230,140,.45)'; H.blip(1175, 1, .01) };
       way.onpointerleave = () => { way.style.filter = ''; way.style.boxShadow = '0 6px 18px rgba(0,0,0,.45),0 0 18px rgba(40,200,120,.15)' };
-      way.onclick = e => { e.stopPropagation(); way.onpointerenter(); way.style.filter = 'brightness(1.8)'; H.after(500, () => go(H.fresh(['under', 'waiting']))) };
+      const wayLeave = way.onpointerleave, sub2 = document.createElement('div'); sub2.style.cssText = 'font:italic 400 .78em Georgia,serif;letter-spacing:0;opacity:.85;margin-top:.35em;text-transform:none;display:none';
+      sub2.textContent = H.pick(['the stairs go down further than the street', 'warm air, coming up', 'someone is walking up them, slowly']); way.appendChild(sub2);
+      way.onclick = e => { e.stopPropagation(); way.onpointerenter();
+        if (!H.arm('way')) { way.onpointerleave = null; sub2.style.display = 'block'; H.thud(160, 1.6, .15); H.after(9000, () => { if (st.gone) return; sub2.style.display = 'none'; way.onpointerleave = wayLeave; wayLeave() }); return }   // a draft from below, and the sign stays lit
+        way.style.filter = 'brightness(1.8)'; H.after(500, () => go(H.fresh(['under', 'waiting']))) };
       const hhmm = m => { const d = new Date(Date.now() + m * 60000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') };
       const rows = []; let mins = 2 + (Math.random() * 4 | 0);
       const addRow = () => { const odd = Math.random() < .2; const [name, status] = odd ? H.pick(ODD) : [null, null]; const to = odd ? null : H.fresh(DESTS.filter(d => !rows.some(r => r.to === d)));
         rows.push({ at: hhmm(mins), to, name: name || H.NAMES[to].toUpperCase(), status: status || (Math.random() < .35 ? 'ON TIME' : 'DOES NOT STOP'), stop: odd ? false : null }); mins += 4 + (Math.random() * 9 | 0) };
       while (rows.length < 4) addRow();
+      if (rows.every(r => r.to)) { const [n, t] = H.pick(ODD); Object.assign(rows[3], { to: null, name: n, status: t, stop: false }) }   // there is always one that goes nowhere
       rows.forEach(r => { if (r.stop === null) r.stop = r.status === 'ON TIME' });
       const render = () => {
         board.innerHTML = '';
         const hd = document.createElement('div'); hd.textContent = 'DEPARTURES           PLATFORM 1'; hd.style.cssText = 'color:#ffd27a;opacity:.75;font-size:.8em;margin-bottom:.3em'; board.appendChild(hd);
         rows.forEach((r, i) => { const d = document.createElement('div'); d.textContent = `${r.at}  ${r.name.padEnd(24).slice(0, 24)} ${r.status}`;
           if (r.to) { d.style.cursor = 'pointer'; d.style.transition = 'color .3s,text-shadow .3s'; d.onpointerenter = () => { d.style.color = '#ffd890'; d.style.textShadow = '0 0 5px rgba(255,170,40,1),0 0 18px rgba(255,130,0,.7)'; H.blip(1976, .5, .006, 'square') }; d.onpointerleave = () => { d.style.color = ''; d.style.textShadow = '' }; d.onclick = e => { e.stopPropagation(); if (st.train) return; const [x] = rows.splice(i, 1); x.stop = true; x.status = 'ON TIME'; x.at = hhmm(1); rows.unshift(x); st.next = Math.min(st.next, 5); render(); H.blip(988, .4, .04); H.blip(784, .6, .04, 'sine', H.bus, .25) } }
+          else { d.style.cursor = 'pointer'; d.onclick = e => { e.stopPropagation(); r.status = H.pick(['CANCELLED', 'DELAYED', 'BOARDING', 'NO SERVICE', 'GO HOME', 'YOU MISSED IT', 'ON TIME', 'SEE STAFF', 'WAIT'].filter(x => x !== r.status)); render(); for (let k = 0; k < 7; k++) H.after(k * 45, () => H.thud(3000 + Math.random() * 1500, .03, .05)) } }   // the flaps clatter, and settle on something else
           if (r.status === 'CANCELLED' || r.status === 'NO SERVICE') d.style.opacity = .55;
           board.appendChild(d) });
       };
@@ -232,7 +239,7 @@ void main(){
         const px = e.clientX, py = e.clientY;
         const dz = doorAt(px, py);
         if (dz != null && !tr.boarded) { tr.boarded = dz; tr.dwell = Math.max(tr.dwell, 17.4); H.blip(659, .3, .05); H.blip(523, .5, .05, 'sine', H.bus, .3); H.lose('boarded', `a train to ${H.NAMES[tr.to]}`, 'platform'); return H.after(1300, () => go(tr.to)) }   // you step in; the doors close behind you
-        if (!tr.stop && Math.abs(tr.v) > 5) { const [x0, y0] = proj([-.2, 3.4, Math.max(tr.tz, 1)]), [, y1] = proj([-.2, .5, Math.max(tr.tz, 1)]); if (px < x0 + 40 && py > y0 && py < y1) { H.lose('glimpsed', 'your own face in the window of a train that did not stop', 'platform'); return go(H.fresh(['mirror', 'witness'])) } }
+        if (!tr.stop && Math.abs(tr.v) > 5) { const [x0, y0] = proj([-.2, 3.4, Math.max(tr.tz, 1)]), [, y1] = proj([-.2, .5, Math.max(tr.tz, 1)]); if (px < x0 + 40 && py > y0 && py < y1) { if (!H.arm('face' + st.count)) { H.whisper('it looked back', 3000); H.thud(110, .5, .2); return } H.lose('glimpsed', 'your own face in the window of a train that did not stop', 'platform'); return go(H.fresh(['mirror', 'witness'])) } }
       });
       // any open door that is on screen, by its world z
       const doorAt = (px, py) => { const tr = st.train; if (!tr || tr.phase !== 'dwell' || tr.door < .6) return null;

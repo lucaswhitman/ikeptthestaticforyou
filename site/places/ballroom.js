@@ -255,7 +255,15 @@ void main(){
       H.track(() => { stage.style.cursor = '' });
       H.on(stage, 'pointerdown', e => {
         if (st.flT) return;
-        const { hit } = pick(e.clientX, e.clientY); if (!hit) return;
+        const { hit } = pick(e.clientX, e.clientY); if (!hit) { H.disarm(); st.op = null; return }
+        if (!H.arm(hit.k + '.' + hit.i)) {   // first touch: the window lets the night in, the mirror shows who you are dancing with, the musicians' door opens on the music
+          st.op = { k: hit.k, i: hit.i, t: 9 };
+          if (hit.k === 1) { st.windT = 2.6; st.wind = 1.8; if (s) H.thud(500, 1.8, .12) }
+          if (hit.k === 2) { H.whisper('there are two of you', 2500); if (s) H.blip(1568, 3, .02) }
+          if (hit.k === 3) { s?.resume(); H.thud(140, .5, .12) }
+          return;
+        }
+        st.op = null;
         st.hov = hit.k; st.hi = hit.i; st.flT = 0;
         if (s) [0, 4, 7, 12].forEach((n, k) => H.blip(440 * Math.pow(2, n / 12), 2.2, .025, 'sine', H.bus, k * .09));
         H.after(1300, () => go(ways[hit.k]()));
@@ -282,7 +290,8 @@ void main(){
       H.loop((dt, now) => {
         st.t += dt;
         const ft = pick(P.x, P.y), hov = !st.flT && ft.hit;
-        if (!st.flT) { st.hov = hov ? hov.k : 0; st.hi = hov ? hov.i : -1 }
+        if (st.op && (st.op.t -= dt) <= 0) st.op = null;
+        if (!st.flT) { const o = hov || st.op; st.hov = o ? o.k : 0; st.hi = o ? o.i : -1 }
         if (hov && (hov.k !== st.lastK || hov.i !== st.lastI) && s) H.blip(hov.k === 3 ? 523 : hov.k === 2 ? 1568 : 1175, 1.6, .012);
         st.lastK = hov?.k; st.lastI = hov?.i; stage.style.cursor = hov || st.flT != null ? 'pointer' : '';
         if (st.flT != null) st.flT += dt;
@@ -312,8 +321,9 @@ void main(){
         cam();
         const swing = st.sw.map(v => Math.sin(v) * 2.4), Cc = [swing[0], 5.75 + (Math.cos(st.sw[0]) - 1 + Math.cos(st.sw[1]) - 1) * 1.2, CZ + swing[1]];
         for (let i = 0; i < 24; i++) { const f = st.foot[i]; fp[i * 3] = f ? f[0] : 0; fp[i * 3 + 1] = f ? f[1] : 0; fp[i * 3 + 2] = f ? st.t - f[2] : 99 }
-        if (g) { gl.uniform3fv(fpLoc, fp); g.draw({ RO, TA, C: Cc, PA: st.A, PB: st.B, FOC: foc(), GR: st.gr, FILL: st.fill, HOV: st.hov, HI: st.hi, FL: st.flT == null ? 0 : Math.min(1, st.flT), WIND: st.wind, MOON: 1 + late * .35, CAND: 1 - late * .3 }) }
-        if (s) s.grace(st.gr);
+        const mz = st.op ? st.op.i * 4 + 2 : 0, mo = st.op?.k === 2 ? [W * .55, mz + .45 * (mz - RO[2]), st.t * 2.2] : null;   // in the mirror you touched, the two of you are already dancing (stood where that glass can see them)
+        if (g) { gl.uniform3fv(fpLoc, fp); g.draw({ RO, TA, C: Cc, PA: mo ? [mo[0] + Math.cos(mo[2]) * .4, mo[1] + Math.sin(mo[2]) * .4] : st.A, PB: mo ? [mo[0] - Math.cos(mo[2]) * .4, mo[1] - Math.sin(mo[2]) * .4] : st.B, FOC: foc(), GR: st.op?.k === 2 ? Math.max(st.gr, .9) : st.gr, FILL: st.fill, HOV: st.hov, HI: st.hi, FL: st.flT == null ? (st.op && st.hov === st.op.k && st.hi === st.op.i ? .25 + .05 * Math.sin(st.t * 3) : 0) : Math.min(1, st.flT), WIND: st.wind, MOON: 1 + late * .35, CAND: 1 - late * .3 }) }
+        if (s) s.grace(st.gr + (st.op?.k === 1 ? 2 : 0));
       });
     },
     sound(ac, bus) {

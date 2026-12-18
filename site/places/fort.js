@@ -2,6 +2,7 @@
 // The flashlight follows you; drag to write with it, hold still to make a shadow puppet.
 // Sometimes there is a puppet in the beam that isn't yours. Sometimes a hand on the outside of the sheet.
 // Someone will call you for dinner (hold to make the evening pass). Out through the flap; up through the stars; the hand.
+// The first touch only lifts the flap (house light pours in), brightens the stars, or presses back on the hand. The second goes.
 {
   let s = null;
   const RO = [0, .5, -.35], TA = [0, .86, 2];
@@ -157,15 +158,21 @@ void main(){
       const what = (px, py) => {
         const fl = proj([-1.2, .15, 1.45]), flT = proj([-1.2, .8, 1.45]);
         if (Math.abs(px - fl[0]) < innerWidth * .09 && py > flT[1] - 20 && py < fl[1] + innerHeight * .2 && px < innerWidth * .4) return 'flap';
-        if (st.gh > .5) { const [hx, hy] = proj([st.ghp[0], st.ghp[1], 2.3]); if (Math.hypot(px - hx, py - hy) < innerHeight * .1) return 'hand' }
+        if (st.gh > .5 || st.open === 'hand') { const [hx, hy] = proj([st.ghp[0], st.ghp[1], 2.3]); if (Math.hypot(px - hx, py - hy) < innerHeight * .1) return 'hand' }
         return ray(px, py)[1] > .55 && st.pupA < .2 ? 'stars' : null;
       };
       let near = null, sg = 0; H.track(() => { stage.style.cursor = '' });
       H.on(stage, 'pointerdown', e => {
         const w = what(e.clientX, e.clientY);
+        if (w && !st.pick && !H.arm(w)) {   // first touch: it answers, and stays like that a while
+          st.open = w; const me = st.openN = (st.openN || 0) + 1; H.after(9000, () => { if (st.openN === me) st.open = null });
+          if (w === 'hand') { st.gh = Math.max(st.gh, 5.5); H.thud(90, .5, .3); H.whisper('it pressed back', 3000) }   // it stays, and leans in
+          else if (s) w === 'flap' ? (H.thud(500, .3, .08), H.blip(330, 2, .012)) : H.blip(2093, 2.5, .015);
+          return;
+        }
         if (w && !st.pick) { st.pick = w; if (w === 'hand') H.whisper('it was waiting for you to notice', 3000); if (s) H.blip(w === 'stars' ? 1568 : 392, 1.6, .02);
           return H.after(600, () => go(w === 'flap' ? (st.called ? 'kitchen' : H.fresh(['kitchen', 'attic', 'letters', 'drive', 'witness'])) : w === 'hand' ? H.fresh(['mirror', 'under', 'witness']) : H.fresh(['orbit', 'aurora', 'orrery']))) }
-        last = [e.clientX, e.clientY];
+        st.open = null; last = [e.clientX, e.clientY];
       });
       H.on(window, 'pointerup', () => { last = null });
       H.loop((dt, now) => {
@@ -183,6 +190,7 @@ void main(){
         if (st.still > 5 && st.pup === 1 && !st.gone) { H.whisper('it flew away', 2500); H.lose('puppet', 'a shadow bird that flew off', 'fort'); go(H.fresh(['garden', 'moths', 'orbit'])) }
         // a hand pressed to the outside of the sheet
         st.ghT -= dt; if (st.ghT < 0) { st.ghT = 40 + Math.random() * 40; st.gh = 7; st.ghp = [(Math.random() - .5) * 1.2, .45 + Math.random() * .4] }
+        if (st.open === 'hand') st.gh = Math.max(st.gh, 3);   // it waits while you decide
         st.gh = Math.max(0, st.gh - dt); const gha = H.clamp(Math.min(st.gh, 7 - st.gh) / 1.5, 0, 1);
         if (gha > 0) st.ghp[0] += Math.sin(now * .7) * dt * .03;
         // dinner
@@ -196,8 +204,8 @@ void main(){
         }
         const nw = st.pick || (H.touch && !P.down ? null : what(P.x, P.y));
         if (nw !== near) { near = nw; stage.style.cursor = nw ? 'pointer' : ''; if (nw && s) H.blip(nw === 'stars' ? 2093 : nw === 'hand' ? 196 : 523, 1.2, .01) }
-        sg += ((near === 'stars' ? (st.pick ? 2.5 : 1) : 0) - sg) * Math.min(1, dt * 3);
-        if (near === 'flap' && st.pick) st.call = Math.max(st.call, 1);   // the house light, flooding in through the flap
+        sg += ((near === 'stars' ? (st.pick ? 2.5 : 1) : st.open === 'stars' ? 1.8 : 0) - sg) * Math.min(1, dt * 3);
+        if (near === 'flap' && st.pick) st.call = Math.max(st.call, 1); else if (st.open === 'flap') st.call = Math.max(st.call, .85);   // the house light, flooding in through the flap
         const lo = [RO[0] + .12, RO[1] - .16, RO[2] + .05];
         g?.draw({ FOC: foc(), DAY, PUP: st.pup, PUPA: st.pupA, CALL: st.call, GH: gha, FD: st.fd, LO: lo, GHP: st.ghp, SG: sg });
       });

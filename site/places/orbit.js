@@ -40,11 +40,14 @@ void main(){
       const g = H.shader(FRAG, { scale: .6 });
       const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
       const say = H.el('div', 'display:flex;align-items:flex-end;justify-content:center;padding-bottom:12vh;box-sizing:border-box;font:italic 15px Georgia;color:rgba(200,215,255,0);transition:color 3s;pointer-events:none;text-align:center');
-      const sats = m.lost.slice(-12).map((l, i) => { const e = H.el('div', `position:absolute;inset:auto;left:0;top:0;padding:6px;font:italic 11px Georgia;color:rgba(200,200,220,.35);white-space:nowrap;cursor:pointer;transition:color .6s,text-shadow .6s`); e.textContent = '\u00b7 ' + l.t.slice(0, 40);
+      const sats = m.lost.slice(-12).map((l, i) => { const e = H.el('div', `position:absolute;inset:auto;left:0;top:0;padding:6px;font:italic 11px Georgia;color:rgba(200,200,220,.35);white-space:nowrap;cursor:pointer;transition:color .6s,text-shadow .6s`); e.textContent = '\u00b7 ' + l.t.slice(0, 40); e.dataset.sat = 1;
         e.onpointerenter = () => { e.style.color = 'rgba(225,230,255,.85)'; e.style.textShadow = '0 0 8px rgba(170,190,255,.7)'; if (s) H.blip(1760, 1.2, .01) }; e.onpointerleave = () => { e.style.color = 'rgba(200,200,220,.35)'; e.style.textShadow = '' };   // a lost thing turns in the light when you near it
-        e.onclick = () => { e.style.color = '#fff'; e.style.textShadow = '0 0 14px #aac'; go('lost') }; return { e, a: Math.random() * 6.28, r: .25 + Math.random() * .3, w: (.01 + Math.random() * .02) * (Math.random() < .5 ? 1 : -1) } });
+        e.onclick = ev => { ev.stopPropagation(); if (!H.arm('sat' + i)) { if (s) H.blip(1760, 2, .015); return tell(`\u201c${l.t}\u201d \u2014 left ${H.ago(l.at)}${H.NAMES[l.f] ? ' in ' + H.NAMES[l.f] : ''}. it has been circling since.`) }   // first it tells you what it was; then it takes you to it
+          e.style.color = '#fff'; e.style.textShadow = '0 0 14px #aac'; go('lost') }; return { e, a: Math.random() * 6.28, r: .25 + Math.random() * .3, w: (.01 + Math.random() * .02) * (Math.random() < .5 ? 1 : -1) } });
       const LINES = ['everyone you have ever loved is on that dot.', 'it is smaller than a single point of light on your screen.', `a signal you sent ${H.ago(m.first)} is only now arriving here.`, 'from this far away, there are no borders. only the light.', 'it is very quiet. it is not lonely. it is just far.'];
       let li = 0;
+      const tell = t => { say.textContent = t; say.style.color = 'rgba(200,215,255,.7)'; st.msgT = 12; clearTimeout(st.tellT); st.tellT = setTimeout(() => { say.style.color = 'rgba(200,215,255,0)' }, 6000) };
+      H.track(() => clearTimeout(st.tellT));
       const dotPos = () => [.18 - st.drift * .002, -.04 + Math.sin(performance.now() / 9000) * .01], disc = () => [Math.max(-.38, .1 - innerWidth / innerHeight / 2), .2];   // a narrow screen still has room for the record
       const hit = (cx, cy) => {
         const u = [(cx - innerWidth / 2) / innerHeight, -(cy - innerHeight / 2) / innerHeight], [dx, dy] = dotPos(), dp = disc();
@@ -54,7 +57,18 @@ void main(){
       const hv = [0, 0], fl = [0, 0];
       H.track(() => { stage.style.cursor = '' });
       H.on(stage, 'pointerdown', e => {
-        const k = hit(e.clientX, e.clientY); if (!k) return;
+        if (e.target.dataset.sat) return;
+        const k = hit(e.clientX, e.clientY);
+        if (!k) {   // a toy: touch the dark and a star comes on there, sings once, and goes out
+          H.disarm(); const d = H.el('div', `left:${e.clientX - 40}px;top:${e.clientY - 40}px;width:80px;height:80px;inset:auto;position:absolute;pointer-events:none;border-radius:50%;background:radial-gradient(circle,#fff 0,rgba(200,215,255,.7) 4%,rgba(120,150,255,.12) 22%,transparent 60%);transition:opacity 4s,transform 4s;transform:scale(.2)`);
+          requestAnimationFrame(() => requestAnimationFrame(() => { d.style.transform = 'scale(1)'; d.style.opacity = 0 })); H.after(4200, () => d.remove());
+          if (s) H.blip([220, 247, 277, 330, 370, 440, 494, 554, 659][(1 - e.clientY / innerHeight) * 9 | 0] * 2, 3.5, .025, 'sine', H.bus);
+          return;
+        }
+        if (!H.arm(k)) {   // the first touch only listens
+          if (k === 'dot') { if (s) [0, .2, .3, .7, .8, .9].forEach(w => H.blip(1318, .06, .02, 'sine', H.bus, w)); return tell(H.pick(['a voice, very faint: \u201cis that you?\u201d', 'someone down there is calling you in for dinner', 'it is morning there. someone is making coffee for two'])) }
+          if (s) [0, 4, 7, 11, 12, 7].forEach((n, j) => H.blip(392 * Math.pow(2, n / 12), 1.4, .02, 'triangle', H.bus, j * .35)); return tell(H.pick(['the record plays: \u201chello from the children of planet earth\u201d', 'the record plays a heartbeat, then a kiss', 'the record plays your name. you never sent it']));
+        }
         if (k === 'dot') { fl[0] = 1; H.lose('home', 'you touched home from very far away', 'orbit'); return go('kitchen') }
         fl[1] = 1; go('spectrum');
       });
@@ -67,8 +81,10 @@ void main(){
         const k = H.touch ? null : hit(P.x, P.y);   // home brightens when your hand comes close; the record catches the light
         if (k && !hv[k === 'dot' ? 0 : 1] && s) H.blip(k === 'dot' ? 1318 : 523, 1.6, .012);
         stage.style.cursor = k ? 'pointer' : '';
-        [0, 1].forEach(i => { hv[i] = H.clamp(hv[i] + ((k === 'dot') === !i && k ? dt * 2.5 : -dt * 2), 0, 1); if (fl[i]) fl[i] += dt * 4 });
-        g?.draw({ DRIFT: st.drift, DOT: dotPos(), DISC: disc(), HV: [hv[0] + fl[0], hv[1] + fl[1]] });
+        const hk = H._arm && performance.now() - H._arm.t < 9000 && !st.gone ? H._arm.k : null;   // the one you touched stays lit, waiting
+        [0, 1].forEach(i => { hv[i] = H.clamp(hv[i] + ((k === 'dot') === !i && k || hk === ['dot', 'disc'][i] ? dt * 2.5 : -dt * 2), 0, 1); if (fl[i]) fl[i] += dt * 4 });
+        sats.forEach((q, j) => { const on = hk === 'sat' + j; if (on !== !!q.on) { q.on = on; q.e.style.color = on ? 'rgba(235,238,255,.95)' : 'rgba(200,200,220,.35)'; q.e.style.textShadow = on ? '0 0 12px rgba(170,190,255,.9)' : '' } });
+        g?.draw({ DRIFT: st.drift, DOT: dotPos(), DISC: disc(), HV: [hv[0] * (hk === 'dot' ? 1.4 + .4 * Math.sin(now * 5) : 1) + fl[0], hv[1] * (hk === 'disc' ? 1.5 : 1) + fl[1]] });
         if (s) s.g.gain.setTargetAtTime(.03 / (1 + st.drift * .03), H.ac.currentTime, .5);
       });
     },

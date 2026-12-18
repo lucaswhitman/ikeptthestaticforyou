@@ -60,6 +60,13 @@ ${m.visits > 1 ? '<p><small>(you have always been visitor number 0000001)</small
       };
       decay(rot * 300 | 0);
       H.on(root, 'scroll', () => { rot += .0015 });
+      // first click on a link only starts it loading, the way they used to: it goes red, the status bar says where. click again to go
+      const bar = H.el('div', 'position:absolute;left:0;right:0;top:auto;bottom:0;height:auto;background:#c0c0c0;border-top:2px solid #fff;font:12px "MS Sans Serif",Arial,sans-serif;padding:2px 8px;color:#000;display:none;pointer-events:none'); H.track(() => clearInterval(bar.iv));
+      H.on(root, 'click', e => { const a = e.target.closest('a'); if (!a) { H.disarm(); return } const h = a.getAttribute('href'); if (H.arm(h)) return; e.preventDefault();
+        root.querySelectorAll('a').forEach(o => { o.style.color = ''; o.style.textDecoration = '' }); a.style.color = '#f00'; a.style.textDecoration = 'underline wavy';
+        const to = h.replace(/^#\/?/, ''), nm = H.NAMES[to.split('/')[0]] || to; bar.style.display = ''; bar.textContent = 'Opening page ' + nm + '...'; H.blip(1200, .08, .03, 'square');
+        let k = 0; clearInterval(bar.iv); bar.iv = setInterval(() => { k++; bar.textContent = k < 6 ? 'Opening page ' + nm + '.'.repeat(1 + k % 3) + '  (' + (k * 17 % 100) + '% of 1 item)' : 'Document: Not Done. click again'; if (k > 12) clearInterval(bar.iv) }, 600);
+      });
       H.on(root, 'pointerdown', e => { if (!e.target.closest('a,input,button')) { rot += .03; decay(12) } });   // touching it makes it rot faster
       H.every(500, () => {
         rot += .004; decay(1 + rot * 10 | 0);

@@ -136,8 +136,16 @@ void main(){
         if (drawing) { drawing.remove(); drawing = null; return }
         const i = hit(px, py);
         if (typeof i === 'number') { if (st.oi !== i) { st.oi = i; st.oa = 0; card.style.opacity = 0; H.thud(160, .5, .5); if (s) [0, 4, 7, 12, 7, 4].forEach((n, k) => H.blip(1046 * Math.pow(2, n / 12), 1.2, .03, 'sine', H.bus, k * .28)); H.lose('opened', `a box from ${boxes[i].year}: ${boxes[i].thing[0]}`, 'attic') } return }
-        if (i) { fl = { k: i, t: 0 }; go(i === 'moon' ? 'snow' : 'kitchen') }
+        if (!i) return H.disarm();
+        if (!H.arm(i)) {   // the first touch only wakes it: snow in the moonbeam, or someone moving about downstairs
+          if (i === 'moon') { if (s) [0, 7, 12, 19].forEach((n, k) => H.blip(1568 * Math.pow(2, n / 12), 2, .012, 'sine', H.bus, k * .35)); return say(H.pick(['it is snowing in the beam', 'the moon is very close tonight', 'it was snowing the night you were born'])) }
+          [0, .55, 1.1, 1.65].forEach(w => H.after(w * 1000, () => H.thud(120, .3, .4))); return say(H.pick(['someone is walking around down there', 'dinner is almost ready', 'the radio is on downstairs', 'you can hear the kettle']));
+        }
+        fl = { k: i, t: 0 }; go(i === 'moon' ? 'snow' : 'kitchen');
       });
+      const cap = H.el('div', 'inset:auto 0 7vh 0;text-align:center;font:italic 15px Georgia;color:#e6d2b8;opacity:0;transition:opacity 2s;pointer-events:none;text-shadow:0 0 10px #000');
+      const say = t => { cap.textContent = t; cap.style.opacity = .7; clearTimeout(st.capT); st.capT = setTimeout(() => { cap.style.opacity = 0 }, 4000) };
+      H.track(() => clearTimeout(st.capT));
       H.loop((dt, now) => {
         const W = cv.w, Hh = cv.h, d = cv.dpr;
         if (st.oi >= 0) { st.oa = Math.min(1, st.oa + dt * (P.down ? 3 : .8)); if (st.oa > .6) card.style.opacity = 1 }
@@ -151,6 +159,9 @@ void main(){
         const bloom = (cx, cy, rr, a, c) => { const gr = x.createRadialGradient(cx, cy, 0, cx, cy, rr); gr.addColorStop(0, `rgba(${c},${.3 * a})`); gr.addColorStop(.4, `rgba(${c},${.1 * a})`); gr.addColorStop(1, `rgba(${c},0)`); x.fillStyle = gr; x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.fill() };
         const glowAt = (key, a, grow) => { if (key === 'moon') { const [mx, my, mf] = proj(MOON); bloom(mx, my, MR * mf * (2.2 + grow), a * 1.5, '190,210,255') } else if (key === 'trap') { const t0 = proj([-.45, 0, .18]), t1 = proj([.45, 0, .82]); bloom((t0[0] + t1[0]) / 2, Math.min((t0[1] + t1[1]) / 2, innerHeight), (t1[0] - t0[0]) * (.7 + grow), a, '255,170,90') } };
         if (typeof hv === 'string') glowAt(hv, hva * (.85 + .15 * Math.sin(now * 2.4)), 0);
+        const hk = H._arm && performance.now() - H._arm.t < 9000 && !st.gone ? H._arm.k : null;   // what you touched stays awake, waiting for the second touch
+        if (hk === 'moon' || hk === 'trap') glowAt(hk, .9 + .3 * Math.sin(now * 3), .3);
+        if (hk === 'moon') { const [mx, my, mf] = proj(MOON); x.fillStyle = 'rgba(235,240,255,.7)'; for (let j = 0; j < 40; j++) { const r1 = Math.sin(j * 91.7) * .5 + .5, fy = (now * (14 + r1 * 20) + j * 37) % (innerHeight - my); x.beginPath(); x.arc(mx + (Math.sin(j * 12.9) * .8 + Math.sin(now * .7 + j) * .2) * MR * mf + fy * .62, my + fy, .8 + r1 * 1.4, 0, 7); x.fill() } }   // snow falls down the beam
         if (fl) { fl.t += dt; glowAt(fl.k, 2.4 * Math.max(0, 1 - fl.t / 1.2), fl.t * 1.4); if (fl.t > 1.2) fl = null }
         boxes.forEach((bo, i) => {   // years in marker on the front of each box
           const [bx, bz, w, h, dd, y0] = bo.b, [cx, cy, f] = proj([bx - w * .22, y0 + h * .55, bz - dd / 2 - .005]), on = hv === i ? hva : 0;

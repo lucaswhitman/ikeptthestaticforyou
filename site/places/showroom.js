@@ -4,7 +4,7 @@
   let s = null;
   const NC = 11, NR = 4, CW = .74, CHH = .6, BASE = .3, ZF = -.25;
   const FRAG = `
-uniform vec3 RO,TA;uniform float FOC,DAY,HI,HJ,HA,FLR,CARZ,CARA,SLF,BLINK,SLX,SURF;uniform sampler2D TX;
+uniform vec3 RO,TA;uniform float FOC,DAY,HI,HJ,HA,TUN,FLR,CARZ,CARA,SLF,BLINK,SLX,SURF;uniform sampler2D TX;
 #define CW ${CW.toFixed(2)}
 #define CH ${CHH.toFixed(2)}
 #define BASE ${BASE.toFixed(2)}
@@ -21,7 +21,7 @@ vec4 tge(vec2 c){return texture2D(TX,vec2((c.x+5.5)/11.,(c.y+4.5)/8.));}
 void dims(vec2 c,out vec3 hs,out vec3 ct,out float sty){vec4 g=tge(c);hs=vec3(CW*.5*(.72+.24*g.r),CH*.5*(.68+.28*g.g),.21);ct=vec3(c.x*CW+(g.b-.5)*.04,BASE+c.y*CH+.013+hs.y,ZF+.1*g.b+hs.z);sty=floor(g.a*3.+.5);}
 float tvd(vec3 p,vec2 c){vec3 hs,ct;float s;dims(c,hs,ct,s);return bx(p-ct,hs-.025)-.025;}
 // how brightly a set is burning right now: each breathes on its own, the one you're near burns hotter
-float gain(vec2 c){float hv=HA*step(abs(c.x-HI)+abs(c.y-HJ),.1);return (.8+.2*sin(T*(1.3+fract(c.x*.37+c.y*.61)*2.)+c.y*5.+c.x))*(1.+hv*.7+hv*FLR*4.)*(1.+SURF*.3*sin(T*40.+c.x*9.+c.y*4.));}
+float gain(vec2 c){float hv=HA*step(abs(c.x-HI)+abs(c.y-HJ),.1);return (.8+.2*sin(T*(1.3+fract(c.x*.37+c.y*.61)*2.)+c.y*5.+c.x))*(1.+hv*.7+hv*TUN*.7+hv*FLR*4.)*(1.+SURF*.3*sin(T*40.+c.x*9.+c.y*4.));}
 vec2 map(vec3 p){
   vec2 r=vec2(p.y,1.);
   r=U(r,vec2(min(min(3.2-p.y,.6-p.z),min(p.x+4.9,p.z+7.5)),2.));
@@ -70,7 +70,7 @@ vec3 motif(float m,vec2 q,float t,vec3 c,float sd){
 // one set's glass: the picture, bent by the tube, ruled with scanlines, rolled by a slow bar
 vec3 screen(vec2 c,vec2 q,float t,float dist,out float inside){
   vec4 ch=tch(c);float m=floor(ch.a*255./16.+.01);float st=mod(ch.a*255.,16.)/15.;
-  float hv=HA*step(abs(c.x-HI)+abs(c.y-HJ),.1);q.y+=hv*.012*sin(T*53.)*(1.-FLR);
+  float hv=HA*step(abs(c.x-HI)+abs(c.y-HJ),.1);q.y+=hv*.012*sin(T*53.)*(1.-FLR)*(1.-TUN);
   vec2 u=q*(1.+.08*dot(q,q));inside=step(max(abs(u.x),abs(u.y)),1.);
   float sd=h(c+.3);vec3 col=motif(m,u,T+sd*30.,lin(ch.rgb)*1.3,sd);
   float nz=h(floor(u*vec2(80.,60.))*.31+fract(T*11.3)*4.1);col=mix(col,vec3(nz)*.6,clamp(st*.8+SURF*.5,0.,.9));
@@ -220,7 +220,7 @@ void main(){
       upload();
       // a set changes its own channel: a burst of snow, then somewhere else
       const osd = {};
-      const retune = (k, n) => { const c = cells[k]; if (c.self || c.fake) return; const nm = n || draw1(); c.st = 15; upload(); osd[k] = performance.now(); s?.chan(); setTimeout(() => { if (cells[k] !== c) return; Object.assign(c, { name: nm, path: nm, back: 0, st: 1 }); upload() }, 260 + Math.random() * 300) };
+      const retune = (k, n) => { const c = cells[k]; if (c.self || c.fake || k === st.tv) return; const nm = n || draw1(); c.st = 15; upload(); osd[k] = performance.now(); s?.chan(); setTimeout(() => { if (cells[k] !== c) return; Object.assign(c, { name: nm, path: nm, back: 0, st: 1 }); upload() }, 260 + Math.random() * 300) };
       H.every(7000, () => { if (Math.random() < .7 && !st.go) retune(Math.random() * cells.length | 0) });
       // now and then every set shows the same thing, for a moment
       const sameAll = () => { H.after(45000 + Math.random() * 70000, sameAll); if (st.go) return; same = Math.random() < .5 ? cells[selfI] : { name: draw1() }; same.path = same.path || same.name; upload(); s?.chan(); H.after(2600, () => { same = null; upload() }) };
@@ -241,12 +241,17 @@ void main(){
       H.on(stage, 'pointermove', e => { if (P.down && H.touch && pressAt) st.drag = H.clamp(d0 - (e.clientX - px0) / innerWidth * 5, -3, 3) });
       H.on(stage, 'pointerup', e => {
         const quick = performance.now() - pressAt < 400 && Math.hypot(e.clientX - px0, e.clientY - py0) < 14; pressAt = 0;
-        if (!quick || st.go) return; const k = hit(e.clientX, e.clientY); if (k < 0) return;
+        if (!quick || st.go) return; const k = hit(e.clientX, e.clientY); if (k < 0) { H.disarm(); untune(); return }
+        if (!H.arm('tv' + k)) return tuneIn(k);   // the first touch only turns it up: the picture steadies, and you can hear where it is
         const c = same || cells[k]; hv.k = k; hv.a = 1; hv.fl = .001; st.go = { k, path: c.path, from: cam.map(v => Array.isArray(v) ? v.slice() : v) };
         s?.thunk(); if (c.self) H.lose('saw', 'you saw yourself on a television in the showroom', 'showroom');
       });
+      // a set you have touched: the snow clears, the hold steadies, and its sound comes up out of the speaker
+      let tvA = null;
+      const untune = () => { if (st.tv == null) return; st.tv = null; tvA?.pause(); tvA = null };
+      const tuneIn = k => { untune(); const c = same || cells[k]; st.tv = k; st.tvT = 9; c.st = 1; upload(); s?.near(k); s?.chan(); if (!c.fake) tvA = H.clip((c.self ? 'showroom' : c.name) + '_room', .35, true); if (c.fake) H.whisper('there is nobody on this channel', 2500) };
       const hint = H.el('div', 'position:absolute;inset:auto 0 5vh 0;text-align:center;font:italic 12px Georgia;color:rgba(190,210,230,0);transition:color 2s;pointer-events:none');
-      hint.textContent = H.touch ? 'tap a set to go in \u00b7 drag to look along' : 'every set is somewhere \u00b7 hold to change the channels'; H.after(3000, () => hint.style.color = 'rgba(190,210,230,.32)'); H.after(11000, () => hint.style.color = 'rgba(190,210,230,0)');
+      hint.textContent = H.touch ? 'tap a set to listen \u00b7 drag to look along' : 'every set is somewhere \u00b7 hold to change the channels'; H.after(3000, () => hint.style.color = 'rgba(190,210,230,.32)'); H.after(11000, () => hint.style.color = 'rgba(190,210,230,0)');
       // headlights, sometimes, sweeping the room through the rain
       const car = () => { H.after(14000 + Math.random() * 30000, car); if (st.cara > 0) return; st.carz = -16; st.cara = 1; s?.car() };
       H.after(6000, car);
@@ -268,15 +273,16 @@ void main(){
           if (st.zoom >= 1 && !st.gone) { st.gone = 1; H.go(st.go.path) }
         }
         // what the hand is near
-        const k = st.go ? st.go.k : (H.touch && !P.down) ? -1 : hit(P.x, P.y);
+        if (st.tv != null && !st.go && (st.tvT -= dt) <= 0) untune();
+        const k0 = st.go ? st.go.k : (H.touch && !P.down) ? -1 : hit(P.x, P.y), k = k0 < 0 && st.tv != null ? st.tv : k0;
         if (k !== hv.k && !st.go) { hv.k = k; hv.a = 0; if (k >= 0) s?.near(k) }
         if (!st.go) stage.style.cursor = k >= 0 ? 'pointer' : '';
         hv.a = Math.min(1, hv.a + dt * 2.5); if (hv.fl) hv.fl = Math.min(1, hv.fl + dt * 1.2);
         const self = D[selfI], sp = proj(self.sc), slx = H.clamp((P.x - sp[0]) / innerWidth * 1.5, -.6, .6);
         st.slx = (st.slx ?? 0) + (slx - (st.slx ?? 0)) * Math.min(1, dt * .7);   // the little figure is you, but a beat behind
         const hk = hv.k >= 0 ? hv.k : 0;
-        g.draw({ RO: cam[0], TA: cam[1], FOC: cam[2], DAY: day, HI: (hk % NC) - 5, HJ: Math.floor(hk / NC), HA: hv.k >= 0 ? hv.a : 0, FLR: hv.fl, CARZ: st.carz, CARA: st.cara, SLF: st.slf, BLINK: (now % 2.2) < .12 ? 1 : .05, SLX: st.slx, SURF: st.surf });
-        if (s) { s.hum.gain.setTargetAtTime(hv.k >= 0 ? .05 * hv.a : 0, H.ac.currentTime, .15); s.hiss.gain.setTargetAtTime(.004 + st.surf * .05 + (hv.k >= 0 ? .01 : 0) + hv.fl * .1, H.ac.currentTime, .1) }
+        g.draw({ RO: cam[0], TA: cam[1], FOC: cam[2], DAY: day, HI: (hk % NC) - 5, HJ: Math.floor(hk / NC), HA: hv.k >= 0 ? hv.a : 0, TUN: st.tv != null && hv.k === st.tv ? 1 : 0, FLR: hv.fl, CARZ: st.carz, CARA: st.cara, SLF: st.slf, BLINK: (now % 2.2) < .12 ? 1 : .05, SLX: st.slx, SURF: st.surf });
+        if (s) { s.hum.gain.setTargetAtTime(hv.k >= 0 ? (st.tv === hv.k ? .1 : .05) * hv.a : 0, H.ac.currentTime, .15); s.hiss.gain.setTargetAtTime(.004 + st.surf * .05 + (hv.k >= 0 ? .01 : 0) + hv.fl * .1, H.ac.currentTime, .1) }
         // paper and glass: price tags, the name in the snow, the channel number, the clock that was never set
         const W = ov.w, Hh = ov.h, dd = ov.dpr; ox.clearRect(0, 0, W, Hh); ox.textAlign = 'center'; ox.textBaseline = 'middle';
         D.forEach((d, i) => {
@@ -288,7 +294,7 @@ void main(){
             if (A[2] > .4) { const [R, G2, B2] = rgb(H.places[c.name]?.color || '#9fd0ff'), f2 = H.clamp(1.4 - A[2] * .12, 0, 1); plane(A, B, C, tw, .065, () => { ox.rotate((i % 5 - 2) * .02); ox.fillStyle = `rgba(${80 + R * .2 | 0},${74 + G2 * .2 | 0},${66 + B2 * .2 | 0},${.5 * f2})`; ox.fillRect(0, 0, tw * 1000, 65); ox.font = '40px "Courier New", monospace'; ox.fillStyle = tag === 'NEW' ? `rgba(160,28,22,${.85 * f2})` : `rgba(22,18,14,${.8 * f2})`; ox.fillText(tag, tw * 500, 34) }) }
           }
           const showName = i === hv.k && hv.a > .05, osdT = osd[i] ? (performance.now() - osd[i]) / 1000 : 9;
-          if (showName) { const name = (same && !same.self) ? H.NAMES[same.name] : c.self ? 'the showroom' : c.fake ? c.name : (H.NAMES[c.name] ?? c.name); ox.font = `italic ${Math.max(9, sz * .11) * dd}px Georgia`; ox.fillStyle = `rgba(235,240,255,${(.16 + .1 * Math.random()) * hv.a * (1 - hv.fl)})`; ox.fillText(name, ((x0 + x1) / 2 + (Math.random() - .5) * 2) * dd, ((y0 + y1) / 2 + sz * .28) * dd) }
+          if (showName) { const name = (same && !same.self) ? H.NAMES[same.name] : c.self ? 'the showroom' : c.fake ? c.name : (H.NAMES[c.name] ?? c.name); ox.font = `italic ${Math.max(9, sz * .11) * dd}px Georgia`; ox.fillStyle = `rgba(235,240,255,${(st.tv === i ? .55 : .16 + .1 * Math.random()) * hv.a * (1 - hv.fl)})`; ox.fillText(name, ((x0 + x1) / 2 + (Math.random() - .5) * 2) * dd, ((y0 + y1) / 2 + sz * .28) * dd) }
           if (osdT < 1.6 && !c.self) { ox.font = `bold ${Math.max(7, sz * .1) * dd}px "Courier New", monospace`; ox.textAlign = 'left'; ox.fillStyle = `rgba(120,255,140,${.55 * (1 - osdT / 1.6)})`; ox.fillText('CH ' + String((i * 7 + (osd[i] / 1000 | 0)) % 99 + 2).padStart(2, '0'), (x0 + sz * .12) * dd, (y0 + sz * .14) * dd); ox.textAlign = 'center' }
         });
         // the banner along the plinth, and the clock that blinks there

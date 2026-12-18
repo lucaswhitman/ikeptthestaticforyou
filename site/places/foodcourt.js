@@ -2,6 +2,7 @@
 // humming, a fountain under the skylight. Every coin in it is someone else's wish (touch the water).
 // The muzak is the same four bars, and it is slowly going out of tune. One gate is half open onto somewhere else.
 // Exits: wishes that name a place, the half-open gate, the escalator, the skylight, the one chair someone set down for you.
+// Each of those answers the first touch (the gate lifts, the stairs hurry, the sky opens a little) and lets you through on the second.
 {
   let s = null;
   const RO = [.6, 1.75, -2.4], TA = [-.1, 1.55, 8];
@@ -203,6 +204,7 @@ void main(){
         const wt = what(px, py), w = unproj(px, py, .42);
         if (st.pick) return;
         if (wt === 'coin') {   // a coin
+          st.open = null; H.disarm();
           const [txt, to, mine] = deck[wi++ % deck.length];
           st.drop = 0; st.dropp = [w[0], w[1]]; cardAt = [w[0], .45, w[1]]; cardTo = to || null;
           const yr = 1971 + (Math.random() * 40 | 0), coin = H.pick(['a penny', 'a dime', 'a nickel', 'a quarter', 'a foreign coin', 'a token']);
@@ -216,8 +218,16 @@ void main(){
           return;
         }
         const to = wt === 'gate' ? gateTo : wt === 'esc' ? H.fresh(['stairwell', 'hotel', 'waiting', 'rooms']) : wt === 'seat' ? H.fresh(['kitchen', 'letters', 'waiting']) : wt === 'sky' ? (day > .5 ? H.fresh(['garden', 'aurora']) : H.fresh(['orbit', 'aurora', 'snow'])) : null;
+        if (to && !H.arm(wt)) {   // first touch: it answers, and stays like that a while
+          st.open = wt; const me = st.openN = (st.openN || 0) + 1; H.after(9000, () => { if (st.openN === me) { st.open = null; card.style.opacity = 0 } });
+          cardTo = null; card.style.pointerEvents = 'none'; card.innerHTML = '';
+          card.appendChild(document.createElement('div')).textContent = wt === 'gate' ? H.pick(['the grille lifts a little. the air under it is not mall air.', 'something on the other side is the colour of somewhere else.', 'it is open just enough to crawl under.']) : wt === 'esc' ? H.pick(['it is going up. it has been going up all night.', 'the steps hurry, as if you were late.', 'there is someone at the top, waiting to see if you come.']) : wt === 'seat' ? H.pick(['the chair is still warm. someone saved you a seat.', 'there is a tray, and a straw already in the cup.', 'the napkin has your name on it, spelled wrong.']) : day > .5 ? 'the skylight. a cloud, then another. the glass is warm.' : 'the skylight. stars, and a plane that is not moving.';
+          cardAt = wt === 'gate' ? [1.8, 1.4, 15] : wt === 'esc' ? [5.4, 1.4, 8] : wt === 'seat' ? [T0[0], 1.1, T0[1]] : [0, 4.6, 8]; card.style.opacity = 1;
+          if (s) wt === 'gate' ? H.thud(300, .8, .15) : wt === 'esc' ? H.thud(80, .8, .15) : H.blip(wt === 'sky' ? 1760 : 880, 2, .015);
+          return;
+        }
         if (to) { st.pick = wt; if (wt === 'seat') H.whisper('someone saved you a seat', 3000); H.thud(wt === 'esc' ? 80 : 400, .5, .15); return H.after(700, () => go(to)) }   // it answers first: the gate lifts, the stairs hurry, the sky opens
-        card.style.opacity = 0; cardTo = null;
+        card.style.opacity = 0; cardTo = null; st.open = null; H.disarm();
       });
       // what the hand is over: the water, the gate, the escalator, the saved seat, the skylight
       const what = (px, py) => { const w = unproj(px, py, .42), r = w && Math.hypot(w[0], w[1] - 6);
@@ -226,7 +236,7 @@ void main(){
       H.loop(dt => {
         const k = P.down ? 6 : 1; st.t += dt * k; st.held += P.down ? dt : 0;
         st.drop += dt;
-        const nw = st.pick || (H.touch && !P.down ? null : what(P.x, P.y));
+        const nw = st.pick || (H.touch && !P.down ? null : what(P.x, P.y)) || st.open || null;
         if (nw !== near) { near = nw; hv = 0; stage.style.cursor = nw ? 'pointer' : ''; if (nw) H.blip(nw === 'coin' ? 2637 : nw === 'sky' ? 1760 : nw === 'esc' ? 330 : 990, 1.3, .01) }
         hv = Math.min(st.pick ? 3 : 1, hv + dt * (st.pick ? 4 : 2));
         if (nw === 'coin' && !st.pick && (rip -= dt) < 0 && st.drop > 1.2) { const w = unproj(P.x, P.y, .42); if (w) { st.drop = .9; st.dropp = [w[0], w[1]]; rip = 1.4 } }   // the water feels you over it
