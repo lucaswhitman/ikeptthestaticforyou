@@ -253,23 +253,48 @@ void main(){
         if (inR(rect([2.75, 0], [3.57, 2.05], 1.75), x, y)) return 'door';
         return null;
       };
+      // inside a room you can look around before you leave: the little picture on the back wall is the way through
+      const picR = i => { const c = cell(i); return rect([c.x - .2, c.y + .34], [c.x + .2, c.y + .56], .9) };
+      const poke = i => {   // touch something in the room: the bulb swings, and whoever lives there turns to you
+        st.flick = .35; s?.peek(i); const d = DOLLS.find(d => d.room === i);
+        if (d) { d.yaw = H.clamp((P.x - proj(dpos(d))[0]) / innerWidth * -2.6, -1.3, 1.3); d.looked = true; d.away = 0; say(H.pick(['don\u2019t touch that', 'that\u2019s mine', 'you can stay', 'shh', 'we were playing', 'are you the new one?'])) }
+        else say(H.pick(['nobody lives here yet', 'it smells of you', 'someone was just here', 'the bed is still warm', 'there is dust on everything but the chair']));
+      };
+      const say = t => { cap.textContent = t; cap.style.opacity = .85; clearTimeout(st.capT); st.capT = setTimeout(() => { cap.style.opacity = 0 }, 3500) };
       const wind = () => { st.w = 1; st.boxIdle = 0; st.ni = 0; st.nt = .6; s?.wind() };
       H.track(() => { stage.style.cursor = '' });
+      H.on(window, 'keydown', e => { if (e.key === 'Escape') { st.inRoom = null; st.peer = null } });
       H.on(stage, 'pointerdown', e => {
         if (st.gone) return;
-        const t = pick(e.clientX, e.clientY); if (t == null) return;   // anywhere else: hold, and the night goes faster
+        const t = pick(e.clientX, e.clientY);
+        if (st.inRoom != null) {   // you are kneeling at one room
+          if (t === st.inRoom) {
+            if (t === EYEID) { st.flid = -1; st.eye = 1; st.flick = 1.2; s?.hum(1); H.whisper('it is your size', 3000); return go(H.fresh(['mirror', 'under', 'witness']), 1500) }
+            if (inR(picR(t), e.clientX, e.clientY, 10)) { st.fl = .01; st.flid = t; s?.chime(t); return go(rooms[t], 1000) }   // through the little picture
+            return poke(t);
+          }
+          if (typeof t !== 'number') { st.inRoom = null; st.peer = null; cap.style.opacity = 0; return }   // sit back
+        }
+        if (t == null) return;   // anywhere else: hold, and the night goes faster
         if (t === 'box') return wind();
-        if (t === 'door') { st.fl = .01; st.flid = -1; s?.creak(); return go(H.fresh(['hotel', 'stairwell', 'kitchen', 'attic', 'waiting']), 1100) }
-        if (t === 'lamp') { st.lampOff = .01; s?.click(); H.whisper('goodnight', 3000); return go(H.fresh(['under', 'stillness', 'well', 'moths']), 2200) }
-        if (H.touch && t !== st.peer) { st.peer = t; return }   // on glass, the first touch only peers in
-        if (t === EYEID) { st.flid = -1; st.eye = 1; st.flick = 1.2; s?.hum(1); H.whisper('it is your size', 3000); return go(H.fresh(['mirror', 'under', 'witness']), 1500) }
-        st.fl = .01; st.flid = t; s?.chime(t); go(rooms[t], 1000);
+        if (t === 'door') {   // the first time it only opens a little wider
+          if (!st.ajar) { st.ajar = 1; s?.creak(); say(H.pick(['the hall light is on', 'someone is downstairs', 'it was open when you came in'])); H.after(7000, () => { st.ajar = 0 }); return }
+          st.fl = .01; st.flid = -1; s?.creak(); return go(H.fresh(['hotel', 'stairwell', 'kitchen', 'attic', 'waiting']), 1100)
+        }
+        if (t === 'lamp') {   // off: the dark, and you hear them moving. on again: they are not where they were. leave it off long enough and you sleep
+          s?.click();
+          if (!st.dark) { st.dark = 1; st.darkT = 0; H.whisper('shh', 2000); return }
+          st.dark = 0; DOLLS.forEach(d => { placeDoll(d); d.yaw = 0; d.looked = true }); s?.creak(); say(H.pick(['they moved', 'all of them are looking at you', 'one of them is missing a shoe now'])); return;
+        }
+        if (typeof t === 'number') { st.inRoom = t; st.peer = t; st.ha = 0; s?.peek(t); if (t === EYEID) { st.eye = 1; st.flick = .8; s?.hum(.8) } }   // kneel closer
       });
       H.loop((dt, now) => {
         const k = P.down && !st.gone ? 5 : 1; st.t += dt * k;
         // what you are peering at
-        const hv = H.touch ? st.peer : pick(P.x, P.y);
-        stage.style.cursor = hv != null && !st.gone ? 'pointer' : '';
+        const hv = st.inRoom != null ? st.inRoom : H.touch ? st.peer : pick(P.x, P.y);
+        const onPic = st.inRoom != null && st.inRoom !== EYEID && !H.touch && inR(picR(st.inRoom), P.x, P.y, 10);
+        if (onPic !== st.onPic) { st.onPic = onPic; if (onPic) { say(H.NAMES[rooms[st.inRoom]] || ''); s?.chime(st.inRoom) } }
+        stage.style.cursor = !st.gone && (hv != null || pick(P.x, P.y) != null) ? 'pointer' : '';
         const room = typeof hv === 'number' ? hv : -1;
         if (room !== st.hov && !st.gone) { st.hov = room; st.ha = 0; if (room >= 0) room === EYEID ? s?.hum(.5) : s?.peek(room); else s?.hum(0) }
         st.ha = Math.min(1, st.ha + dt * 1.5);
@@ -277,7 +302,7 @@ void main(){
         // the camera leans in toward the room you are peering at
         const lean = st.hov >= 0 ? cell(st.hov).c : null, mx = (P.nx - .5) * .35, my = (P.ny - .5) * -.2;
         const tall = innerWidth < innerHeight ? -.35 : 0, RB = [RO0[0] + tall, RO0[1], RO0[2]], TB = [TA0[0] + tall, TA0[1], TA0[2]];
-        const roT = lean ? add(mul(RB, .7), mul(lean, .3)) : RB, taT = lean ? add(mul(TB, .45), mul(lean, .55)) : TB;
+        const ins = st.inRoom != null, roT = lean ? (ins ? add(add(mul(RB, .22), mul(lean, .78)), [0, .02, -.55]) : add(mul(RB, .7), mul(lean, .3))) : RB, taT = lean ? (ins ? add(lean, [0, -.02, .5]) : add(mul(TB, .45), mul(lean, .55))) : TB;
         const kk = Math.min(1, dt * 1.6); st.ro = st.ro ? st.ro.map((v, i) => v + (roT[i] + (i === 0 ? mx : i === 1 ? my : 0) - v) * kk) : RO0.slice(); st.ta = st.ta ? st.ta.map((v, i) => v + (taT[i] - v) * kk) : TA0.slice();
         let ro = st.ro.slice(); if (st.hov === EYEID) ro = ro.map(v => v + (Math.random() - .5) * .004 * Math.min(1, st.eyeT));   // it trembles, a little, when you look at it
         const ww = norm(sub(st.ta, ro)), uu = norm(cross([0, 1, 0], ww)); cam = [ro, ww, uu, cross(ww, uu)];
@@ -297,8 +322,9 @@ void main(){
         // the lamp falters, now and then, and the dark room is not empty
         st.flickT -= dt * k; if (st.flickT < 0) { st.flick = .9 + Math.random() * .9; st.flickT = 22 + Math.random() * 35 }
         if (st.flick > 0) { st.flick -= dt; if (now > st.flip) { st.flip = now + .04 + Math.random() * .12; st.lamp = Math.random() < .45 ? .06 : 1.1; s?.buzz(st.lamp) } st.eye = st.lamp > .5 ? 1 : .1 } else { st.lamp += (1 - st.lamp) * Math.min(1, dt * 6); st.eye = Math.max(0, st.eye - dt * 3) }
-        if (st.lampOff) { st.lampOff += dt; st.off = Math.max(0, 1 - st.lampOff * 1.6) }
-        const lamp = st.lamp * st.off * (st.lampOff ? Math.max(0, 1 - st.lampOff * 4) : 1);
+        st.off += ((st.dark ? .03 : 1) - st.off) * Math.min(1, dt * 5);
+        if (st.dark) { st.darkT += dt * k; if (st.darkT > 4 && Math.random() < dt * .8) s?.creak(); if (st.darkT > 14 && !st.gone) { H.whisper('goodnight', 3000); go(H.fresh(['under', 'stillness', 'well', 'moths']), 1500) } }
+        const lamp = st.lamp * st.off;
         if (st.fl) st.fl = Math.min(1, st.fl + dt * 1.4);
         // the music box runs down, and someone you cannot see winds it again
         st.w = Math.max(0, st.w - dt * k * .011);
