@@ -106,6 +106,7 @@ void main(){
       s = null;
       const g = H.shader(FRAG, { scale: .75 });
       const cv = H.canvas2d(), x = cv.x;
+      H.on(stage, 'pointerup', () => { if (H.touch) st.sleep = Math.max(0, st.sleep - .35) });   // a tap is a jolt: you wake a little
       const st = { sign: null, signT: 3, sleep: 0, talkT: 9, ti: 0, age: 2, wipe: -1, wipeT: 7, gone: false };
       const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
       const proj = (wx, wy, wz) => [innerWidth / 2 + wx / wz * innerHeight, innerHeight / 2 - (HZ + (wy - 1.2) / wz) * innerHeight];
@@ -115,7 +116,7 @@ void main(){
       H.track(() => window.speechSynthesis?.cancel());
       H.loop((dt, now) => {
         const W = cv.w, Hh = cv.h, d = cv.dpr;
-        st.sleep = H.clamp(st.sleep + (P.down ? dt / 4 : P.speed < .5 ? dt / 14 : -dt / 3), 0, 1);
+        st.sleep = H.clamp(st.sleep + (P.down ? dt / 4 : P.speed < .5 ? dt / (H.touch ? 50 : 14) : -dt / 3), 0, 1);   // a phone lies still in your hand: drowsiness comes slower there
         if (st.sleep >= 1) { H.lose('carried', 'someone carried you inside', 'drive'); go(H.fresh(['kitchen', 'attic', 'stillness', 'fort', 'platform', 'foodcourt'])) }
         st.age += dt; st.wipeT -= dt;
         if (st.wipeT <= 0 && st.wipe < 0) { st.wipe = 0; st.wipeT = 6 + Math.random() * 5 }
