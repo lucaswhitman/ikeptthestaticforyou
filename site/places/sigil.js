@@ -43,7 +43,7 @@
       H.on(stage, 'pointerdown', e => { if (verdict) return; cur = [[e.clientX, e.clientY]]; strokes.push(cur); idle = 0 });
       H.on(window, 'pointermove', e => { if (cur) { cur.push([e.clientX, e.clientY]); idle = 0; if (s && Math.random() < .3) H.blip(600 + (1 - P.ny) * 900, .15, .01, 'triangle') } });
       H.on(window, 'pointerup', () => { cur = null });
-      let floor = null;
+      let floor = null; H.track(() => { stage.style.cursor = '' });
       const paintFloor = (W, Hh, d) => {   // slate, chalk rings, runes: painted once
         const c = document.createElement('canvas'); c.width = W; c.height = Hh; const g = c.getContext('2d');
         const lw = Math.ceil(W / 6), lh = Math.ceil(Hh / 6), sm = document.createElement('canvas'); sm.width = lw; sm.height = lh;
@@ -81,6 +81,9 @@
           x.fillStyle = '#d8cbb0'; x.fillRect(cx - 3 * d, cy - 2 * d, 6 * d, 14 * d);
           x.fillStyle = `rgba(255,${190 + f * 40},120,.95)`; x.beginPath(); x.ellipse(cx + Math.sin(now * 5 + k) * d, cy - 6 * d, 2.2 * d, 5 * d * f, 0, 0, 7); x.fill();
         }
+        const pd = Math.hypot(P.x * d - W / 2, P.y * d - Hh / 2) / R0;   // inside the circle the slate wakes under you, asking to be marked
+        if (!verdict && !cur && pd < 1.15) { const a = (1 - pd / 1.15) * (.5 + .1 * Math.sin(now * 3)), cg = x.createRadialGradient(P.x * d, P.y * d, 0, P.x * d, P.y * d, 46 * d); cg.addColorStop(0, `rgba(215,190,255,${.4 * a})`); cg.addColorStop(1, 'rgba(160,110,255,0)'); x.fillStyle = cg; x.beginPath(); x.arc(P.x * d, P.y * d, 46 * d, 0, 7); x.fill(); x.fillStyle = `rgba(235,225,250,${.8 * a})`; x.beginPath(); x.arc(P.x * d, P.y * d, 1.4 * d, 0, 7); x.fill() }
+        if (!H.touch) stage.style.cursor = verdict ? '' : 'crosshair';
         if (!cur && strokes.length && !verdict) { idle += dt; if (idle > 1.3) {
           verdict = read(strokes) || 'scrawl';
           m.sigils.push({ s: strokes.map(p => p.filter((_, i) => i % 3 === 0).map(([a, b]) => [+(a / innerWidth).toFixed(3), +(b / innerHeight).toFixed(3)])), k: verdict });

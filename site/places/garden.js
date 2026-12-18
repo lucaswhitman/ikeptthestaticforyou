@@ -47,16 +47,28 @@ void main(){
       const bg = H.shader(FRAG, { scale: .6 });
       const cv = H.canvas2d(), x = cv.x, petals = [];
       const blades = [...Array(760)].map((_, i) => ({ x: rr(i * 7.1), h: 5 + rr(i * 3.3) * rr(i * 1.9) * 30, hue: rr(i * 9.7), ph: rr(i * 2.9) * 6, front: rr(i * 5.5) < .45 }));
-      let tips = [], t = 0, msg = away > 1 ? { t: 'you were gone ' + Math.round(away) + ' days', life: 0 } : null;
+      let tips = [], t = 0, hollow0 = 0, msg = away > 1 ? { t: 'you were gone ' + Math.round(away) + ' days', life: 0 } : null;
       const gy = () => cv.h * .8;
-      H.door(.86, .775, .06, .05, 'rooms');   // a hollow in the ground
+      let hollow = 0, leaving = null;
+      H.door(.86, .775, .06, .05, 'rooms', { hover: v => { hollow = v ? 1 : 0 }, cursor: 'pointer' });   // a hollow in the ground, that opens a little when you lean over it
       const hr = new Date().getHours(), night = hr >= 22 || hr < 5 || g.health < .3;
       const moth = night ? { x: .5, y: .45 } : null;   // at night, or when it is dying, something comes to the flowers
+      // what is under the hand: the moth, a fruit, a falling petal
+      const under = (ex, ey) => { const d = cv.dpr, px = ex * d, py = ey * d;
+        if (moth && Math.hypot(ex - moth.x * innerWidth, ey - moth.y * innerHeight) < 26) return { k: 'moth', x: moth.x * cv.w, y: moth.y * cv.h };
+        for (const tp of tips) if (tp.fruit && Math.hypot(px - tp.x, py - tp.y) < 24 * d) return { k: 'fruit', x: tp.x, y: tp.y };
+        for (const p of petals) if (!p.landed && Math.hypot(px - p.x, py - p.y) < 18 * d) return { k: 'petal', x: p.x, y: p.y, p };
+        return null };
+      let hot = null;
+      H.track(() => { stage.style.cursor = '' });
+      H.on(stage, 'pointermove', e => { hot = leaving ? null : under(e.clientX, e.clientY); stage.style.cursor = hot ? 'pointer' : '' });
+      const leave = (o, to) => { leaving = { ...o, t: 0 }; H.blip(1046, 2.2, .04); H.blip(1568, 2.2, .02, 'sine', H.bus, .12); H.after(700, () => H.go(to)) };
       H.on(stage, 'pointerdown', e => {
-        const d = cv.dpr, px = e.clientX * d, py = e.clientY * d;
-        if (moth && Math.hypot(e.clientX - moth.x * innerWidth, e.clientY - moth.y * innerHeight) < 26) return H.go('moths');
-        for (const tp of tips) if (tp.fruit && Math.hypot(px - tp.x, py - tp.y) < 24 * d) return H.go(H.fresh(['snow', 'snow', 'aurora', 'jisei']));
-        for (const p of petals) if (!p.landed && Math.hypot(px - p.x, py - p.y) < 18 * d) { H.lose('petal', 'a petal, caught before it landed', 'garden'); return H.go('lost') }
+        if (leaving) return;
+        const d = cv.dpr, py = e.clientY * d, u = under(e.clientX, e.clientY);
+        if (u?.k === 'moth') return leave(u, 'moths');
+        if (u?.k === 'fruit') return leave(u, H.fresh(['snow', 'snow', 'aurora', 'jisei']));
+        if (u?.k === 'petal') { u.p.held = 1; H.lose('petal', 'a petal, caught before it landed', 'garden'); return leave(u, 'lost') }
         if (py > gy() - 10 * d) {
           g.plants.push({ x: e.clientX / innerWidth, s: Math.random() * 1e6 | 0, gr: 0 });
           if (g.plants.length > 12) { g.plants.shift(); H.lose('plant', 'something you planted, gone to make room', 'garden') }
@@ -88,8 +100,9 @@ void main(){
         g.health = Math.min(1, g.health + dt * .003);
         bg?.draw({ HL: hl });
         x.clearRect(0, 0, W, Hh); x.lineCap = 'round';
-        const hol = x.createRadialGradient(.89 * W, gy() + 2 * d, 0, .89 * W, gy() + 2 * d, 26 * d); hol.addColorStop(0, 'rgba(15,8,12,.95)'); hol.addColorStop(.6, 'rgba(30,18,20,.7)'); hol.addColorStop(1, 'rgba(40,30,30,0)');
-        x.fillStyle = hol; x.beginPath(); x.ellipse(.89 * W, gy() + 2 * d, 26 * d, 8 * d, 0, 0, 7); x.fill();
+        hollow0 += (hollow - hollow0) * Math.min(1, dt * 4); const hr0 = (26 + hollow0 * 8) * d;
+        const hol = x.createRadialGradient(.89 * W, gy() + 2 * d, 0, .89 * W, gy() + 2 * d, hr0); hol.addColorStop(0, 'rgba(15,8,12,.95)'); hol.addColorStop(.6, 'rgba(30,18,20,.7)'); hol.addColorStop(1, 'rgba(40,30,30,0)');
+        x.fillStyle = hol; x.beginPath(); x.ellipse(.89 * W, gy() + 2 * d, hr0, (8 + hollow0 * 3) * d, 0, 0, 7); x.fill();
         const grass = front => { for (const b of blades) { if (b.front !== front) continue;
           const bx = b.x * W, by = gy() + (front ? 6 : 0) * d + Math.sin(b.x * 40) * 1.5 * d, dx = bx / d - P.x, fl = Math.abs(dx) < 90 && Math.abs(by / d - P.y) < 90 ? Math.sign(dx) * (1 - Math.abs(dx) / 90) * 8 : 0;
           const sw = (Math.sin(t * 1.2 + b.x * 9 + b.ph) * 3 + fl + (1 - hl) * 4) * d, hh = b.h * d * (.5 + .5 * hl) * (front ? 1 : .8);
@@ -114,21 +127,23 @@ void main(){
               if (Math.random() < dt * .04 * (1.2 - hl)) petals.push({ x: tp.x, y: tp.y, ph: Math.random() * 6, h: (330 + p.s % 70) % 360, life: 0 });
             }
           }
-          if (top && p.gr > 1.15 && hl > .55) { top.fruit = true; const r = (4 + Math.sin(t * 2) * 1.5) * d; x.fillStyle = 'rgba(255,255,250,.95)'; x.shadowColor = '#fff'; x.shadowBlur = 20 * d; x.beginPath(); x.arc(top.x, top.y - 6 * d, r, 0, 7); x.fill(); x.shadowBlur = 0; top.y -= 6 * d }
+          if (top && p.gr > 1.15 && hl > .55) { top.fruit = true; const r = (4 + Math.sin(t * 2) * 1.5 + Math.max(0, 1 - Math.hypot(top.x / d - P.x, top.y / d - P.y) / 90) * 3) * d; x.fillStyle = 'rgba(255,255,250,.95)'; x.shadowColor = '#fff'; x.shadowBlur = 20 * d; x.beginPath(); x.arc(top.x, top.y - 6 * d, r, 0, 7); x.fill(); x.shadowBlur = 0; top.y -= 6 * d }
           if (p.glow) { p.glow = Math.max(0, p.glow - dt * .05); x.fillStyle = `rgba(255,200,140,${p.glow * .5})`; x.beginPath(); x.arc(p.x * W, gy(), 30 * d * p.glow, 0, 7); x.fill() }
         }
         for (let i = petals.length - 1; i >= 0; i--) {
           const p = petals[i]; p.life += dt;
-          if (!p.landed) { p.y += 22 * d * dt; p.x += Math.sin(t * 1.3 + p.ph) * 18 * d * dt; if (p.y > gy()) p.landed = true }
+          if (!p.landed && !p.held) { p.y += 22 * d * dt; p.x += Math.sin(t * 1.3 + p.ph) * 18 * d * dt; if (p.y > gy()) p.landed = true }
           const a = p.landed ? Math.max(0, 1 - (p.life - 6) / 20) : 1; if (a <= 0) { petals.splice(i, 1); continue }
-          x.fillStyle = `hsla(${p.h},45%,85%,${a * .8})`; x.beginPath(); x.ellipse(p.x, p.y, 3 * d, 1.6 * d, p.ph + t, 0, 7); x.fill();
+          const pn = p.landed ? 0 : Math.max(0, 1 - Math.hypot(p.x / d - P.x, p.y / d - P.y) / 60); x.fillStyle = `hsla(${p.h},${45 + pn * 30}%,${85 + pn * 8}%,${a * (.8 + pn * .2)})`; x.beginPath(); x.ellipse(p.x, p.y, 3 * d, 1.6 * d, p.ph + t, 0, 7); x.fill();
         }
         if (moth) {
           moth.x = .5 + Math.sin(t * .37) * .3 + Math.sin(t * 1.9) * .04; moth.y = .5 + Math.sin(t * .53) * .15 + Math.cos(t * 2.3) * .03;
-          const f = Math.abs(Math.sin(t * 25)) * 5 * d; x.fillStyle = 'rgba(120,105,90,.75)';
+          const mn = Math.max(0, 1 - Math.hypot(moth.x * innerWidth - P.x, moth.y * innerHeight - P.y) / 120);   // it notices you, and its wings go pale
+          const f = Math.abs(Math.sin(t * (25 + mn * 20))) * (5 + mn * 2) * d; x.fillStyle = `rgba(${120 + mn * 90},${105 + mn * 85},${90 + mn * 70},${.75 + mn * .2})`;
           x.beginPath(); x.ellipse(moth.x * W - f * .6, moth.y * Hh, f + d, 2 * d, .4, 0, 7); x.ellipse(moth.x * W + f * .6, moth.y * Hh, f + d, 2 * d, -.4, 0, 7); x.fill();
         }
         grass(true);
+        if (leaving) { leaving.t += dt; const fr = x.createRadialGradient(leaving.x, leaving.y, 0, leaving.x, leaving.y, (20 + leaving.t * 260) * d); fr.addColorStop(0, `rgba(255,252,240,${Math.min(.9, leaving.t * 3)})`); fr.addColorStop(1, 'rgba(255,245,230,0)'); x.fillStyle = fr; x.fillRect(0, 0, W, Hh) }   // what you touched blooms into light
         const vg = x.createRadialGradient(W * .3, Hh * .35, Hh * .2, W * .5, Hh * .5, Math.max(W, Hh) * .8); vg.addColorStop(0, 'rgba(255,240,220,.06)'); vg.addColorStop(1, `rgba(${50 + (1 - hl) * 30},30,40,.28)`);
         x.fillStyle = vg; x.fillRect(0, 0, W, Hh);
         x.font = `italic ${13 * d}px Georgia`; x.textAlign = 'center';

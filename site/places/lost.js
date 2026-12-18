@@ -15,11 +15,11 @@
       for (const it of items) {
         const days = (Date.now() - it.at) / 864e5, op = it.faint ? .12 : .25 + .75 * Math.exp(-days / 7);
         const x = 6 + R() * 78, y = 8 + R() * 80, r = (R() - .5) * 16;
-        const e = H.el('span', `position:absolute;left:${x}%;top:${y}%;max-width:30ch;opacity:${op};--r:${r}deg;transform:rotate(${r}deg);animation:drift ${8 + R() * 10}s ease-in-out ${-R() * 10}s infinite;transition:opacity .6s,color .6s;cursor:default;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px`, root);
+        const e = H.el('span', `position:absolute;left:${x}%;top:${y}%;max-width:30ch;opacity:${op};--r:${r}deg;transform:rotate(${r}deg);animation:drift ${8 + R() * 10}s ease-in-out ${-R() * 10}s infinite;transition:opacity .6s,color .6s,text-shadow .6s;cursor:${it.f != null && it.f in H.places && it.f !== 'lost' ? 'pointer' : 'default'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px`, root);
         e.textContent = it.k === 'trace' || it.k === 'door' ? it.t : `${it.k}: ${it.t}`;
-        e.onpointerenter = () => { e.style.opacity = 1; e.style.color = '#fff3dc'; foot.textContent = `found ${H.ago(it.at)}${it.f != null && H.NAMES[it.f] ? ' \u00b7 ' + H.NAMES[it.f] : ''}`; H.blip(660 * Math.pow(2, H.pick([0, 3, 5, 7, 10]) / 12), 2, .03) };
-        e.onpointerleave = () => { e.style.opacity = op; e.style.color = ''; foot.textContent = '' };
-        e.onclick = () => { if (it.f != null && it.f in H.places && it.f !== 'lost') H.go(it.f) };
+        e.onpointerenter = () => { e.style.opacity = 1; e.style.color = '#fff3dc'; e.style.textShadow = '0 0 14px rgba(255,210,150,.5)'; foot.textContent = `found ${H.ago(it.at)}${it.f != null && H.NAMES[it.f] ? ' \u00b7 ' + H.NAMES[it.f] : ''}`; H.blip(660 * Math.pow(2, H.pick([0, 3, 5, 7, 10]) / 12), 2, .03) };
+        e.onpointerleave = () => { e.style.opacity = op; e.style.color = ''; e.style.textShadow = ''; foot.textContent = '' };
+        e.onclick = () => { if (it.f != null && it.f in H.places && it.f !== 'lost' && !root.dataset.gone) { root.dataset.gone = 1; e.onpointerleave = null; e.style.textShadow = '0 0 24px #ffd9a0,0 0 4px #fff'; e.style.transform = `rotate(0deg) scale(1.15)`; e.style.animation = 'none'; H.after(450, () => H.go(it.f)) } };   // what you pick up glows once in your hand
       }
       for (const [k, pos] of Object.entries(m.lastPos)) {   // where your cursor was when you left each place
         const dot = H.el('div', `position:absolute;left:${pos[0] * 100}%;top:${pos[1] * 100}%;width:5px;height:5px;border-radius:50%;background:rgba(255,220,170,.35);box-shadow:0 0 8px rgba(255,200,140,.5)`, root);

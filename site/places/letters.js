@@ -44,6 +44,8 @@
       let flying = null, gone = false, folded = false;
       ear.onpointerdown = e => { e.preventDefault(); send.onclick() };
       // or take it by an edge and pull: the paper bends after your hand, and past a point it folds
+      // (a finger needs the edges to itself, or the page scrolls instead of bending: a frame of paper that will not pan)
+      if (H.touch) { const fr = document.createElement('div'); fr.style.cssText = 'position:absolute;inset:0;touch-action:none;clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,34px 34px,34px calc(100% - 34px),calc(100% - 34px) calc(100% - 34px),calc(100% - 34px) 34px,34px 34px)'; wrap.insertBefore(fr, ear); fr.onpointerdown = () => { if (!paper.value.trim()) paper.focus() } }
       let pull = null;
       H.on(wrap, 'pointerdown', e => {
         const r = wrap.getBoundingClientRect(), b = 34, x = e.clientX - r.left, y = e.clientY - r.top;

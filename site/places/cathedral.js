@@ -120,7 +120,8 @@ void main(){
       const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
       // every pane leads somewhere its color remembers; the rose leads to the eye
       const GLASS = [[[.1, .2, .9], ['sea', 'pool', 'snow']], [[.85, .08, .12], ['fever', 'sigil']], [[1, .72, .15], ['garden', 'orrery']], [[.1, .6, .3], ['garden', 'moths']], [[.6, .15, .7], ['aurora', 'orbit']]];
-      let pick = null, fl = 0;
+      let pick = null, fl = 0, hv = false, hva = 0, hvT = 0;
+      H.track(() => { stage.style.cursor = '' });
       H.on(stage, 'pointerdown', e => { pick = [e.clientX / innerWidth, 1 - e.clientY / innerHeight] });
       H.loop(dt => {
         st.z = Math.min(46, st.z + dt * (P.down ? 3.2 : .8));
@@ -133,20 +134,26 @@ void main(){
         const glow = H.clamp((st.z - 32) / 14, 0, 1);
         if (st.z >= 46 && !st.arrived) { st.arrived = true; H.after(3000, () => go(Math.random() < .3 ? 'jisei' : 'oracle')) }   // at the altar, the window becomes an eye
         if (fl) fl = Math.min(1, fl + dt * 1.5);
-        g?.draw({ Z: st.z, YAW: st.yaw, PITCH: st.pitch, GLOW: glow, PK: 0, FL: fl });
-        if (g && pick && !fl) {   // redraw one pixel in picking mode and read it back before the frame is shown
-          const { gl, c } = g, px = [Math.max(0, (pick[0] * c.width | 0) - 4), Math.max(0, (pick[1] * c.height | 0) - 4)], all = new Uint8Array(324);
+        const U = { Z: st.z, YAW: st.yaw, PITCH: st.pitch, GLOW: glow };
+        // redraw a small square in picking mode and read it back, before the real frame paints over it
+        const pickAt = pp => {
+          const { gl, c } = g, px = [Math.max(0, (pp[0] * c.width | 0) - 4), Math.max(0, (pp[1] * c.height | 0) - 4)], all = new Uint8Array(324);
           gl.enable(gl.SCISSOR_TEST); gl.scissor(px[0], px[1], 9, 9);   // a forgiving fingertip: any glass in a small square counts
-          g.draw({ Z: st.z, YAW: st.yaw, PITCH: st.pitch, GLOW: glow, PK: 1, FL: 0 });
+          g.draw({ ...U, PK: 1, FL: 0 });
           gl.readPixels(px[0], px[1], 9, 9, gl.RGBA, gl.UNSIGNED_BYTE, all); gl.disable(gl.SCISSOR_TEST);
           let b = all.subarray(160, 164); for (let i = 0; i < 324; i += 4) if (all[i] > b[0]) b = all.subarray(i, i + 4);
           const kind = Math.round(b[0] / 255 * 4), rgb = [b[1] / 255, b[2] / 255, b[3] / 255];
-          if (kind) {
-            const near = GLASS.reduce((a, q) => { const d = Math.hypot(...q[0].map((v, i) => v / Math.max(...q[0]) - rgb[i])); return d < a[0] ? [d, q[1]] : a }, [9, null])[1];
-            fl = .01; H.after(1400, () => go(kind === 2 ? 'oracle' : H.fresh(near)));
-          }
+          return kind && { kind, near: GLASS.reduce((a, q) => { const d = Math.hypot(...q[0].map((v, i) => v / Math.max(...q[0]) - rgb[i])); return d < a[0] ? [d, q[1]] : a }, [9, null])[1] };
+        };
+        if (g && pick && !fl) {
+          const h = pickAt(pick);
+          if (h) { fl = .01; if (s) H.blip(784, 2.5, .03); H.after(1400, () => go(h.kind === 2 ? 'oracle' : H.fresh(h.near))) }
           pick = null;
         }
+        // a hand over the glass: every pane in the nave warms a little, and a far bell of a note answers
+        if (g && !H.touch && !fl && (hvT -= dt) <= 0) { hvT = .15; const on = !!pickAt([P.nx, 1 - P.ny]); if (on && !hv && s) H.blip(1175, 1.6, .012); hv = on; stage.style.cursor = on ? 'pointer' : '' }
+        hva = H.clamp(hva + (hv && !fl ? dt * 2 : -dt * 2), 0, 1);
+        g?.draw({ ...U, PK: 0, FL: fl || hva * .18 });
         if (s) s.out.gain.setTargetAtTime(.5 + glow * .5, H.ac.currentTime, 1);
       });
     },

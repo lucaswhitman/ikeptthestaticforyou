@@ -6,7 +6,7 @@
   let s = null;
   const RO = [2.35, 2.62, -2], TA = [.15, 2.05, 30];
   const FRAG = `
-uniform float FOC,TZ,TL,DOOR,VEL,NIGHT,FACE;
+uniform float FOC,TZ,TL,DOOR,VEL,NIGHT,FACE,HDZ,HDV;
 uniform vec3 SKYZ,SKYH,SUNC,SUND;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
@@ -116,7 +116,7 @@ void mat(vec3 p,vec3 n,float m,vec3 rd,out vec3 alb,out vec3 emit,out float spec
         if(rd.y<0.&&fy<1.45/dy){room=vec3(.16,.15,.15)*inside*(.6+.4*vn(fq.xz*10.));room*=1.-.5*smoothstep(.0,.06,abs(fract(fq.z*2.)-.5)-.44);}
         vec3 pp=p+rd*(.55/dy);room*=1.-.85*smoothstep(.03,.015,abs(pp.z-(TZ+car*20.+dc)))*step(pp.y,2.95);
         room*=1.-.45*smoothstep(.25,.0,.72*DOOR-abs(zc-dc));
-        emit=room;}
+        emit=room*(1.+HDV*.7*smoothstep(.9,.6,abs(p.z-HDZ)));}   // the carriage you are about to step into, a little brighter
     }
     if(n.z<-.3&&n.y>.3){alb=vec3(.02);spec=1.;emit=sky(reflect(rd,n))*.45+vec3(.02);float fr=step(abs(p.x+1.),.66)*step(p.y,3.25);alb=mix(vec3(.08),alb,fr);
       if(abs(p.x+1.)<.42&&p.y>2.98&&p.y<3.14){vec2 dq=fract(vec2(p.x*60.,p.y*60.))-.5;emit=vec3(1.,.6,.1)*1.4*step(length(dq),.32)*step(.45,h(floor(vec2(p.x*12.,p.y*30.))))+vec3(.03,.01,0.);}}
@@ -193,7 +193,10 @@ void main(){
       const rods = H.el('div', 'position:absolute;inset:auto;border-left:2px solid #2a2a28;border-right:2px solid #2a2a28;pointer-events:none');
       const way = H.el('div', 'position:absolute;inset:auto;transform:translate(-50%,-50%);background:#0b5e3a;color:#f4f4ec;font:700 12px "Helvetica Neue",Arial,sans-serif;letter-spacing:.08em;padding:.35em .7em;border-radius:2px;box-shadow:0 6px 18px rgba(0,0,0,.45),0 0 18px rgba(40,200,120,.15);white-space:nowrap;cursor:pointer');
       way.textContent = 'WAY OUT \u2193';
-      way.onclick = e => { e.stopPropagation(); go(H.fresh(['under', 'waiting'])) };
+      way.style.transition = 'filter .4s,box-shadow .4s';
+      way.onpointerenter = () => { way.style.filter = 'brightness(1.35)'; way.style.boxShadow = '0 6px 18px rgba(0,0,0,.45),0 0 30px rgba(60,230,140,.45)'; H.blip(1175, 1, .01) };
+      way.onpointerleave = () => { way.style.filter = ''; way.style.boxShadow = '0 6px 18px rgba(0,0,0,.45),0 0 18px rgba(40,200,120,.15)' };
+      way.onclick = e => { e.stopPropagation(); way.onpointerenter(); way.style.filter = 'brightness(1.8)'; H.after(500, () => go(H.fresh(['under', 'waiting']))) };
       const hhmm = m => { const d = new Date(Date.now() + m * 60000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') };
       const rows = []; let mins = 2 + (Math.random() * 4 | 0);
       const addRow = () => { const odd = Math.random() < .2; const [name, status] = odd ? H.pick(ODD) : [null, null]; const to = odd ? null : H.fresh(DESTS.filter(d => !rows.some(r => r.to === d)));
@@ -204,7 +207,7 @@ void main(){
         board.innerHTML = '';
         const hd = document.createElement('div'); hd.textContent = 'DEPARTURES           PLATFORM 1'; hd.style.cssText = 'color:#ffd27a;opacity:.75;font-size:.8em;margin-bottom:.3em'; board.appendChild(hd);
         rows.forEach((r, i) => { const d = document.createElement('div'); d.textContent = `${r.at}  ${r.name.padEnd(24).slice(0, 24)} ${r.status}`;
-          if (r.to) { d.style.cursor = 'pointer'; d.onclick = e => { e.stopPropagation(); if (st.train) return; const [x] = rows.splice(i, 1); x.stop = true; x.status = 'ON TIME'; x.at = hhmm(1); rows.unshift(x); st.next = Math.min(st.next, 5); render(); H.blip(988, .4, .04); H.blip(784, .6, .04, 'sine', H.bus, .25) } }
+          if (r.to) { d.style.cursor = 'pointer'; d.style.transition = 'color .3s,text-shadow .3s'; d.onpointerenter = () => { d.style.color = '#ffd890'; d.style.textShadow = '0 0 5px rgba(255,170,40,1),0 0 18px rgba(255,130,0,.7)'; H.blip(1976, .5, .006, 'square') }; d.onpointerleave = () => { d.style.color = ''; d.style.textShadow = '' }; d.onclick = e => { e.stopPropagation(); if (st.train) return; const [x] = rows.splice(i, 1); x.stop = true; x.status = 'ON TIME'; x.at = hhmm(1); rows.unshift(x); st.next = Math.min(st.next, 5); render(); H.blip(988, .4, .04); H.blip(784, .6, .04, 'sine', H.bus, .25) } }
           if (r.status === 'CANCELLED' || r.status === 'NO SERVICE') d.style.opacity = .55;
           board.appendChild(d) });
       };
@@ -227,14 +230,21 @@ void main(){
       H.on(stage, 'pointerdown', e => {
         const tr = st.train; if (!tr) return;
         const px = e.clientX, py = e.clientY;
-        if (tr.phase === 'dwell' && tr.door > .6) {   // any open door that is on screen
-          for (let k = 0; k < tr.len / 20; k++) for (const dz of [5, 15]) { const z = tr.tz + k * 20 + dz; if (z < 1) continue;
-            const [x0, y0] = proj([-.2, 2.9, z - .7]), [x1, y1] = proj([-.2, .7, z + .7]); if (px > Math.min(x0, x1) - 10 && px < Math.max(x0, x1) + 10 && py > y0 - 10 && py < y1 + 10) { H.lose('boarded', `a train to ${H.NAMES[tr.to]}`, 'platform'); return go(tr.to) } }
-        }
+        const dz = doorAt(px, py);
+        if (dz != null && !tr.boarded) { tr.boarded = dz; tr.dwell = Math.max(tr.dwell, 17.4); H.blip(659, .3, .05); H.blip(523, .5, .05, 'sine', H.bus, .3); H.lose('boarded', `a train to ${H.NAMES[tr.to]}`, 'platform'); return H.after(1300, () => go(tr.to)) }   // you step in; the doors close behind you
         if (!tr.stop && Math.abs(tr.v) > 5) { const [x0, y0] = proj([-.2, 3.4, Math.max(tr.tz, 1)]), [, y1] = proj([-.2, .5, Math.max(tr.tz, 1)]); if (px < x0 + 40 && py > y0 && py < y1) { H.lose('glimpsed', 'your own face in the window of a train that did not stop', 'platform'); return go(H.fresh(['mirror', 'witness'])) } }
       });
+      // any open door that is on screen, by its world z
+      const doorAt = (px, py) => { const tr = st.train; if (!tr || tr.phase !== 'dwell' || tr.door < .6) return null;
+        for (let k = 0; k < tr.len / 20; k++) for (const dz of [5, 15]) { const z = tr.tz + k * 20 + dz; if (z < 1) continue;
+          const [x0, y0] = proj([-.2, 2.9, z - .7]), [x1, y1] = proj([-.2, .7, z + .7]); if (px > Math.min(x0, x1) - 10 && px < Math.max(x0, x1) + 10 && py > y0 - 10 && py < y1 + 10) return z }
+        return null };
+      let hdz = null, hdv = 0, hon = false; H.track(() => { stage.style.cursor = '' });
       H.loop(dt => {
         const sp = P.down ? 5 : 1, k = skyAt(st.hour), tr = st.train;
+        const hz = st.train?.boarded ?? (H.touch && !P.down ? null : doorAt(P.x, P.y));
+        if ((hz != null) !== hon) { hon = hz != null; stage.style.cursor = hon ? 'pointer' : ''; if (hon) H.blip(1568, 1, .01) } if (hon) hdz = hz;
+        hdv += ((hz != null ? (st.train?.boarded ? 2 : 1) : 0) - hdv) * Math.min(1, dt * 4);
         if (!tr) { st.next -= dt * sp; if (st.next <= 0) launch() }
         else {
           if (tr.phase === 'in') {
@@ -250,7 +260,7 @@ void main(){
         const r0 = board.getBoundingClientRect(); const [, rtop] = proj([2.9, 4.36, 10]); rods.style.left = (r0.left + r0.width * .15) + 'px'; rods.style.width = (r0.width * .7) + 'px'; rods.style.top = rtop + 'px'; rods.style.height = Math.max(0, r0.top - rtop) + 'px';
         const [wx, wy, wf] = proj([5.4, 3.75, 4.5]); way.style.fontSize = Math.max(10, .17 * wf) + 'px'; way.style.left = Math.min(wx, innerWidth - way.offsetWidth / 2 - 10) + 'px'; way.style.top = wy + 'px';
         const T = st.train;
-        g?.draw({ FOC: foc(), TZ: T ? T.tz : 0, TL: T ? T.len : 0, DOOR: T ? T.door : 0, VEL: T ? T.v : 0, NIGHT: k.n, FACE: st.face, SKYZ: k.z, SKYH: k.h, SUNC: k.c, SUND: k.d });
+        g?.draw({ FOC: foc(), TZ: T ? T.tz : 0, TL: T ? T.len : 0, DOOR: T ? T.door : 0, VEL: T ? T.v : 0, NIGHT: k.n, FACE: st.face, SKYZ: k.z, SKYH: k.h, SUNC: k.c, SUND: k.d, HDZ: hdz ?? -999, HDV: hdv });
         if (s) {
           const near = T ? Math.max(0, 1 - Math.max(0, Math.min(Math.abs(T.tz - RO[2]), Math.abs(T.tz + T.len - RO[2])) * (T.tz < RO[2] && T.tz + T.len > RO[2] ? 0 : 1)) / 120) : 0;
           const loud = near * Math.min(1, Math.abs(T?.v || 0) / 20);

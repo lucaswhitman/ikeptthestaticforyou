@@ -6,7 +6,7 @@
   let s = null;
   const RO = [0, .5, -.35], TA = [0, .86, 2];
   const FRAG = `
-uniform float FOC,DAY,PUP,PUPA,CALL,GH;uniform vec3 FD,LO;uniform vec2 GHP;
+uniform float FOC,DAY,PUP,PUPA,CALL,GH,SG;uniform vec3 FD,LO;uniform vec2 GHP;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float bx(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
@@ -54,8 +54,8 @@ vec3 quilt(vec2 q){vec2 c=floor(q*3.),f=fract(q*3.);float k=h(c);
   float seam=smoothstep(.475,.49,e);return mix(a,vec3(.32,.26,.22),seam*.55);}
 vec3 starsheet(vec2 q){vec3 a=vec3(.28,.33,.62);vec2 c=floor(q*4.),f=fract(q*4.)-.5;float k=h(c);vec2 o=(vec2(h(c+3.),h(c+7.))-.5)*.4;
   vec2 d=f-o;float ang=atan(d.y,d.x),r=length(d);float st=r-.09*(.6+.4*cos(ang*5.+k*6.));
-  if(k>.75){float mo=max(length(d)-.13,-(length(d-vec2(.06,.03))-.11));a=mix(a,vec3(.95,.85,.45),step(mo,0.));}
-  else if(k>.2)a=mix(a,vec3(.95,.88,.5),step(st,0.));
+  if(k>.75){float mo=max(length(d)-.13,-(length(d-vec2(.06,.03))-.11));a=mix(a,vec3(.95,.85,.45)*(1.+SG*1.6),step(mo,0.));}
+  else if(k>.2)a=mix(a,vec3(.95,.88,.5)*(1.+SG*1.6),step(st,0.));
   return a*(.9+.1*vn(q*30.));}
 vec3 gingham(vec2 q){vec2 f=step(.5,fract(q*5.));return mix(vec3(.9,.85,.78),vec3(.75,.25,.25),(f.x+f.y)*.4);}
 // the light on the far side of the fabric
@@ -153,15 +153,18 @@ void main(){
       // writing with the flashlight: it stays on your eyes a while
       const cv = H.canvas2d(), x = cv.x; cv.c.style.mixBlendMode = 'screen'; cv.c.style.pointerEvents = 'none';
       let last = null;
-      H.on(stage, 'pointerdown', e => {
-        const r = ray(e.clientX, e.clientY);
-        // the flap, on the left
+      // what the hand is near: the flap on the left, a hand on the sheet, the stars on the ceiling if you are looking straight up at them
+      const what = (px, py) => {
         const fl = proj([-1.2, .15, 1.45]), flT = proj([-1.2, .8, 1.45]);
-        if (Math.abs(e.clientX - fl[0]) < innerWidth * .09 && e.clientY > flT[1] - 20 && e.clientY < fl[1] + innerHeight * .2 && e.clientX < innerWidth * .4) return go(st.called ? 'kitchen' : H.fresh(['kitchen', 'attic', 'letters', 'drive', 'witness']));
-        // the hand
-        if (st.gh > .5) { const [hx, hy] = proj([st.ghp[0], st.ghp[1], 2.3]); if (Math.hypot(e.clientX - hx, e.clientY - hy) < innerHeight * .1) { H.whisper('it was waiting for you to notice', 3000); return go(H.fresh(['mirror', 'under', 'witness'])) } }
-        // the stars on the ceiling, if you are looking straight up at them
-        if (r[1] > .55 && st.pupA < .2) return go(H.fresh(['orbit', 'aurora', 'orrery']));
+        if (Math.abs(px - fl[0]) < innerWidth * .09 && py > flT[1] - 20 && py < fl[1] + innerHeight * .2 && px < innerWidth * .4) return 'flap';
+        if (st.gh > .5) { const [hx, hy] = proj([st.ghp[0], st.ghp[1], 2.3]); if (Math.hypot(px - hx, py - hy) < innerHeight * .1) return 'hand' }
+        return ray(px, py)[1] > .55 && st.pupA < .2 ? 'stars' : null;
+      };
+      let near = null, sg = 0; H.track(() => { stage.style.cursor = '' });
+      H.on(stage, 'pointerdown', e => {
+        const w = what(e.clientX, e.clientY);
+        if (w && !st.pick) { st.pick = w; if (w === 'hand') H.whisper('it was waiting for you to notice', 3000); if (s) H.blip(w === 'stars' ? 1568 : 392, 1.6, .02);
+          return H.after(600, () => go(w === 'flap' ? (st.called ? 'kitchen' : H.fresh(['kitchen', 'attic', 'letters', 'drive', 'witness'])) : w === 'hand' ? H.fresh(['mirror', 'under', 'witness']) : H.fresh(['orbit', 'aurora', 'orrery']))) }
         last = [e.clientX, e.clientY];
       });
       H.on(window, 'pointerup', () => { last = null });
@@ -191,8 +194,12 @@ void main(){
           x.beginPath(); x.moveTo(last[0] * d, last[1] * d); x.lineTo(P.x * d, P.y * d); x.stroke(); x.shadowBlur = 0; x.globalCompositeOperation = 'source-over';
           last = [P.x, P.y]; st.wrote += mv;
         }
+        const nw = st.pick || (H.touch && !P.down ? null : what(P.x, P.y));
+        if (nw !== near) { near = nw; stage.style.cursor = nw ? 'pointer' : ''; if (nw && s) H.blip(nw === 'stars' ? 2093 : nw === 'hand' ? 196 : 523, 1.2, .01) }
+        sg += ((near === 'stars' ? (st.pick ? 2.5 : 1) : 0) - sg) * Math.min(1, dt * 3);
+        if (near === 'flap' && st.pick) st.call = Math.max(st.call, 1);   // the house light, flooding in through the flap
         const lo = [RO[0] + .12, RO[1] - .16, RO[2] + .05];
-        g?.draw({ FOC: foc(), DAY, PUP: st.pup, PUPA: st.pupA, CALL: st.call, GH: gha, FD: st.fd, LO: lo, GHP: st.ghp });
+        g?.draw({ FOC: foc(), DAY, PUP: st.pup, PUPA: st.pupA, CALL: st.call, GH: gha, FD: st.fd, LO: lo, GHP: st.ghp, SG: sg });
       });
     },
     sound(ac, bus) {

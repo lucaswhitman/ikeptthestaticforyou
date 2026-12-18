@@ -33,23 +33,29 @@ void main(){
 }`, { scale: .5 });
       const cv = H.canvas2d(), x = cv.x, fl = [], set = [], COLS = 80, hm = new Float32Array(COLS);
       let spawn = 0, poem = H.pick(FR).split(' '), poemT = 0, t = 0, gone = false;
+      let leaving = null;
+      const under = (ex, ey) => { const px = ex * cv.dpr, py = ey * cv.dpr;
+        for (const f of fl) if (DC[f.t] && Math.abs(px - f.x) < f.w / 2 + 10 * cv.dpr && Math.abs(py - f.y + f.s * .35) < f.s) return f;   // catch a door as it falls
+        for (const w of set) if (!w.dead && w.vis > .3 && Math.abs(px - w.x) < w.w / 2 + 4 && Math.abs(py - w.y + w.s * .35) < w.s * .7) return w;
+        return null };
+      H.track(() => { stage.style.cursor = '' });
+      H.on(stage, 'pointermove', e => { stage.style.cursor = !leaving && under(e.clientX, e.clientY) ? 'pointer' : '' });
       H.on(stage, 'pointerdown', e => {
-        const px = e.clientX * cv.dpr, py = e.clientY * cv.dpr;
-        for (const f of fl) if (DC[f.t] && Math.abs(px - f.x) < f.w / 2 + 10 * cv.dpr && Math.abs(py - f.y + f.s * .35) < f.s) return H.go(f.t);   // catch a door as it falls
-        for (const w of set) if (!w.dead && w.vis > .3 && Math.abs(px - w.x) < w.w / 2 + 4 && Math.abs(py - w.y + w.s * .35) < w.s * .7) {
-          if (DOORS.includes(w.t)) return H.go(w.t);
-          H.lose('word', w.t, 'snow'); w.dead = 1; H.blip(1568, 1.5, .03); return;
-        }
+        const w = !leaving && under(e.clientX, e.clientY); if (!w) return;
+        if (DC[w.t]) { leaving = w; w.flare = 0; w.vy = 0; H.blip(1046, 2.5, .035); H.blip(1568, 2.5, .02, 'sine', H.bus, .1); return H.after(650, () => H.go(w.t)) }   // the word holds still and burns before it opens
+        H.lose('word', w.t, 'snow'); w.dead = 1; H.blip(1568, 1.5, .03);
       });
       const draw = (w, a) => {
         x.font = `italic ${w.s}px Georgia`;
         const c = DC[w.t];
         if (c) {   // a door: tinted, breathing, brighter when you come close
-          const near = Math.max(0, 1 - Math.hypot(w.x - P.x * cv.dpr, w.y - P.y * cv.dpr) / (120 * cv.dpr));
+          const near = Math.max(0, 1 - Math.hypot(w.x - P.x * cv.dpr, w.y - P.y * cv.dpr) / (120 * cv.dpr)) + (w.flare ?? 0);
           x.shadowColor = `rgba(${c},${.8 * a})`; x.shadowBlur = (8 + 6 * Math.sin(t * 2 + w.x) + near * 14) * cv.dpr;
+          if (w.flare != null) { w.flare += 1 / 30; for (let k = 0; k < 3; k++) x.fillText(w.t, w.x, w.y) }   // layered, it blazes
           x.fillStyle = `rgba(${c},${a * (.75 + near * .25)})`; x.fillText(w.t, w.x, w.y); x.shadowBlur = 0;
           return;
         }
+        if (w.vis != null && !w.dead && Math.abs(w.x - P.x * cv.dpr) < w.w / 2 + 4 && Math.abs(w.y - w.s * .35 - P.y * cv.dpr) < w.s * .7) a *= .55 + .2 * Math.sin(t * 9);   // under your hand it starts, faintly, to melt
         x.fillStyle = `rgba(195,195,191,${a * .65})`; x.fillText(w.t, w.x + cv.dpr, w.y + cv.dpr);
         x.fillStyle = `rgba(255,255,255,${a})`; x.fillText(w.t, w.x, w.y);
       };

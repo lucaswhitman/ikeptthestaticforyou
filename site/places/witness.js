@@ -77,8 +77,11 @@ void main(){
         if (s) [0, 7, 12].forEach((n, k) => H.blip(784 * Math.pow(2, n / 12), 1.8, .03, 'sine', H.bus, k * .12));
         H.after(1600, () => H.go(H.fresh((KIN.find(([re]) => re.test(st.fact)) || [0, ['orbit', 'orrery', 'sigil', 'aurora']])[1])));
       }); H.on(window, 'keydown', e => { if (e.key === ' ' || e.key === 'Enter') next() });
-      end.innerHTML = '<span data-go="mirror" style="cursor:default">look</span> \u00a0\u00b7\u00a0 <span data-go="kitchen" style="cursor:default">go home</span>';
-      end.onclick = e => { const d = e.target.dataset?.go; if (d && done) H.go(d) };
+      end.innerHTML = '<span data-go="mirror" style="cursor:default;padding:12px 8px">look</span> \u00a0\u00b7\u00a0 <span data-go="kitchen" style="cursor:default;padding:12px 8px">go home</span>';
+      end.onclick = e => { const d = e.target.dataset?.go; if (d && done) { e.target.style.color = '#fff'; e.target.style.textShadow = '0 0 14px rgba(190,205,255,.9)'; H.go(d) } };
+      // the two ways out lean toward a hand, like the stars do
+      end.onpointerover = e => { if (e.target.dataset?.go && done) { e.target.style.color = 'rgba(245,245,255,.95)'; e.target.style.textShadow = '0 0 10px rgba(170,190,255,.6)'; if (s) H.blip(1175, 1, .01) } };
+      end.onpointerout = e => { if (e.target.dataset?.go) { e.target.style.color = ''; e.target.style.textShadow = '' } };
       let line = null;
       H.loop((dt, now) => {
         const W = cv.w, Hh = cv.h, d = cv.dpr, fast = P.down ? 4 : 1;
@@ -89,7 +92,7 @@ void main(){
           if (s && Math.random() < dt * 30) H.blip(1800 + Math.random() * 600, .02, .008, 'square');
           if (ch >= typing.length) { typing = null; wait = 2.2 }
         }
-        if (!done && facts.length && i >= facts.length && !typing) { done = true; end.style.color = 'rgba(220,220,235,.7)'; H.lose('known', 'everything your machine knew about you, read aloud once', 'witness') }
+        if (!done && facts.length && i >= facts.length && !typing) { done = true; end.style.color = 'rgba(220,220,235,.7)'; end.querySelectorAll('span').forEach(o => { o.style.cursor = 'pointer'; o.style.transition = 'color .5s,text-shadow .5s' }); H.lose('known', 'everything your machine knew about you, read aloud once', 'witness') }
         bg?.draw({}); x.clearRect(0, 0, W, Hh);
         x.strokeStyle = 'rgba(190,200,240,.22)'; x.lineWidth = d; x.shadowColor = 'rgba(160,180,255,.8)'; x.shadowBlur = 6 * d; x.beginPath();
         stars.forEach((st, k) => { k ? x.lineTo(st.x * W, st.y * Hh) : x.moveTo(st.x * W, st.y * Hh) }); x.stroke(); x.shadowBlur = 0;

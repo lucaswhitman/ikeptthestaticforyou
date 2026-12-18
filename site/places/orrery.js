@@ -12,30 +12,41 @@
       const stars = [...Array(260)].map(() => [R(), R(), R()]);
       let open = 0, gone = false;
       const geo = () => { const W = cv.w, Hh = cv.h, cx = W / 2, cy = Hh / 2, r0 = Math.min(W, Hh) * .085, dr = Math.min(W, Hh) * .066; return { cx, cy, r0, dr } };
-      H.on(stage, 'pointerdown', e => {
-        const { cx, cy, r0, dr } = geo(), d = Math.hypot(e.clientX * cv.dpr - cx, e.clientY * cv.dpr - cy);
-        if (d < r0 * .55) { H.lose('touched', 'you touched the sun of the orrery', 'orrery'); return H.go(H.fresh(['library', 'orbit', 'spectrum'])) }
+      const hit = (px, py) => {   // 'sun', a ring's index, or nothing
+        const { cx, cy, r0, dr } = geo(), d = Math.hypot(px * cv.dpr - cx, py * cv.dpr - cy);
+        if (d < r0 * .55) return 'sun';
         const i = Math.round((d - r0) / dr);
-        if (i >= 0 && i < rings.length && Math.abs(d - r0 - i * dr) < dr * .45) { rings[i].stop = !rings[i].stop; H.thud(300 + i * 80, .3, .4) }
+        return i >= 0 && i < rings.length && Math.abs(d - r0 - i * dr) < dr * .45 ? i : -1;
+      };
+      let hov = -1, hot = 0, flare = 0;
+      H.track(() => { stage.style.cursor = '' });
+      H.on(stage, 'pointerdown', e => {
+        const h = hit(e.clientX, e.clientY);
+        if (h === 'sun' && !gone) { gone = true; flare = .01; H.blip(98, 3, .08); H.lose('touched', 'you touched the sun of the orrery', 'orrery'); return H.after(380, () => H.go(H.fresh(['library', 'orbit', 'spectrum']))) }
+        if (h >= 0) { rings[h].stop = !rings[h].stop; rings[h].ping = 1; H.thud(300 + h * 80, .3, .4) }
       });
       H.loop((dt, now) => {
         const W = cv.w, Hh = cv.h, d = cv.dpr, { cx, cy, r0, dr } = geo();
         x.fillStyle = 'rgba(4,6,16,.5)'; x.fillRect(0, 0, W, Hh);
+        const h = hit(P.x, P.y); if (h !== hov) { if (h === 'sun') H.blip(196, 2, .02); else if (h >= 0) H.blip(196 * RATIO[h], 1.2, .012); hov = h }   // what is under you hums its note
+        if (!H.touch) stage.style.cursor = h === 'sun' || h >= 0 ? 'pointer' : '';
+        hot += ((h === 'sun' ? 1 : 0) - hot) * Math.min(1, dt * 4); if (flare) flare += dt * 3;
         for (const [sx, sy, b] of stars) { x.fillStyle = `rgba(255,240,210,${b * .5 * (.6 + .4 * Math.sin(now * (1 + b * 3) + sx * 40))})`; x.fillRect(sx * W, sy * Hh, d, d) }
         // engraved dial
         x.strokeStyle = 'rgba(201,160,80,.25)'; x.lineWidth = d;
         const outer = r0 + dr * rings.length;
         for (let k = 0; k < 72; k++) { const a = k / 72 * 6.283, l = k % 6 ? 6 : 14; x.beginPath(); x.moveTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer); x.lineTo(cx + Math.cos(a) * (outer + l * d), cy + Math.sin(a) * (outer + l * d)); x.stroke() }
         // sun
-        const sg = x.createRadialGradient(cx, cy, 0, cx, cy, r0 * .9);
+        const sr = r0 * (.9 + hot * .12 + flare * 1.4), sg = x.createRadialGradient(cx, cy, 0, cx, cy, sr);   // the sun swells toward a hand, and blooms when touched
         sg.addColorStop(0, `rgba(255,230,160,${.9 + open * .1})`); sg.addColorStop(.35, 'rgba(230,150,60,.6)'); sg.addColorStop(1, 'rgba(230,150,60,0)');
-        x.fillStyle = sg; x.beginPath(); x.arc(cx, cy, r0 * .9, 0, 7); x.fill();
+        x.fillStyle = sg; x.beginPath(); x.arc(cx, cy, sr, 0, 7); x.fill();
         let allStop = true; const angs = [];
         rings.forEach((g, i) => {
           if (!g.stop) g.a += g.w * dt * (1 + open * 6) * (P.down ? 5 : 1);   // hold to turn the heavens faster
           allStop = allStop && g.stop; angs.push(g.a);
           const rr = r0 + i * dr;
-          x.strokeStyle = g.stop ? 'rgba(255,215,140,.75)' : 'rgba(201,160,80,.35)'; x.lineWidth = (g.stop ? 1.6 : 1) * d;
+          g.ping = Math.max(0, (g.ping || 0) - dt * 2); const lean = (hov === i ? .25 : 0) + g.ping * .5;   // a ring brightens under your hand
+          x.strokeStyle = g.stop ? `rgba(255,215,140,${.75 + lean * .5})` : `rgba(220,180,100,${.35 + lean})`; x.lineWidth = (g.stop ? 1.6 : 1) * (1 + lean) * d;
           x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.stroke();
           // glyphs etched into each ring
           x.strokeStyle = 'rgba(201,160,80,.3)';

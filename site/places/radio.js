@@ -24,7 +24,8 @@
       let drag = null;
       // slow movement fine-tunes, fast movement sweeps the band
       const nudge = dx => { st.f = H.clamp(st.f + dx * (.08 + Math.min(4, Math.abs(dx) * .06)), 0, 1000) };
-      H.on(stage, 'pointerdown', e => { drag = { x: e.clientX } });
+      stage.style.cursor = 'ew-resize'; H.track(() => { stage.style.cursor = '' });   // the whole dark is a dial
+      H.on(stage, 'pointerdown', e => { drag = { x: e.clientX }; st.f = H.clamp(st.f + (Math.random() - .5) * .8, 0, 1000); H.thud(2400, .05, .15) });   // a touch knocks the needle, so you know it moves
       H.on(window, 'pointermove', e => { if (drag) { nudge(e.clientX - drag.x); drag.x = e.clientX } });
       H.on(window, 'pointerup', () => { drag = null });
       H.on(window, 'wheel', e => nudge((e.deltaY + e.deltaX) * .25), { passive: true });

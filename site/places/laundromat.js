@@ -6,7 +6,7 @@
   let s = null;
   const RO = [2.1, 1.5, -.55], TA = [-1.35, 1.12, 5.6];
   const FRAG = `
-uniform float FOC,SYNC,NIGHT,FL,HOV;
+uniform float FOC,SYNC,NIGHT,FL,HOV,HB,HD;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.07+3.1;a*=.5;}return s;}
@@ -39,7 +39,7 @@ float winM(vec2 yz){
   return w;
 }
 float doorM(vec2 yz){return smoothstep(.0,.02,.31-abs(yz.y-4.78))*smoothstep(.0,.02,2.25-yz.x)*smoothstep(.0,.02,yz.x-.08)*smoothstep(.03,.045,abs(yz.x-1.05));}
-float sunlit(vec3 p){float t=(-4.-p.x)/SL.x;vec3 q=p+SL*t;return winM(q.yz)+doorM(q.yz)*.9;}
+float sunlit(vec3 p){float t=(-4.-p.x)/SL.x;vec3 q=p+SL*t;return winM(q.yz)+doorM(q.yz)*(.9+HD*.5);}
 float sshadow(vec3 ro,vec3 rd,float tmax){float r=1.,t=.04;for(int i=0;i<26;i++){float d=furn(ro+rd*t).x;r=min(r,8.*d/t);t+=clamp(d,.03,.45);if(t>tmax||r<.01)break;}return clamp(r,0.,1.);}
 vec3 outside(vec3 p,vec3 rd){
   vec3 sky=mix(vec3(1.,.98,.94)*3.,vec3(.5,.68,.95)*1.6,smoothstep(.05,.5,rd.y));
@@ -110,7 +110,7 @@ void mat(vec3 p,vec3 n,float m,vec3 rd,out vec3 alb,out vec3 emit,out float spec
     for(int i=0;i<2;i++){float zc=i==0?1.4:3.9;if(abs(pz.x)<.5&&abs(pz.y-zc)<.28){float fl=(i==1&&p.x>0.)?FL:1.;emit=vec3(.92,1.,.93)*mix(1.6,2.6,NIGHT)*fl*(.9+.1*step(.5,fract(p.x*7.)));}}}
   else if(m==3.){alb=vec3(.84,.8,.7)*(.92+.08*vn(p.yz*9.));if(p.y<.5)alb=vec3(.3,.48,.46);
     float w=winM(p.yz),d=doorM(p.yz);
-    if(w+d>.01){emit=outside(p,rd)*(w+d);alb*=1.-(w+d);spec=.0;
+    if(w+d>.01){emit=outside(p,rd)*(w+d*(1.+HD*.7));   // the door's glass leans brighter when you come to italb*=1.-(w+d);spec=.0;
       // at night the glass is a mirror: the room, the lights, and someone on the bench who is not on the bench
       vec2 q=vec2(p.z-3.45,p.y);float fig=length(q-vec2(0.,1.36))-.105;
       fig=min(fig,bx(vec3(q-vec2(0.,.98),0.),vec3(.15,.26,1.))-.05);
@@ -124,8 +124,8 @@ void mat(vec3 p,vec3 n,float m,vec3 rd,out vec3 alb,out vec3 emit,out float spec
   else if(m==4.){alb=vec3(.86,.83,.72)*(.92+.08*vn(p.xy*7.+p.z));if(p.y<.5&&p.z<5.9)alb=vec3(.3,.48,.46);
     if(p.z>6.&&abs(p.y-2.45)<.19&&p.x<1.5&&p.x>-2.9){alb=vec3(.62,.1,.08);}
     if(p.z>6.&&p.x>1.75&&p.x<3.05&&abs(p.y-2.42)<.36){alb=vec3(.55,.38,.22)*(.8+.3*vn(p.xy*40.));
-      vec2 c=vec2((p.x-1.75)/1.3,(p.y-2.06)/.72);for(int i=0;i<6;i++){float fi=float(i);vec2 o=vec2(.1+.16*fi+.04*h(vec2(fi,1.)),.2+.5*h(vec2(fi,2.)));vec2 d=abs(c-o)-vec2(.065,.16+.06*h(vec2(fi,4.)));
-        if(max(d.x,d.y)<0.){alb=mix(vec3(.95,.93,.85),.5+.45*cos(6.28*(h(vec2(fi,5.))+vec3(0,.33,.67))),step(.6,h(vec2(fi,6.))))*(.9+.1*vn(p.xy*90.));if(c.y-o.y<-.1&&fract((c.x-o.x)*40.)<.2)alb*=.7;}}}}
+      vec2 c=vec2((p.x-1.75)/1.3,(p.y-2.06)/.72);for(int i=0;i<6;i++){float fi=float(i);vec2 o=vec2(.1+.16*fi+.04*h(vec2(fi,1.)),.2+.5*h(vec2(fi,2.))+HB*.014*sin(T*9.+fi*2.3));vec2 d=abs(c-o)-vec2(.065,.16+.06*h(vec2(fi,4.)));
+        if(max(d.x,d.y)<0.){alb=mix(vec3(.95,.93,.85),.5+.45*cos(6.28*(h(vec2(fi,5.))+vec3(0,.33,.67))),step(.6,h(vec2(fi,6.))))*(.9+.1*vn(p.xy*90.));if(c.y-o.y<-.1&&fract((c.x-o.x)*40.)<.2)alb*=.7;alb*=1.+HB*.3;}}}}
   else if(m==5.){alb=vec3(.88,.88,.85);spec=.5;
     float id=colid(p.x),row=step(.99,p.y);float lx=p.x-(-2.73+id*.78),ly=p.y-(row>.5?1.46:.5);
     if(n.z<-.5){
@@ -211,20 +211,26 @@ void main(){
         const px = e.clientX, py = e.clientY;
         if (e.target === card) return;
         const [dx, dy, df] = proj(DRYER); if (Math.hypot(px - dx, py - dy) < .3 * df) { st.card = true; card.style.opacity = 1; card.style.pointerEvents = 'auto'; H.thud(140, .4, .3); H.lose('found', 'clothes you remember, warm in a dryer', 'laundromat'); return }
-        if (inRect(px, py, [1.75, 2.78, 6.06], [3.05, 2.06, 6.06])) return go('lost');
-        if (inRect(px, py, [-4, 2.3, 4.45], [-4, 0, 5.11])) return go(st.night > .5 ? H.fresh(['drive', 'orbit']) : H.fresh(['garden', 'sea']));
+        const t = what(px, py); if (!t || st.pick) return;
+        st.pick = t; H.after(700, () => go(t === 'board' ? 'lost' : st.night > .5 ? H.fresh(['drive', 'orbit']) : H.fresh(['garden', 'sea'])));
+        if (t === 'board') H.thud(2400, .12, .08); else { H.thud(300, .3, .15); H.blip(2093, 1.6, .02) }   // a pin; the bell over the door
       });
+      // what the hand is near: the remembered dryer, the board of notes, the front door
+      const what = (px, py) => { const [dx, dy, df] = proj(DRYER); return Math.hypot(px - dx, py - dy) < .3 * df ? 'dryer' : inRect(px, py, [1.75, 2.78, 6.06], [3.05, 2.06, 6.06]) ? 'board' : inRect(px, py, [-4, 2.3, 4.45], [-4, 0, 5.11]) ? 'door' : null };
+      let near = null; st.hb = 0; st.hd = 0; H.track(() => { stage.style.cursor = '' });
       H.loop(dt => {
         st.t += dt * (P.down ? 5 : 1);
         st.sync = H.clamp((st.t - 20) / 90, 0, 1); st.sync = st.sync * st.sync * (3 - 2 * st.sync);
         if (st.sync > .5 && !st.half) { st.half = true; H.whisper('they are all turning together now', 4000) }
         if (st.sync >= 1) { st.full += dt; if (st.full > 4) { H.lose('one', 'every machine turning as one', 'laundromat'); go(H.fresh(['machine', 'spectrum', 'fever'])) } }
         if (st.night > .3) { if (st.flT > 0) { st.flT -= dt; st.fl = Math.random() < .5 ? .1 : .7 } else { st.fl = Math.min(1, st.fl + dt * 6); if (Math.random() < dt * .35) st.flT = .04 + Math.random() * .4 } } else st.fl = 1;
-        const [dx, dy, df] = proj(DRYER), hv = Math.hypot(P.x - dx, P.y - dy) < .3 * df ? 1 : 0;
-        st.hov += (hv - st.hov) * Math.min(1, dt * 5);
+        const [dx, dy, df] = proj(DRYER), w = st.pick || (H.touch && !P.down ? null : what(P.x, P.y));
+        if (w !== near) { near = w; stage.style.cursor = w ? 'pointer' : ''; if (w) H.blip(w === 'dryer' ? 660 : w === 'board' ? 1760 : 1320, 1.2, .012) }
+        const ease = (v, on, k = 1) => v + ((on ? k : 0) - v) * Math.min(1, dt * 5);
+        st.hov = ease(st.hov, w === 'dryer' || st.card, w === 'dryer' ? 1.6 : 1); st.hb = ease(st.hb, w === 'board', st.pick ? 3 : 1); st.hd = ease(st.hd, w === 'door', st.pick ? 4 : 1);
         if (st.card) { card.style.left = dx + 'px'; card.style.top = (dy - .3 * df) + 'px' }
         const [sx, sy, sf] = proj([-.7, 2.45, 6.06]); sign.style.left = sx + 'px'; sign.style.top = sy + 'px'; sign.style.fontSize = (.17 * sf) + 'px';
-        g?.draw({ FOC: foc(), SYNC: st.sync, NIGHT: st.night, FL: st.fl, HOV: st.hov });
+        g?.draw({ FOC: foc(), SYNC: st.sync, NIGHT: st.night, FL: st.fl, HOV: st.hov, HB: st.hb, HD: st.hd });
         if (s) {
           s.hum.gain.setTargetAtTime(.012 + .02 * st.fl * st.night, H.ac.currentTime, .02);
           // drums: each tumbles to its own beat until the beats agree

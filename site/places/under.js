@@ -16,7 +16,10 @@
         console.log('%c' + l, 'color:#999;font:italic 14px Georgia;padding:4px 0');
         if (l.startsWith('type')) {   // the way out, written so it can also be touched
           const d = lines.appendChild(document.createElement('div')); d.append('go ');
-          [['up', ''], ['down', H.fresh(['well', 'stairwell'])]].forEach(([w, to], k) => { const a = d.appendChild(document.createElement('span')); a.textContent = w; a.style.cssText = 'pointer-events:auto;cursor:pointer;border-bottom:1px solid rgba(160,160,160,.35);padding:0 2px'; a.onclick = () => H.go(to); if (!k) d.append(' or ') });
+          [['up', ''], ['down', H.fresh(['well', 'stairwell'])]].forEach(([w, to], k) => { const a = d.appendChild(document.createElement('span')); a.textContent = w; a.style.cssText = 'pointer-events:auto;cursor:pointer;border-bottom:1px solid rgba(160,160,160,.35);padding:0 2px;transition:color .6s,text-shadow .6s';
+            // the word warms under you, and flares when taken
+            a.onpointerenter = () => { a.style.color = '#bbb'; H.blip(k ? 110 : 440, 1.2, .012) }; a.onpointerleave = () => { a.style.color = '' };
+            a.onclick = () => { a.style.color = '#fff'; a.style.textShadow = '0 0 14px rgba(255,255,255,.7)'; H.after(260, () => H.go(to)) }; if (!k) d.append(' or ') });
           d.append('.');
         } else if (!l.startsWith('(')) lines.appendChild(document.createElement('div')).textContent = l;
         i++;

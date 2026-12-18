@@ -53,9 +53,14 @@
       H.door(.97, .955, .03, .045, 'index');  // the corner nobody checks
       H.door(0, 0, .03, .045, 'mirror');      // the other one
       const dist = (dt, px, py) => Math.hypot(px - dt.p[0] * innerWidth, py - dt.p[1] * innerHeight);
+      const hit = (px, py) => locked || leaving ? null : dots.find(dt => dist(dt, px, py) < 16 + dt.near * 34);
+      let leaving = null;
+      H.track(() => { stage.style.cursor = '' });
+      H.on(stage, 'pointermove', e => { stage.style.cursor = hit(e.clientX, e.clientY) ? 'pointer' : '' });
       H.on(stage, 'pointerdown', e => {
-        if (locked) return;
-        for (const dt of dots) if (dist(dt, e.clientX, e.clientY) < 16 + dt.near * 34) { m.dot = spot(); H.save(); return H.go(dt.to) }
+        if (locked || leaving) return;
+        const dt = hit(e.clientX, e.clientY);   // the light swells to take your hand before it lets you through
+        if (dt) { leaving = dt; dt.near = 1; m.dot = spot(); H.save(); H.blip(1318, 2, .04); return H.after(650, () => H.go(dt.to)) }
         press = { x: e.clientX, y: e.clientY, t: 0 };
       });
       H.on(window, 'pointerup', () => { press = null });
@@ -67,10 +72,11 @@
         near = 0;
         for (const dot of locked ? [] : dots) {
           const dd = dist(dot, P.x, P.y);
-          dot.near += ((dd < 170 ? 1 - dd / 170 : 0) - dot.near) * Math.min(1, dt * 2); near = Math.max(near, dot.near);
-          const a = Math.random() < .03 + dot.near * .6 ? .9 : dot.near * .35;
+          if (dot !== leaving) dot.near += ((dd < 170 ? 1 - dd / 170 : 0) - dot.near) * Math.min(1, dt * 2); near = Math.max(near, dot.near);
+          if (dot === leaving) dot.flare = (dot.flare || 0) + dt * 2.5;
+          const a = dot.flare ? Math.max(.2, .95 - dot.flare * .45) : Math.random() < .03 + dot.near * .6 ? .9 : dot.near * .35;
           if (a <= .01) continue;
-          const col = dot.col, r = (1 + dot.near * 5) * d, cx = dot.p[0] * W, cy = dot.p[1] * Hh;
+          const col = dot.col, r = (1 + dot.near * 5 + (dot.flare || 0) * 14) * d, cx = dot.p[0] * W, cy = dot.p[1] * Hh;
           const g = x.createRadialGradient(cx, cy, 0, cx, cy, r * 6);
           g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(.18, `rgba(${col},${a * .5})`); g.addColorStop(1, `rgba(${col},0)`);
           x.fillStyle = g; x.fillRect(cx - r * 6, cy - r * 6, r * 12, r * 12);

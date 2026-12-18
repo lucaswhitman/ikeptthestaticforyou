@@ -207,6 +207,19 @@ void main(){
       });
       let wheel = 0; H.on(window, 'wheel', e => { wheel += e.deltaY; if (Math.abs(wheel) > 80) { turn(Math.sign(wheel)); wheel = 0 } }, { passive: true });
       H.on(stage, 'pointerdown', e => { if (sheet.contains(e.target) || foot.contains(e.target)) return; turn(e.clientX < innerWidth / 2 ? -1 : 1) });
+      // on glass, a page turns the way pages do: a sideways swipe, even across the paper itself
+      let tx = null; H.on(window, 'touchstart', e => { const t = e.touches[0]; tx = t ? [t.clientX, t.clientY] : null }, { passive: true });
+      H.on(window, 'touchend', e => { const t = e.changedTouches[0]; if (!tx || !t) return; const dx = t.clientX - tx[0], dy = t.clientY - tx[1]; tx = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) turn(dx < 0 ? 1 : -1) }, { passive: true });
+      // either half of the room leans the page a little toward it, as if a draft found its edge
+      let lean = 0; H.track(() => { stage.style.cursor = '' });
+      H.on(stage, 'pointermove', e => {
+        const side = H.touch || sheet.contains(e.target) || foot.contains(e.target) ? 0 : e.clientX < innerWidth / 2 ? -1 : 1;
+        if (side === lean) return; lean = side; stage.style.cursor = side ? 'pointer' : '';
+        if (side && s) H.thud(2600, .05, .012);
+        if (!st.turn) sheet.style.transform = `translate(calc(-50% + ${side * 7}px),-50%) rotate(${-.4 + side * .5}deg)`;
+      });
+      lv.onpointerenter = () => { lv.style.color = 'rgba(245,232,205,.85)'; lv.style.borderBottomColor = 'rgba(245,232,205,.5)' }; lv.onpointerleave = () => { lv.style.color = ''; lv.style.borderBottomColor = 'rgba(235,220,190,.2)' };
+      lv.style.transition = 'color .5s,border-color .5s';
 
       // a bell, far off, now and then; a wind chime more rarely
       H.every(1000, () => {

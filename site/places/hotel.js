@@ -5,7 +5,7 @@
   let s = null;
   const CELL = 3.2;
   const FRAG = `
-uniform float CZ,OZ,OS,OPEN,FOC,BOB,FLK;uniform vec3 OCOL;
+uniform float CZ,OZ,OS,OPEN,FOC,BOB,FLK,HZ,HS,HV;uniform vec3 OCOL;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float bx(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
@@ -60,13 +60,15 @@ void main(){
   vec3 p=ro+rd*t,n=nor(p),alb=vec3(.5),emit=vec3(0);float m=hm.y,lz=lzOf(p);
   float side=sign(p.x),k=floor((p.z+(p.x>0.?1.6:0.))/${CELL.toFixed(1)});
   bool isOpen=abs(side-OS)<.5&&abs(k*${CELL.toFixed(1)}+1.6-(p.x>0.?1.6:0.)-OZ)<.5;
-  if(m==1.)alb=carpet(vec2(p.x,p.z));
+  if(m==1.){alb=carpet(vec2(p.x,p.z));
+    if(HV>0.&&abs(sign(p.x)-HS)<.5){float dz=abs(p.z-HZ);emit+=vec3(1.,.62,.26)*HV*.55*smoothstep(.5,.3,dz)*exp(-(1.4-abs(p.x))*7.);}}   // a lamp on behind the door you are near: it shows under the door
   else if(m==2.){vec2 c=abs(fract(vec2(p.x*.55+.5,p.z*.55))-.5);alb=vec3(.78,.74,.64)*(1.-.18*smoothstep(.4,.46,max(c.x,c.y)));}
   else if(m==3.)alb=paper(p);
   else if(m==4.){
     alb=vec3(.3,.16,.09)*(.75+.3*vn(vec2(lz*3.,p.y*30.)));                       // mahogany
     vec2 pq=vec2(abs(lz),abs(p.y-1.06));float pan=step(.08,.4-pq.x)*step(.08,.95-pq.y);alb*=mix(1.,.82,pan*step(abs(abs(p.y-1.06)-.48),.4));
     float knob=length(vec2(lz+.38*side,p.y-1.)); if(knob<.035){alb=vec3(.8,.6,.25);}
+    if(HV>0.&&abs(side-HS)<.5&&abs(p.z-HZ)<.6)emit+=vec3(1.,.6,.25)*HV*(smoothstep(.035,.0,p.y)*1.4+smoothstep(.42,.48,abs(lz))*.35+smoothstep(2.06,2.12,p.y)*.6);
   }
   if((m==4.||m==7.)&&isOpen&&OPEN>0.){   // the year, through the gap: a lamp, a television, someone standing there
     float gap=smoothstep(.5-OPEN*1.,.52-OPEN*1.,-lz*side);
@@ -81,7 +83,7 @@ void main(){
   }
   else if(m==5.)alb=vec3(.82,.78,.68)*(.9+.1*vn(p.zy*20.));
   else if(m==6.){alb=vec3(.9,.8,.6);emit=vec3(1.,.72,.4)*(1.6+.2*n.y)*(abs(fract(k*.137)-.4)<.02?FLK:1.);}
-  else if(m==7.){alb=vec3(1.,.78,.38);emit=vec3(.25,.17,.06);}
+  else if(m==7.){alb=vec3(1.,.78,.38);emit=vec3(.25,.17,.06);if(HV>0.&&abs(side-HS)<.5&&abs(p.z-HZ)<.6)emit+=vec3(1.,.66,.3)*HV*.7;}
   vec3 L=vec3(0);
   for(int j=-1;j<=1;j++)for(int sd=0;sd<2;sd++){
     float sgn=sd==0?-1.:1.,off=sgn>0.?1.6:0.;float kk=floor((p.z+off)/${CELL.toFixed(1)})+float(j);
@@ -136,11 +138,10 @@ void main(){
       H.on(stage, 'pointerdown', e => { pressAt = performance.now(); px0 = e.clientX; py0 = e.clientY });
       H.on(stage, 'pointerup', e => {
         if (performance.now() - pressAt > 280 || Math.hypot(e.clientX - px0, e.clientY - py0) > 12) return;   // that was a walk, not a knock
-        for (const d of visible().sort((a, b) => a.z - b.z)) {
-          const [x0, y0] = proj(d.sd * 1.45, 2.12, d.z - .5 * -d.sd), [x1, y1] = proj(d.sd * 1.45, 0, d.z + .5 * -d.sd);
-          if (e.clientX > Math.min(x0, x1) && e.clientX < Math.max(x0, x1) && e.clientY > y0 && e.clientY < y1) return openDoor(d);
-        }
+        const d = doorAt(e.clientX, e.clientY); if (d) openDoor(d);
       });
+      const doorAt = (px, py) => { for (const d of visible().sort((a, b) => a.z - b.z)) { const [x0, y0] = proj(d.sd * 1.45, 2.12, d.z - .5 * -d.sd), [x1, y1] = proj(d.sd * 1.45, 0, d.z + .5 * -d.sd); if (px > Math.min(x0, x1) && px < Math.max(x0, x1) && py > y0 && py < y1) return d } return null };
+      let hovK = ''; H.track(() => { stage.style.cursor = '' });
       H.on(window, 'wheel', e => { st.v += e.deltaY * .004 }, { passive: true });
       const keys = {}; H.on(window, 'keydown', e => keys[e.key] = 1); H.on(window, 'keyup', e => keys[e.key] = 0);
       let wasBack = false;
@@ -160,6 +161,10 @@ void main(){
           if (st.oa >= 1 && !st.gone) { st.gone = true; H.after(900, () => H.go(st.open.to)) }
         }
         const vis = visible();
+        // a door you could open: its brass number warms, as if someone inside turned on a lamp
+        const hd = st.open || (H.touch && !P.down) ? null : doorAt(P.x, P.y), hk = hd ? hd.k + ':' + hd.sd : '';
+        st.hv = hk === hovK ? Math.min(1, (st.hv || 0) + dt * 2) : 0;
+        if (hk !== hovK) { hovK = hk; stage.style.cursor = hd ? 'pointer' : ''; if (hd) H.blip(1320 + hd.k % 5 * 60, 1.4, .01) }
         plates.forEach((el, i) => {
           const d = vis[i]; if (!d || (st.open && st.open.k === d.k && st.open.sd === d.sd && st.oa > .15)) { el.style.opacity = 0; return }
           const [x, y, f, dz] = proj(d.sd * 1.455, 1.6, d.z);
@@ -167,9 +172,10 @@ void main(){
           el.style.transform = `translate(-50%,-50%) perspective(400px) rotateY(${d.sd * -62}deg)`;
           el.style.opacity = Math.exp(-dz * .06) * H.clamp(f / 60, 0, 1);
           el.textContent = year(d.k, d.sd);
+          const lit = hd && hd.k === d.k && hd.sd === d.sd; el.style.color = lit ? '#2a1404' : '#1c1004'; el.style.textShadow = lit ? '0 0 .5em rgba(255,200,120,.95),0 0 1.4em rgba(255,150,60,.7)' : '0 1px 0 rgba(255,220,150,.35)';
         });
         const o = st.open;
-        g?.draw({ CZ: st.z, OZ: o ? o.z : -999, OS: o ? o.sd : 0, OPEN: o ? st.oa : 0, OCOL: o ? o.col : [0, 0, 0], FOC: foc(), BOB: st.bob, FLK: st.flk });
+        g?.draw({ CZ: st.z, OZ: o ? o.z : -999, OS: o ? o.sd : 0, OPEN: o ? st.oa : 0, OCOL: o ? o.col : [0, 0, 0], FOC: foc(), BOB: st.bob, FLK: st.flk, HZ: hd ? hd.z : -999, HS: hd ? hd.sd : 0, HV: st.hv });
         if (s) {
           const near = Math.min(...vis.filter(d => d.z - st.z < 4).map(d => Math.abs(d.z - st.z - 1.2)), 9);
           if (!o) s.sg.gain.setTargetAtTime(.012 + .02 * Math.exp(-near), H.ac.currentTime, .3);

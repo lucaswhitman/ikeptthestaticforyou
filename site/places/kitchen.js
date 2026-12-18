@@ -127,7 +127,10 @@ void main(){
       const ww = norm(sub(TA, RO)), uu = norm(cross([0, 1, 0], ww)), vv = cross(ww, uu);
       const foc = () => { const a = innerWidth / innerHeight; return a < 1.3 ? 1.25 * a / 1.3 : 1.25 };
       const proj = q => { const d = sub(q, RO), z = dot(d, ww), f = foc() / z * innerHeight; return [innerWidth / 2 + dot(d, uu) * f, innerHeight / 2 - dot(d, vv) * f] };
-      const inBox = (px, py, a, b, pad = 6) => { const [x0, y0] = proj(a), [x1, y1] = proj(b); return px > Math.min(x0, x1) - pad && px < Math.max(x0, x1) + pad && py > Math.min(y0, y1) - pad && py < Math.max(y0, y1) + pad };
+      // a thing just out of frame still answers at the edge of it (narrow screens lose the phone and the doorway)
+      const box = (a, b, pad = 6) => { const [x0, y0] = proj(a), [x1, y1] = proj(b); let l = Math.min(x0, x1) - pad, r = Math.max(x0, x1) + pad; if (r < 28) [l, r] = [-8, 28]; if (l > innerWidth - 28) [l, r] = [innerWidth - 28, innerWidth + 8]; return [l, Math.min(y0, y1) - pad, r, Math.max(y0, y1) + pad] };
+      const inBox = (px, py, a, b, pad) => { const [l, t, r, bt] = box(a, b, pad); return px > l && px < r && py > t && py < bt };
+      const ORDER = ['phone', 'note', 'cup', 'clock', 'fridge', 'win', 'door'], hit = (px, py) => ORDER.find(k => inBox(px, py, ...HOT[k]));
       const HOT = { phone: [[-2.76, 1.48, 3.9], [-2.54, 1.12, 3.9]], note: [[1.58, 1.47, 3.24], [1.81, 1.27, 3.24]], fridge: [[1.4, 1.85, 3.26], [2.2, 0, 3.26]], win: [[-1.1, 2, 4], [.6, 1.1, 4]], clock: [[.83, 2.37, 4], [1.17, 2.03, 4]], cup: [[.38, 1.07, 3.48], [.52, .93, 3.48]], door: [[2.32, 2.1, 4], [2.88, 0, 4]] };
       const note = H.el('div', 'position:absolute;inset:auto;padding:14px 18px;background:#f4e48c;color:#4a3a1a;font:italic 15px/1.6 Georgia;box-shadow:0 8px 24px rgba(0,0,0,.5);transform:rotate(-3deg);opacity:0;transition:opacity .4s;pointer-events:none');
       const ph = H.phrase(), esc = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
@@ -135,19 +138,23 @@ void main(){
         ? `\u201c${esc(ph)}\u201d<br>i found this.<br>i\u2019m not angry. \u2014 m`
         : 'dinner\u2019s in the oven.<br>don\u2019t wait up.<br>love you \u2014 m';
       const thought = H.el('div', 'position:absolute;inset:auto 0 7vh 0;text-align:center;font:italic 15px Georgia;color:rgba(255,225,190,0);transition:color 2s;pointer-events:none;text-shadow:0 0 10px #000');
+      H.track(() => { stage.style.cursor = '' });
+      let hv = null, hva = 0, fl = null;   // what the hand is near, how warm it has grown; the flare when you take it
+      const say = t => { H.whisper(t, 2500); thought.textContent = t; thought.style.color = 'rgba(255,225,190,.55)'; H.after(3500, () => { thought.style.color = 'rgba(255,225,190,0)' }) };
       H.on(stage, 'pointerdown', e => {
-        const px = e.clientX, py = e.clientY, night = st.min > 21 * 60 + 15;
-        if (inBox(px, py, ...HOT.phone)) {
+        const px = e.clientX, py = e.clientY, night = st.min > 21 * 60 + 15, k = hit(px, py);
+        if (k && k !== 'note') fl = { k, t: 0 };
+        if (k === 'phone') {
           if (st.ringing > 0 && !st.call) { st.call = true; st.ringing = 0; H.thud(400, .2, .5); H.voice('kitchen_voicemail', MSG, 1.15, .82, .75); H.lose('message', 'a voicemail: \u201ccall me back when you can\u201d', 'kitchen') }
           else if (!st.call) { st.dial = 3; H.thud(400, .2, .5) }
           return;
         }
-        if (inBox(px, py, ...HOT.note)) return go('letters');
-        if (inBox(px, py, ...HOT.cup)) { st.sips++; H.whisper(['it\u2019s still warm', 'just how you like it', 'you finish it'][Math.min(2, st.sips - 1)], 2500); if (st.sips >= 3) H.after(1500, () => go('drive')); return }
-        if (inBox(px, py, ...HOT.clock)) return go('waiting');
-        if (inBox(px, py, ...HOT.fridge)) { st.open = .01; return H.after(1100, () => go('snow')) }
-        if (inBox(px, py, ...HOT.win)) return go(night ? 'orbit' : 'sea');
-        if (inBox(px, py, ...HOT.door)) return go(H.fresh(['attic', 'attic', 'fort', 'stairwell', 'hotel']));
+        if (k === 'note') { if (H.touch && !(st.noteT > 0)) { st.noteT = 5; return } fl = { k, t: 0 }; return go('letters') }   // a finger reads it first, then takes it
+        if (k === 'cup') { st.sips++; say(['it\u2019s still warm', 'just how you like it', 'you finish it'][Math.min(2, st.sips - 1)]); if (st.sips >= 3) H.after(1500, () => go('drive')); return }
+        if (k === 'clock') return go('waiting');
+        if (k === 'fridge') { st.open = .01; return H.after(1100, () => go('snow')) }
+        if (k === 'win') return go(night ? 'orbit' : 'sea');
+        if (k === 'door') return go(H.fresh(['attic', 'attic', 'fort', 'stairwell', 'hotel']));
       });
       H.track(() => window.speechSynthesis?.cancel());
       const steam = [];
@@ -173,9 +180,18 @@ void main(){
           const gr = x.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); gr.addColorStop(0, `rgba(255,240,225,${p.a})`); gr.addColorStop(1, 'rgba(255,240,225,0)');
           x.fillStyle = gr; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 7); x.fill();
         }
+        // the thing under your hand warms, like a lamp turned toward it; the one you take flares
+        const k = H.touch ? null : hit(P.x, P.y);
+        if (k && k !== hv) { hv = k; if (s) H.blip(k === 'phone' ? 1046 : 520 + ORDER.indexOf(k) * 66, 1.1, .012) }
+        stage.style.cursor = k ? 'pointer' : ''; hva = k ? Math.min(1, hva + dt * 2.5) : Math.max(0, hva - dt * 2); if (!hva) hv = null;
+        const glowAt = (key, a, grow) => { const [l, t, r, b] = box(...HOT[key]), cx = H.clamp((l + r) / 2, 0, innerWidth), cy = (t + b) / 2, rr = Math.min(Math.max(r - l, b - t), 160) * (.9 + grow) + 24;
+          const gr = x.createRadialGradient(cx, cy, 0, cx, cy, rr); gr.addColorStop(0, `rgba(255,222,175,${.26 * a})`); gr.addColorStop(.4, `rgba(255,190,120,${.1 * a})`); gr.addColorStop(1, 'rgba(255,170,100,0)'); x.fillStyle = gr; x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.fill() };
+        if (hv) glowAt(hv, hva * (.85 + .15 * Math.sin(now * 3)), 0);
+        if (fl) { fl.t += dt; glowAt(fl.k, 2.6 * Math.max(0, 1 - fl.t / 1.2), fl.t * 1.6); if (fl.t > 1.2) fl = null }
         x.restore();
         const n0 = proj([1.58, 1.47, 3.24]);
-        const hov = inBox(P.x, P.y, ...HOT.note);
+        if (st.noteT > 0) st.noteT -= dt;
+        const hov = inBox(P.x, P.y, ...HOT.note) && !H.touch || st.noteT > 0;
         note.style.opacity = hov ? 1 : 0; note.style.left = (n0[0] - 190) + 'px'; note.style.top = (n0[1] - 30) + 'px';
         st.lineT -= dt;
         if (st.lineT <= 0) { thought.textContent = H.pick(LINES); thought.style.color = 'rgba(255,225,190,.55)'; H.after(6000, () => { thought.style.color = 'rgba(255,225,190,0)' }); st.lineT = 25 + Math.random() * 20 }

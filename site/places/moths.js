@@ -10,16 +10,16 @@
       const cv = H.canvas2d(), x = cv.x, hid = document.createElement('canvas'), hx = hid.getContext('2d');
       const moths = [...Array(110)].map(() => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, vx: 0, vy: 0, ph: Math.random() * 6, dead: false, burn: 0 }));
       let still = 0, lx = P.x, ly = P.y, burned = 0;
+      let spots = [], warm = null, taken = null, tk = 0;   // where each line of writing sits, in css px, kept on screen even when it is narrow
       const drawHidden = () => {
         hid.width = cv.w; hid.height = cv.h; const d = cv.dpr;
         hx.textAlign = 'center'; hx.font = `italic ${17 * d}px Georgia`; hx.fillStyle = 'rgba(255,225,170,.9)';
-        for (const [t, , px, py] of HIDDEN) hx.fillText(t, px * cv.w, py * cv.h);
+        spots = HIDDEN.map(([t, to, px, py]) => { const w = hx.measureText(t).width / d, cx = H.clamp(px * innerWidth, w / 2 + 10, innerWidth - w / 2 - 10); hx.fillText(t, cx * d, py * cv.h); return { t, to, cx, cy: py * innerHeight - 5, w } });
       };
       drawHidden(); H.on(window, 'resize', drawHidden);
-      H.on(stage, 'pointerdown', e => {
-        const d = cv.dpr;
-        for (const [t, to, px, py] of HIDDEN) if (to && Math.abs(e.clientX - px * innerWidth) < t.length * 5 && Math.abs(e.clientY - py * innerHeight + 5) < 16) return H.go(to);
-      });
+      const at = (px, py) => spots.find(o => o.to && Math.abs(px - o.cx) < o.w / 2 + 6 && Math.abs(py - o.cy) < 16);
+      H.track(() => { stage.style.cursor = '' });
+      H.on(stage, 'pointerdown', e => { const o = at(e.clientX, e.clientY); if (o && !taken) { taken = o; H.blip(660, 1.5, .03); H.after(450, () => H.go(o.to)) } });   // the words catch fire a moment before they take you
       H.loop((dt, now) => {
         const W = cv.w, Hh = cv.h, d = cv.dpr;
         const mv = Math.hypot(P.x - lx, P.y - ly); lx = P.x; ly = P.y;
@@ -36,6 +36,13 @@
         const fade = x.createRadialGradient(P.x * d, P.y * d, r * .3, P.x * d, P.y * d, r * 1.1);
         fade.addColorStop(0, 'rgba(3,2,1,0)'); fade.addColorStop(1, 'rgba(3,2,1,1)'); x.fillStyle = fade; x.fillRect(0, 0, W, Hh);
         x.restore();
+        const o = taken || at(P.x, P.y); if (o !== warm) { if (o && !taken) H.blip(523 + Math.random() * 20, 1.4, .01); warm = o }
+        if (!H.touch) stage.style.cursor = o ? 'pointer' : '';
+        if (o) {   // a phrase that leads somewhere glows warmer under the lantern, as if the paper were singed
+          tk = taken ? Math.min(1, tk + dt * 3) : .35 + .1 * Math.sin(now * 6);
+          x.save(); x.font = `italic ${17 * d}px Georgia`; x.textAlign = 'center'; x.shadowColor = 'rgba(255,170,70,.9)'; x.shadowBlur = (8 + tk * 24) * d;
+          x.fillStyle = `rgba(255,${200 + tk * 40},${140 + tk * 80},${.35 + tk * .6})`; x.fillText(o.t, o.cx * d, (o.cy + 5) * d); x.restore();
+        }
         x.fillStyle = 'rgba(255,230,180,.9)'; x.beginPath(); x.arc(P.x * d, P.y * d, 2.5 * d, 0, 7); x.fill();
         for (const m of moths) {
           if (m.dead) { if (m.y < innerHeight + 10) { m.y += 60 * dt; m.x += Math.sin(now * 3 + m.ph) * 20 * dt; x.fillStyle = 'rgba(80,60,40,.6)'; x.fillRect(m.x * d, m.y * d, 2 * d, 2 * d) } continue }

@@ -20,12 +20,15 @@
     enter() {
       s = null;
       const m = H.mem, cv = H.canvas2d(), x = cv.x;
-      let pos = m.libPos || 0, vel = 0, hover = -1, open = null, drag = null, moved = 0;
+      let pos = m.libPos || 0, vel = 0, hover = -1, lastH = -1, open = null, drag = null, moved = 0;
       const book = H.el('div', 'display:none;background:rgba(0,0,0,.55);z-index:4;align-items:center;justify-content:center');
       const page = H.el('div', 'background:#efe3c8;color:#2a1e10;font:17px/1.7 Georgia,serif;width:min(560px,88vw);max-height:80vh;overflow:auto;padding:38px 46px;box-sizing:border-box;box-shadow:0 20px 80px #000;border-radius:2px;user-select:text;-webkit-user-select:text;touch-action:pan-y', book);
       const close = () => { book.style.display = 'none'; open = null; H.thud(900, .25, .3) };
       book.onclick = e => { if (e.target === book) close() };
-      page.onclick = e => { const d = e.target.dataset?.go; if (d) H.go(d) };
+      // gold words warm when you lean over them, and burn bright when taken
+      page.onpointerover = e => { const t = e.target; if (t.dataset?.go) { t.style.color = '#c48a12'; t.style.textShadow = '0 0 8px rgba(230,170,60,.55)'; H.blip(880 + Math.random() * 60, 1.2, .012) } };
+      page.onpointerout = e => { const t = e.target; if (t.dataset?.go && !t.taken) { t.style.color = ''; t.style.textShadow = '' } };
+      page.onclick = e => { const t = e.target, d = t.dataset?.go; if (d) { t.taken = 1; t.style.color = '#e8a820'; t.style.textShadow = '0 0 18px rgba(255,190,60,.95)'; H.after(300, () => H.go(d)) } };
       const spine = i => { const r = H.rng(i * 7919 + 13); return { r, w: 18 + r() * 26, h: .55 + r() * .4, hue: H.pick([350, 15, 120, 210, 260, 35, 25, 0], r) + r() * 10, sat: 25 + r() * 35, lum: 12 + r() * 16, gold: r() < .5, bands: 2 + (r() * 4 | 0), label: r() < .55, labelHue: H.pick([0, 30, 120, 220], r) } };
       let woodBack = null, leather = null;
       const noiseCanvas = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), id = g.createImageData(128, 128); for (let j = 0; j < id.data.length; j += 4) { const v = Math.random() * 255; id.data[j] = id.data[j + 1] = id.data[j + 2] = v; id.data[j + 3] = 90 } g.putImageData(id, 0, 0); g.globalCompositeOperation = 'multiply'; return c };
@@ -40,7 +43,7 @@
         if (r() < .08) body = '<p style="text-align:center;margin:80px 0;font-style:italic;color:#8a7a60">this book has not been written yet.</p>';
         else if (r() < .1 && m.lost.length) body = '<p><i>a book about you.</i></p>' + m.lost.slice(-9).map((l, j) => `<p><b>${j + 1}.</b> ${l.t.replace(/[<>&]/g, '')}</p>`).join('');
         else body = [...Array(4 + (r() * 6 | 0))].map(() => '<p>' + fill(H.pick(T, r)) + '</p>').join('');
-        body = body.replace(/\b(eye|orrery|sigil|fever|well|choir|machine|moths|garden|sea|snow|mother|stair|name|river|hour|poem|train|corridor|blanket|aurora|wish|laundry|stairwell)s?\b/g, (w, k) => DOOR[k] && (RARE.includes(k) || r() < .3) ? `<span data-go="${DOOR[k]}" style="color:#9a6a10;border-bottom:1px solid #c9a050;cursor:default">${w}</span>` : w);
+        body = body.replace(/\b(eye|orrery|sigil|fever|well|choir|machine|moths|garden|sea|snow|mother|stair|name|river|hour|poem|train|corridor|blanket|aurora|wish|laundry|stairwell)s?\b/g, (w, k) => DOOR[k] && (RARE.includes(k) || r() < .3) ? `<span data-go="${DOOR[k]}" style="color:#9a6a10;border-bottom:1px solid #c9a050;cursor:pointer;transition:color .4s,text-shadow .4s">${w}</span>` : w);
         page.innerHTML = `<div style="font:11px monospace;color:#8a7a60;letter-spacing:.1em">AISLE ${aisle.toLocaleString()} \u00b7 SHELF ${shelf}</div><h2 style="font-weight:normal;font-style:italic;margin:.6em 0 1em">${title}</h2><canvas width="90" height="90" style="display:block;margin:0 auto 18px;opacity:.8"></canvas>${body}`;
         sigilDraw(page.querySelector('canvas'), r);
         book.style.display = 'flex'; open = i; page.scrollTop = 0; H.thud(700, .4, .4);
@@ -102,10 +105,12 @@
         for (const m2 of motes) { m2.y -= m2.v * dt; m2.x += Math.sin(now * .5 + m2.p) * 4 * dt; if (m2.y < -.02) m2.y = 1.02;
           const mx = m2.x * W, my = m2.y * Hh, dl = Math.hypot(mx - P.x * d, my - P.y * d) / (Math.max(W, Hh) * .35);
           if (dl < 1) { x.fillStyle = `rgba(255,220,170,${(1 - dl) * .5 * m2.b})`; x.fillRect(mx, my, 1.5 * d, 1.5 * d) } }
+        if (hover !== lastH) { if (hover >= 0 && Math.abs(vel) < 200) H.thud(2600, .05, .03); lastH = hover }   // a spine whispers against its neighbours
+        if (!H.touch) stage.style.cursor = open != null ? '' : drag != null && moved > 6 ? 'grabbing' : hover >= 0 ? 'pointer' : 'grab';
         x.font = `${10 * d}px monospace`; x.fillStyle = 'rgba(200,160,90,.35)';
         x.fillText('AISLE ' + (Math.floor(pos / 1200) + 1).toLocaleString(), 14 * d, Hh - 14 * d);
       });
-      H.track(() => H.save());
+      H.track(() => { H.save(); stage.style.cursor = '' });
     },
     sound(ac, bus) {
       [65.4, 98, 130.8, 196].forEach((f, i) => H.osc(i % 2 ? 'triangle' : 'sawtooth', f, H.filter('lowpass', 500, .7, H.gain(.012, bus))));

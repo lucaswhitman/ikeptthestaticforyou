@@ -171,7 +171,7 @@ void main(){
     title: 'the food court', color: '#e06aa0', wet: .75,
     enter() {
       s = null;
-      const st = { gone: false, ne: 1, neT: 0, drop: 9, dropp: [0, 6], det: 1, held: 0, t: 0 };
+      const st = { pick: null, gone: false, ne: 1, neT: 0, drop: 9, dropp: [0, 6], det: 1, held: 0, t: 0 };
       const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
       const gateTo = H.fresh(['sea', 'pool', 'garden', 'orbit', 'spectrum', 'aurora']);
       const hx = c => { const v = parseInt((c || '#88aaff').slice(1), 16); return [(v >> 16 & 255) / 255, (v >> 8 & 255) / 255, (v & 255) / 255] };
@@ -200,8 +200,9 @@ void main(){
       H.on(stage, 'pointerdown', e => {
         const px = e.clientX, py = e.clientY;
         if (e.target === card) return;
-        const w = unproj(px, py, .42);
-        if (w && Math.hypot(w[0], w[1] - 6) < 1.5 && Math.hypot(w[0], w[1] - 6) > .25) {   // a coin
+        const wt = what(px, py), w = unproj(px, py, .42);
+        if (st.pick) return;
+        if (wt === 'coin') {   // a coin
           const [txt, to, mine] = deck[wi++ % deck.length];
           st.drop = 0; st.dropp = [w[0], w[1]]; cardAt = [w[0], .45, w[1]]; cardTo = to || null;
           const yr = 1971 + (Math.random() * 40 | 0), coin = H.pick(['a penny', 'a dime', 'a nickel', 'a quarter', 'a foreign coin', 'a token']);
@@ -214,22 +215,28 @@ void main(){
           if (s) { H.thud(900, .25, .12); H.blip(1760 + Math.random() * 600, 1.2, .015) }
           return;
         }
-        if (inBox(px, py, [.3, 1.15, 15], [3.3, 0, 15])) return go(gateTo);                 // under the half-open gate
-        if (inBox(px, py, [5.1, 4.5, 11.5], [6.5, 0, 6.5])) return go(H.fresh(['stairwell', 'hotel', 'waiting', 'rooms']));   // up the escalator
-        if (inBox(px, py, [T0[0] - .7, 1, T0[1] - 1], [T0[0] + .7, 0, T0[1] + 1])) { H.whisper('someone saved you a seat', 3000); return go(H.fresh(['kitchen', 'letters', 'waiting'])) }
-        if (py < innerHeight * .14) return go(day > .5 ? H.fresh(['garden', 'aurora']) : H.fresh(['orbit', 'aurora', 'snow']));   // the skylight
+        const to = wt === 'gate' ? gateTo : wt === 'esc' ? H.fresh(['stairwell', 'hotel', 'waiting', 'rooms']) : wt === 'seat' ? H.fresh(['kitchen', 'letters', 'waiting']) : wt === 'sky' ? (day > .5 ? H.fresh(['garden', 'aurora']) : H.fresh(['orbit', 'aurora', 'snow'])) : null;
+        if (to) { st.pick = wt; if (wt === 'seat') H.whisper('someone saved you a seat', 3000); H.thud(wt === 'esc' ? 80 : 400, .5, .15); return H.after(700, () => go(to)) }   // it answers first: the gate lifts, the stairs hurry, the sky opens
         card.style.opacity = 0; cardTo = null;
       });
+      // what the hand is over: the water, the gate, the escalator, the saved seat, the skylight
+      const what = (px, py) => { const w = unproj(px, py, .42), r = w && Math.hypot(w[0], w[1] - 6);
+        return r < 1.5 && r > .25 ? 'coin' : inBox(px, py, [.3, 1.15, 15], [3.3, 0, 15]) ? 'gate' : inBox(px, py, [5.1, 4.5, 11.5], [6.5, 0, 6.5]) ? 'esc' : inBox(px, py, [T0[0] - .7, 1, T0[1] - 1], [T0[0] + .7, 0, T0[1] + 1]) ? 'seat' : py < innerHeight * .14 ? 'sky' : null };
+      let near = null, hv = 0, rip = 0; H.track(() => { stage.style.cursor = '' });
       H.loop(dt => {
         const k = P.down ? 6 : 1; st.t += dt * k; st.held += P.down ? dt : 0;
         st.drop += dt;
+        const nw = st.pick || (H.touch && !P.down ? null : what(P.x, P.y));
+        if (nw !== near) { near = nw; hv = 0; stage.style.cursor = nw ? 'pointer' : ''; if (nw) H.blip(nw === 'coin' ? 2637 : nw === 'sky' ? 1760 : nw === 'esc' ? 330 : 990, 1.3, .01) }
+        hv = Math.min(st.pick ? 3 : 1, hv + dt * (st.pick ? 4 : 2));
+        if (nw === 'coin' && !st.pick && (rip -= dt) < 0 && st.drop > 1.2) { const w = unproj(P.x, P.y, .42); if (w) { st.drop = .9; st.dropp = [w[0], w[1]]; rip = 1.4 } }   // the water feels you over it
         // the neon breathes, then stutters
         if (st.neT > 0) { st.neT -= dt; st.ne = Math.random() < .45 ? .15 : .9 } else { st.ne = Math.min(1, st.ne + dt * 5) * (.96 + .04 * Math.sin(st.t * 50)); if (Math.random() < dt * .35) st.neT = .05 + Math.random() * .5 }
         st.det = 1 + st.t * .00035 * (1 + Math.sin(st.t * .05) * .4);   // the muzak, going out of tune
         const [nx, ny] = proj([-5.5, 3.38, 14.9]), nz = dot(sub([-5.5, 3.38, 14.9], RO), ww);
         neon.style.left = nx + 'px'; neon.style.top = ny + 'px'; neon.style.fontSize = (.5 * foc() / nz * innerHeight) + 'px'; neon.style.opacity = .25 + .75 * st.ne;
         if (cardAt) { const [cx, cy] = proj(cardAt); card.style.left = cx + 'px'; card.style.top = cy + 'px' }
-        g?.draw({ FOC: foc(), NE: st.ne, GATE: .8 + .2 * Math.sin(st.t * .7), SKYI, STAR: 1 - day, DROP: st.drop, ESC: k, SKYC, GC, DROPP: st.dropp });
+        g?.draw({ FOC: foc(), NE: st.ne, GATE: .8 + .2 * Math.sin(st.t * .7) + (near === 'gate' ? .45 * hv : 0), SKYI: SKYI * (near === 'sky' ? 1 + .25 * hv : 1), STAR: 1 - day, DROP: st.drop, ESC: k * (near === 'esc' ? (st.pick ? 4 : 2.2) : 1), SKYC, GC, DROPP: st.dropp });
         if (s) { s.buzz.gain.setTargetAtTime(.004 + .012 * st.ne * (st.neT > 0 ? 1.6 : 1), H.ac.currentTime, .01); s.det = st.det }
       });
     },

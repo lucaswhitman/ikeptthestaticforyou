@@ -109,11 +109,9 @@ void main(){
       const st = { sign: null, signT: 3, sleep: 0, talkT: 9, ti: 0, age: 2, wipe: -1, wipeT: 7, gone: false };
       const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
       const proj = (wx, wy, wz) => [innerWidth / 2 + wx / wz * innerHeight, innerHeight / 2 - (HZ + (wy - 1.2) / wz) * innerHeight];
-      H.on(stage, 'pointerdown', e => {
-        const gs = st.sign; if (!gs || !gs.r) return;
-        const [x0, y0, x1, y1] = gs.r;
-        if (e.clientX > x0 - 10 && e.clientX < x1 + 10 && e.clientY > y0 - 10 && e.clientY < y1 + 10) go(gs.to);
-      });
+      const onSign = (px, py) => { const gs = st.sign; if (!gs || !gs.r) return false; const [x0, y0, x1, y1] = gs.r; return px > x0 - 10 && px < x1 + 10 && py > y0 - 10 && py < y1 + 10 };
+      H.track(() => { stage.style.cursor = '' });
+      H.on(stage, 'pointerdown', e => { if (!onSign(e.clientX, e.clientY)) return; st.sign.fl = .01; if (s) H.blip(660, 1.6, .04); go(st.sign.to) });
       H.track(() => window.speechSynthesis?.cancel());
       H.loop((dt, now) => {
         const W = cv.w, Hh = cv.h, d = cv.dpr;
@@ -129,8 +127,10 @@ void main(){
         st.signT -= dt;
         if (st.signT <= 0 && !st.sign) { const [txt, to] = SIGNS[Math.random() * SIGNS.length | 0]; st.sign = { txt, to, z: 170, exit: 1 + (Math.random() * 30 | 0) }; st.signT = 9 + Math.random() * 6 }
         if (st.sign) {
-          const gs = st.sign; gs.z -= SPEED * dt;
-          if (gs.z < 6) { st.sign = null } else {
+          const gs = st.sign; gs.z -= SPEED * dt * (gs.fl ? .4 : 1);   // the one you chose seems to slow for you
+          const hov = !H.touch && onSign(P.x, P.y); if (hov && !gs.hov && s) H.blip(988, 1, .012); gs.hov = hov; gs.ha = H.clamp((gs.ha || 0) + (hov ? dt * 3 : -dt * 2), 0, 1); if (gs.fl) gs.fl = Math.min(1, gs.fl + dt * 3);
+          stage.style.cursor = hov ? 'pointer' : '';
+          if (gs.z < 6) { st.sign = null; stage.style.cursor = '' } else {
             const [cx, cy] = proj(7, 5.4, gs.z), sw = 3.4 / gs.z * innerHeight, sh = 1.3 / gs.z * innerHeight;
             gs.r = [cx - sw, cy - sh, cx + sw, cy + sh];
             x.save(); x.scale(d, d);
@@ -138,7 +138,8 @@ void main(){
             const top = innerHeight / 2 - .4 * innerHeight, bot = innerHeight / 2 + .17 * innerHeight;
             const ex = y => glassW(-(y - innerHeight / 2) / innerHeight) * innerHeight;
             x.moveTo(innerWidth / 2 - ex(top), top); x.lineTo(innerWidth / 2 + ex(top), top); x.lineTo(innerWidth / 2 + ex(bot), bot); x.lineTo(innerWidth / 2 - ex(bot), bot); x.clip();
-            const fog = Math.min(1, 40 / gs.z), lit = Math.min(1, 25 / gs.z);
+            const fog = Math.min(1, 40 / gs.z), lit = Math.max(Math.min(1, 25 / gs.z), gs.ha * .75, gs.fl || 0);   // near your hand it catches the headlights
+            const glow = Math.max(gs.ha * .5, gs.fl || 0); if (glow) { const rr = sw * (1.6 + (gs.fl || 0)), bg = x.createRadialGradient(cx, cy, 0, cx, cy, rr); bg.addColorStop(0, `rgba(170,255,210,${.22 * glow})`); bg.addColorStop(1, 'rgba(120,255,190,0)'); x.fillStyle = bg; x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.fill() }
             x.globalAlpha = fog * .92;
             const pb = proj(7, 0, gs.z)[1]; x.fillStyle = '#141414'; x.fillRect(cx + sw * .55, cy + sh, Math.max(1, sw * .04), pb - cy - sh); x.fillRect(cx - sw * .6, cy + sh, Math.max(1, sw * .04), pb - cy - sh);
             const gr = x.createLinearGradient(0, cy - sh, 0, cy + sh); gr.addColorStop(0, `rgb(${18 + lit * 20},${80 + lit * 50},${50 + lit * 30})`); gr.addColorStop(1, `rgb(${8 + lit * 10},${50 + lit * 30},${30 + lit * 20})`);

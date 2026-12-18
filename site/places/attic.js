@@ -98,10 +98,12 @@ void main(){
       const ww = norm(sub(TA, RO)), uu = norm(cross([0, 1, 0], ww)), vv = cross(ww, uu);
       const foc = () => { const a = innerWidth / innerHeight; return a < 1.3 ? 1.2 * a / 1.3 : 1.2 };
       const proj = q => { const d = sub(q, RO), z = dot(d, ww), f = foc() / z * innerHeight; return [innerWidth / 2 + dot(d, uu) * f, innerHeight / 2 - dot(d, vv) * f, f] };
-      const card = H.el('div', 'position:absolute;inset:auto;transform:translate(-50%,-100%);padding:9px 14px;background:rgba(244,236,220,.94);color:#2a1e10;font:italic 15px Georgia;box-shadow:0 10px 30px rgba(0,0,0,.6);opacity:0;transition:opacity 1s;white-space:nowrap;cursor:default');
+      const card = H.el('div', 'position:absolute;inset:auto;transform:translate(-50%,-100%);padding:9px 14px;background:rgba(244,236,220,.94);color:#2a1e10;font:italic 15px Georgia;box-shadow:0 10px 30px rgba(0,0,0,.6);opacity:0;transition:opacity 1s,transform .5s,box-shadow .5s;white-space:nowrap;cursor:pointer');
+      card.onpointerenter = () => { card.style.transform = 'translate(-50%,-100%) translateY(-4px) rotate(-1deg)'; card.style.boxShadow = '0 14px 34px rgba(0,0,0,.6),0 0 22px rgba(255,200,130,.35)' };   // it lifts toward your hand
+      card.onpointerleave = () => { card.style.transform = 'translate(-50%,-100%)'; card.style.boxShadow = '0 10px 30px rgba(0,0,0,.6)' };
       let drawing = null;
       const showDrawing = () => {   // a child's drawing, made fresh every time
-        drawing = H.el('canvas', 'position:absolute;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-2deg);width:min(70vw,520px);height:auto;box-shadow:0 20px 60px #000;z-index:4;cursor:default');
+        drawing = H.el('canvas', 'position:absolute;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-2deg);width:min(70vw,520px);height:auto;box-shadow:0 20px 60px #000;z-index:4;cursor:pointer');
         const c = drawing, w = c.width = 520, h = c.height = 380, gx = c.getContext('2d'), r = Math.random;
         gx.fillStyle = '#f4efe2'; gx.fillRect(0, 0, w, h); gx.lineCap = gx.lineJoin = 'round'; gx.lineWidth = 5;
         const wob = (pts, col) => { gx.strokeStyle = col; gx.beginPath(); pts.forEach(([px, py], i) => { const jx = px + (r() - .5) * 6, jy = py + (r() - .5) * 6; i ? gx.lineTo(jx, jy) : gx.moveTo(jx, jy) }); gx.stroke() };
@@ -117,16 +119,24 @@ void main(){
       };
       // screen-space rectangle of a box's front face and top
       const rect = ([bx, bz, w, h, d, y0]) => { const a = proj([bx - w / 2, y0 + h, bz - d / 2]), b = proj([bx + w / 2, y0, bz - d / 2]), c = proj([bx, y0 + h, bz + d / 2]); return [a[0], Math.min(a[1], c[1]), b[0], b[1]] };
-      card.onclick = e => { e.stopPropagation(); const b = boxes[st.oi]; if (b) b.thing[1] === 'drawing' ? showDrawing() : go(b.thing[1]) };
+      card.onclick = e => { e.stopPropagation(); const b = boxes[st.oi]; if (b) { card.style.boxShadow = '0 0 40px rgba(255,210,150,.9)'; b.thing[1] === 'drawing' ? showDrawing() : go(b.thing[1]) } };
+      // front-most first: nearer boxes are lower z
+      const order = boxes.map((b, i) => i).sort((i, j) => boxes[i].b[1] - boxes[j].b[1] || boxes[j].b[5] - boxes[i].b[5]);
+      const hit = (px, py) => {
+        for (const i of order) { const [x0, y0, x1, y1] = rect(boxes[i].b); if (px > x0 && px < x1 && py > y0 && py < y1) return i }
+        const [mx, my, mf] = proj(MOON); if (Math.hypot(px - mx, py - my) < MR * mf) return 'moon';
+        const t0 = proj([-.45, 0, .18]), t1 = proj([.45, 0, .82]), top = Math.min(t1[1] - 10, innerHeight - 30); if (px > t0[0] && px < t1[0] && py > top && py < t0[1] + 10) return 'trap';   // below the frame, its light still reaches the edge
+        return null;
+      };
+      let hv = null, hva = 0, fl = null;
+      H.track(() => { stage.style.cursor = '' });
       H.on(stage, 'pointerdown', e => {
         if (e.target === card) return;
         const px = e.clientX, py = e.clientY;
         if (drawing) { drawing.remove(); drawing = null; return }
-        // front-most first: nearer boxes are lower z
-        const order = boxes.map((b, i) => i).sort((i, j) => boxes[i].b[1] - boxes[j].b[1] || boxes[j].b[5] - boxes[i].b[5]);
-        for (const i of order) { const [x0, y0, x1, y1] = rect(boxes[i].b); if (px > x0 && px < x1 && py > y0 && py < y1) { if (st.oi !== i) { st.oi = i; st.oa = 0; card.style.opacity = 0; H.thud(160, .5, .5); if (s) [0, 4, 7, 12, 7, 4].forEach((n, k) => H.blip(1046 * Math.pow(2, n / 12), 1.2, .03, 'sine', H.bus, k * .28)); H.lose('opened', `a box from ${boxes[i].year}: ${boxes[i].thing[0]}`, 'attic') } return } }
-        const [mx, my, mf] = proj(MOON); if (Math.hypot(px - mx, py - my) < MR * mf) return go('snow');
-        const t0 = proj([-.45, 0, .18]), t1 = proj([.45, 0, .82]); if (px > t0[0] && px < t1[0] && py > t1[1] - 10 && py < t0[1] + 10) return go('kitchen');
+        const i = hit(px, py);
+        if (typeof i === 'number') { if (st.oi !== i) { st.oi = i; st.oa = 0; card.style.opacity = 0; H.thud(160, .5, .5); if (s) [0, 4, 7, 12, 7, 4].forEach((n, k) => H.blip(1046 * Math.pow(2, n / 12), 1.2, .03, 'sine', H.bus, k * .28)); H.lose('opened', `a box from ${boxes[i].year}: ${boxes[i].thing[0]}`, 'attic') } return }
+        if (i) { fl = { k: i, t: 0 }; go(i === 'moon' ? 'snow' : 'kitchen') }
       });
       H.loop((dt, now) => {
         const W = cv.w, Hh = cv.h, d = cv.dpr;
@@ -134,11 +144,20 @@ void main(){
         const ob = st.oi >= 0 ? BOXES[st.oi] : null;
         g?.draw({ OI: Math.max(0, st.oi), OA: st.oa, FOC: foc(), LID: ob ? [ob[0] - ob[2] * .1 * st.oa, ob[5] + ob[3] + .015 + st.oa * .14, ob[1] + ob[4] * .35 * st.oa] : [0, -5, 0], LIDS: ob ? [ob[2] / 2, .008, ob[4] / 2] : [.1, .01, .1] });
         x.clearRect(0, 0, W, Hh); x.save(); x.scale(d, d); x.textAlign = 'center'; x.textBaseline = 'middle';
-        for (const bo of boxes) {   // years in marker on the front of each box
-          const [bx, bz, w, h, dd, y0] = bo.b, [cx, cy, f] = proj([bx - w * .22, y0 + h * .55, bz - dd / 2 - .005]);
-          x.font = `${Math.max(7, .09 * f)}px "Marker Felt","Permanent Marker","Comic Sans MS",cursive`; x.fillStyle = 'rgba(25,15,8,.72)';
-          x.save(); x.translate(cx, cy); x.rotate(-.05 + (bo.year % 7) * .015); x.fillText(bo.year, 0, 0); x.restore();
-        }
+        // what your hand is over answers: a box's year surfaces and the box shivers, as if something inside heard you; the moon and the hatch breathe light
+        const k = H.touch ? null : hit(P.x, P.y), kk = k === st.oi ? null : k;
+        if (kk != null && kk !== hv) { hv = kk; if (s) H.blip(typeof kk === 'number' ? 700 + kk * 40 : kk === 'moon' ? 1568 : 330, 1, .012) }
+        stage.style.cursor = kk != null ? 'pointer' : ''; hva = kk != null ? Math.min(1, hva + dt * 2.5) : Math.max(0, hva - dt * 2); if (!hva) hv = null;
+        const bloom = (cx, cy, rr, a, c) => { const gr = x.createRadialGradient(cx, cy, 0, cx, cy, rr); gr.addColorStop(0, `rgba(${c},${.3 * a})`); gr.addColorStop(.4, `rgba(${c},${.1 * a})`); gr.addColorStop(1, `rgba(${c},0)`); x.fillStyle = gr; x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.fill() };
+        const glowAt = (key, a, grow) => { if (key === 'moon') { const [mx, my, mf] = proj(MOON); bloom(mx, my, MR * mf * (2.2 + grow), a * 1.5, '190,210,255') } else if (key === 'trap') { const t0 = proj([-.45, 0, .18]), t1 = proj([.45, 0, .82]); bloom((t0[0] + t1[0]) / 2, Math.min((t0[1] + t1[1]) / 2, innerHeight), (t1[0] - t0[0]) * (.7 + grow), a, '255,170,90') } };
+        if (typeof hv === 'string') glowAt(hv, hva * (.85 + .15 * Math.sin(now * 2.4)), 0);
+        if (fl) { fl.t += dt; glowAt(fl.k, 2.4 * Math.max(0, 1 - fl.t / 1.2), fl.t * 1.4); if (fl.t > 1.2) fl = null }
+        boxes.forEach((bo, i) => {   // years in marker on the front of each box
+          const [bx, bz, w, h, dd, y0] = bo.b, [cx, cy, f] = proj([bx - w * .22, y0 + h * .55, bz - dd / 2 - .005]), on = hv === i ? hva : 0;
+          if (on) { const [x0, y0r, x1, y1] = rect(bo.b); bloom((x0 + x1) / 2, (y0r + y1) / 2, (x1 - x0) * .9, on * .8, '255,190,120') }
+          x.font = `${Math.max(7, .09 * f)}px "Marker Felt","Permanent Marker","Comic Sans MS",cursive`; x.fillStyle = `rgba(${25 + on * 35},${15 + on * 18},8,${.72 + on * .25})`;
+          x.save(); x.translate(cx + (on ? Math.sin(now * 37) * .8 * on : 0), cy); x.rotate(-.05 + (bo.year % 7) * .015 + (on ? Math.sin(now * 23) * .02 * on : 0)); x.fillText(bo.year, 0, 0); x.restore();
+        });
         x.restore();
         if (ob) { const [cx, cy] = proj([ob[0], ob[5] + ob[3] + .25, ob[1]]); card.style.left = cx + 'px'; card.style.top = cy + 'px'; card.textContent = boxes[st.oi].thing[0] }
         if (s && Math.random() < dt * .08) H.thud(90 + Math.random() * 60, .8, .3);   // the house settling

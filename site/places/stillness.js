@@ -43,6 +43,7 @@ void main(){
         H.go(late ? H.fresh(['cathedral', 'orbit', 'pool', 'attic', 'index', 'oracle', 'fever', 'jisei', 'aurora', 'platform']) : H.prevPath || '');   // stay long enough and waking leads somewhere else
       };
       H.on(window, 'pointermove', e => { if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) wake() });
+      let downAt = 0; H.on(window, 'pointerdown', () => { downAt = performance.now() }); H.on(window, 'pointerup', () => { if (H.touch && performance.now() - downAt < 350) wake() });   // on glass, a quick tap is the smallest movement there is
       H.on(window, 'keydown', wake); H.on(window, 'wheel', wake);   // a press held without moving is allowed: it deepens the stillness
       let age = 0, said = 0;   // time passes three times faster while you hold a press without moving
       const LINES = [[45, () => { txt.textContent = 'thank you for staying'; txt.style.color = 'rgba(255,240,230,.5)' }], [70, () => { txt.style.color = 'rgba(255,240,230,0)' }], [150, () => { late = true; txt.textContent = 'you can go now'; txt.style.color = 'rgba(255,240,230,.4)' }]];

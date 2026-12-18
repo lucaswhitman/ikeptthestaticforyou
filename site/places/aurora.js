@@ -153,12 +153,14 @@ void main(){
       };
       // the cabin window on the far shore, and the ice itself
       const win = () => proj([-7.7, 1.2, 62]);
+      // what the hand is near: the lit window across the ice, or a word the sky has finished enough of to be read
+      const what = (px, py) => { const [wx, wy] = win(); if (Math.hypot(px - wx, py - wy) < (H.touch ? 26 : 16)) return 'win';
+        const w = st.word; if (w && st.spell > .55) { const fs = Math.min(innerWidth / (w.t.length * .62), 64); if (Math.abs(py - w.y * innerHeight) < fs * .7 && Math.abs(px - innerWidth / 2) < w.t.length * fs * .3) return 'word' } return null };
+      let near = null, hv = 0; H.track(() => { stage.style.cursor = '' });
       H.on(stage, 'pointerdown', e => {
-        const [wx, wy] = win(); if (Math.hypot(e.clientX - wx, e.clientY - wy) < 14) return go('kitchen');
-        if (st.word && st.spell > .55) {
-          const w = st.word, fs = Math.min(innerWidth / (w.t.length * .62), 64);
-          if (Math.abs(e.clientY - w.y * innerHeight) < fs * .7 && Math.abs(e.clientX - innerWidth / 2) < w.t.length * fs * .3) { H.lose('read', `the sky spelled \u201c${w.t}\u201d`, 'aurora'); return go(w.to) }
-        }
+        if (st.pick) return; const t = what(e.clientX, e.clientY);
+        if (t) { st.pick = t; const w = st.word; if (t === 'word') { H.lose('read', `the sky spelled \u201c${w.t}\u201d`, 'aurora'); if (s) [0, 7, 12].forEach((n, k) => H.blip(440 * Math.pow(2, n / 12), 3, .015, 'sine', H.bus, k * .08)) } else H.thud(500, .3, .1);
+          return H.after(800, () => go(t === 'word' ? w.to : 'kitchen')) }   // it flares before it lets you through
         const [, ly] = proj([0, 0, 18]), [, ly2] = proj([0, 0, 46]);
         if (e.clientY < ly && e.clientY > ly2 && Math.abs(e.clientX - innerWidth / 2) < innerWidth * .18 && st.still > 6) go('under');   // fall through the ice, but only if you were quiet
       });
@@ -170,13 +172,17 @@ void main(){
         if (st.still > 3.5 || (P.down && st.still > .5)) {
           if (!st.word) { st.word = pickWord(); st.spell = 0 }
           st.spell = Math.min(1.25, st.spell + dt * (P.down ? .6 : .11));   // hold to make it hurry
-        } else if (st.word) { st.spell -= dt * .9; if (st.spell <= 0) st.word = null }
+        } else if (st.word) { st.spell -= dt * (st.spell > .55 ? .2 : .9); if (st.spell <= 0) st.word = null }   // a finished word lingers long enough to be reached
         g?.draw({ EX: st.ex, EXX: st.exx, FOC: foc(), MAD: st.mad, TS: 1 + st.ex * .4 });
         // the words: made of the same light, vertical rays, a green body and a rose hem
         const W = cv.w, Hh = cv.h, d = cv.dpr; x.clearRect(0, 0, W, Hh);
-        const [wx, wy] = win(); const fl = .8 + .2 * Math.sin(performance.now() / 900);
-        const gw = x.createRadialGradient(wx * d, wy * d, 0, wx * d, wy * d, 26 * d); gw.addColorStop(0, `rgba(255,170,80,${.35 * fl})`); gw.addColorStop(1, 'rgba(255,140,60,0)');
-        x.fillStyle = gw; x.fillRect(wx * d - 30 * d, wy * d - 30 * d, 60 * d, 60 * d);
+        const nw = st.pick || (H.touch && !P.down ? null : what(P.x, P.y));
+        if (nw !== near) { near = nw; hv = 0; stage.style.cursor = nw ? 'pointer' : ''; if (nw && s) H.blip(nw === 'win' ? 784 : 1760, 1.5, .01) }
+        hv = Math.min(st.pick ? 4 : 1, hv + dt * (st.pick ? 5 : 2));
+        if (near === 'word') st.spell = Math.max(st.spell, .9);   // a word you are touching does not fade
+        const [wx, wy] = win(), fl = .8 + .2 * Math.sin(performance.now() / 900), wh = near === 'win' ? hv : 0, wr = (26 + 22 * wh) * d;   // someone in the cabin turns up the lamp
+        const gw = x.createRadialGradient(wx * d, wy * d, 0, wx * d, wy * d, wr); gw.addColorStop(0, `rgba(255,180,90,${Math.min(1, .35 * fl + .35 * wh)})`); gw.addColorStop(1, 'rgba(255,140,60,0)');
+        x.fillStyle = gw; x.fillRect(wx * d - wr, wy * d - wr, wr * 2, wr * 2);
         if (st.word) {
           const w = st.word, fs = Math.min(innerWidth / (w.t.length * .62), 64) * d, n = w.t.length;
           off.width = W; off.height = fs * 3;
@@ -198,7 +204,9 @@ void main(){
           const A0 = Math.min(1, st.spell); x.save(); x.globalCompositeOperation = 'lighter';
           x.filter = `blur(${14 * d}px)`; x.globalAlpha = A0; x.drawImage(off, 0, yy); x.filter = `blur(${5 * d}px)`; x.drawImage(off, 0, yy);
           x.filter = `blur(${2 * d}px)`; for (let k = 1; k < 7; k++) { x.globalAlpha = A0 * .3 * (1 - k / 7); x.drawImage(off, 0, yy - k * fs * .22, W, off.height) }   // light rising off the letters
-          x.filter = 'none'; x.globalAlpha = A0; x.drawImage(off, 0, yy); x.restore();
+          x.filter = 'none'; x.globalAlpha = A0; x.drawImage(off, 0, yy);
+          if (near === 'word') { x.filter = `blur(${8 * d}px)`; x.globalAlpha = Math.min(1, .5 * hv); x.drawImage(off, 0, yy); x.filter = 'none'; x.globalAlpha = Math.min(1, .25 * hv); x.drawImage(off, 0, yy) }   // touched, it burns brighter
+          x.restore();
           if (shown && st.tone < shown) { st.tone = shown; if (s) H.blip(440 * Math.pow(2, [0, 3, 5, 7, 10, 12, 15][shown % 7] / 12), 3, .012, 'sine') }
         } else st.tone = 0;
         // the bow: sound follows the light

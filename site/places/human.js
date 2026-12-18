@@ -191,7 +191,7 @@ void main(){vec2 uv=gl_FragCoord.xy/R;float as=R.x/R.y;
 .hv-ft span{cursor:pointer;font-size:18px;line-height:1}.hv-ft span:hover{color:#222}
 .hv-msg{color:#d0342c;font-size:13px;min-height:18px;padding:2px 2px 0}
 .hv-btn{margin-left:auto;background:#4a90e2;color:#fff;border:0;border-radius:2px;font:600 14px inherit;font-family:inherit;letter-spacing:.04em;padding:12px 22px;cursor:pointer;text-transform:uppercase}
-.hv-btn:hover{background:#3d7fcf}.hv-help{font-size:11px;color:#8a8a8a;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.hv-btn:hover{background:#3d7fcf}.hv-help{font-size:11px;color:#8a8a8a;cursor:pointer;text-decoration:underline;text-underline-offset:2px;transition:color .3s}.hv-help:hover{color:#4a5560}
 @media (max-width:480px){.hv-ch{width:min(94vw,64vh)}}
 .hv-hd{padding:min(22px,2.6vh) 18px}`;
       const wrap = H.el('div', 'pointer-events:none'), root = wrap.appendChild(document.createElement('div')); root.className = 'hv'; root.style.pointerEvents = 'auto';
@@ -236,7 +236,8 @@ void main(){vec2 uv=gl_FragCoord.xy/R;float as=R.x/R.y;
             if (s) [0, 4, 7].forEach((n, k) => H.blip(523 * Math.pow(2, n / 12), 2, .03, 'sine', H.bus, k * .15));
             H.lose('passed', 'a check you passed, eventually', 'human');
             const c = H.el('div', 'position:absolute;inset:auto 0 12vh 0;text-align:center;font:italic 14px Georgia;color:rgba(40,50,60,.0);transition:color 2s;cursor:pointer'); c.textContent = 'continue \u2192';
-            H.after(1500, () => c.style.color = 'rgba(40,50,60,.7)'); c.onclick = () => go(H.fresh(['waiting', 'rooms', 'machine', 'kitchen', 'witness']));
+            H.after(1500, () => c.style.color = 'rgba(40,50,60,.7)'); c.onpointerenter = () => { c.style.transition = 'color .4s,letter-spacing .6s'; c.style.color = 'rgba(20,25,30,.95)'; c.style.letterSpacing = '.08em' }; c.onpointerleave = () => { c.style.color = 'rgba(40,50,60,.7)'; c.style.letterSpacing = '' };
+            c.onclick = () => { c.onpointerenter(); c.onpointerenter = c.onpointerleave = null; H.after(450, () => go(H.fresh(['waiting', 'rooms', 'machine', 'kitchen', 'witness']))) };
             return;
           }
           msg.textContent = H.pick(st.round > 2 ? NOPE : NOPE.slice(0, 4)); if (s) H.blip(196, .5, .02, 'triangle');
@@ -245,7 +246,8 @@ void main(){vec2 uv=gl_FragCoord.xy/R;float as=R.x/R.y;
       };
       reload.onclick = () => { click(); deal(Math.random() < .3) };   // sometimes a new challenge is the same challenge
       audio.onclick = () => { if (s) H.thud(1800, 1.2, .2); msg.textContent = 'Press play and listen carefully.'; H.after(900, () => go('radio')) };
-      help.onclick = () => go('witness'); $('.hv-help').onclick = () => go('witness');
+      const away = (el, to) => () => { el.style.color = '#d0342c'; click(); H.after(450, () => go(to)) };   // it answers before it lets you go
+      help.onclick = away(help, 'witness'); $('.hv-help').onclick = away($('.hv-help'), 'witness');
       H.on(window, 'keydown', e => { if (e.key === 'Enter') (st.open ? btn : ck).onclick() });
       H.loop(() => bg?.draw({}));
     },

@@ -77,17 +77,33 @@ void main(){
       const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
       const foc = () => { const a = innerWidth / innerHeight; return a < 1.4 ? 1.2 * a / 1.4 : 1.2 };
       const proj = (x, y, z) => { const f = foc() / z; return [innerWidth / 2 + x * f * innerHeight, innerHeight / 2 - (y - 1.45) * f * innerHeight] };
-      const near = (px, py, a, b) => { const [x0, y0] = proj(...a), [x1, y1] = proj(...b); return px > Math.min(x0, x1) - 8 && px < Math.max(x0, x1) + 8 && py > Math.min(y0, y1) - 8 && py < Math.max(y0, y1) + 8 };
+      // a door or a set just past the edge of a narrow screen still answers there, the way light leaks round a corner
+      const box = (a, b) => { const [x0, y0] = proj(...a), [x1, y1] = proj(...b); let l = Math.min(x0, x1) - 8, r = Math.max(x0, x1) + 8; if (r < 28) [l, r] = [-8, 28]; if (l > innerWidth - 28) [l, r] = [innerWidth - 28, innerWidth + 8]; return [l, Math.min(y0, y1) - 8, r, Math.max(y0, y1) + 8] };
+      const near = (px, py, a, b) => { const [l, t, r, bt] = box(a, b); return px > l && px < r && py > t && py < bt };
+      const HOT = { win: [[-1, 2, 10], [1, 1.05, 10]], door: [[3.95, 2.1, 5.95], [3.95, 0, 7.05]], tv: [[-3.58, 2.58, 5.1], [-3.58, 2.02, 5.9]], mags: [[-.55, .55, 3.7], [.55, .3, 4.3]] };
+      const hit = (px, py) => Object.keys(HOT).find(k => (k !== 'win' || st.called) && near(px, py, ...HOT[k]));
+      const mag = px => { const [x0] = proj(-.55, .4, 4), [x1] = proj(.55, .4, 4); return H.clamp((px - x0) / (x1 - x0) * 4 | 0, 0, 3) };
+      const cv = H.canvas2d(), x = cv.x;
+      let hv = null, hm = 0, hva = 0, fl = null;
+      H.track(() => { stage.style.cursor = '' });
       const led = H.el('div', 'position:absolute;inset:auto;transform:translate(-50%,-50%);font-family:"Courier New",monospace;color:#ff3a1a;text-shadow:0 0 6px #f20,0 0 14px #f20;letter-spacing:.08em;pointer-events:none');
       const ticket = H.el('div', 'position:absolute;inset:auto 5vw 5vh auto;padding:10px 14px;background:#f2efe4;color:#333;font:12px "Courier New",monospace;transform:rotate(-4deg);box-shadow:0 6px 20px rgba(0,0,0,.6);pointer-events:none;line-height:1.5');
       ticket.innerHTML = 'PLEASE WAIT<br>YOUR NUMBER<br><b style="font-size:20px">0000001</b>';
       H.on(stage, 'pointerdown', e => {
-        const px = e.clientX, py = e.clientY;
-        if (st.called && near(px, py, [-1, 2, 10], [1, 1.05, 10])) return go('witness');
-        if (near(px, py, [3.95, 2.1, 5.95], [3.95, 0, 7.05])) return go(H.fresh(['machine', 'hotel', 'human', 'platform']));
-        if (near(px, py, [-3.58, 2.58, 5.1], [-3.58, 2.02, 5.9])) return go('radio');
-        if (near(px, py, [-.55, .55, 3.7], [.55, .3, 4.3])) { const [x0] = proj(-.55, .4, 4), [x1] = proj(.55, .4, 4); return go(MAGS[H.clamp((px - x0) / (x1 - x0) * 4 | 0, 0, 3)]) }
+        const px = e.clientX, py = e.clientY, k = hit(px, py); if (!k) return;
+        fl = { k, m: mag(px), t: 0 }; if (s) H.blip(k === 'win' ? 880 : 440, 1.5, .03);
+        if (k === 'win') return go('witness');
+        if (k === 'door') return go(H.fresh(['machine', 'hotel', 'human', 'platform']));
+        if (k === 'tv') return go('radio');
+        go(MAGS[fl.m]);
       });
+      // the thing your hand is near gets a little more of the light; the dying panel seems to notice
+      const glowAt = (k, m, a, grow) => {
+        let [l, t, r, b] = box(...HOT[k]); if (k === 'mags') { const w = (r - l - 16) / 4; l += 8 + m * w; r = l + w }
+        const cx = H.clamp((l + r) / 2, 0, innerWidth), cy = k === 'door' ? b - 6 : (t + b) / 2, rr = Math.min(Math.max(r - l, b - t), 180) * (.8 + grow) + 22;
+        const gr = x.createRadialGradient(cx, cy, 0, cx, cy, rr); gr.addColorStop(0, k === 'door' ? `rgba(255,220,160,${.3 * a})` : `rgba(235,255,230,${.24 * a})`); gr.addColorStop(.4, `rgba(200,230,200,${.08 * a})`); gr.addColorStop(1, 'rgba(200,230,200,0)');
+        x.fillStyle = gr; x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.fill();
+      };
       H.track(() => window.speechSynthesis?.cancel());
       H.loop(dt => {
         st.wait += dt * (P.down ? 6 : 1);
@@ -98,6 +114,13 @@ void main(){
         led.style.left = lx + 'px'; led.style.top = ly + 'px'; led.style.fontSize = (.3 * foc() / 10 * innerHeight) + 'px';
         led.textContent = st.called ? '0000001' : '0000000';
         g?.draw({ FL: st.fl, CALL: st.called ? 1 : 0, FOC: foc() });
+        const k = H.touch ? null : hit(P.x, P.y), km = k === 'mags' ? mag(P.x) : 0;
+        if (k && (k !== hv || km !== hm)) { hv = k; hm = km; if (s) H.blip(k === 'mags' ? 600 + km * 90 : k === 'win' ? 880 : 330, 1, .012) }
+        stage.style.cursor = k ? 'pointer' : ''; hva = k ? Math.min(1, hva + dt * 2.5) : Math.max(0, hva - dt * 2); if (!hva) hv = null;
+        x.clearRect(0, 0, cv.w, cv.h); x.save(); x.scale(cv.dpr, cv.dpr);
+        if (hv) glowAt(hv, hm, hva * (.6 + .4 * st.fl), 0);
+        if (fl) { fl.t += dt; glowAt(fl.k, fl.m, 2.6 * Math.max(0, 1 - fl.t / 1.2), fl.t * 1.4); if (fl.t > 1.2) fl = null }
+        x.restore();
         if (s) s.hum.gain.setTargetAtTime(.012 + .025 * st.fl, H.ac.currentTime, .01);
       });
     },

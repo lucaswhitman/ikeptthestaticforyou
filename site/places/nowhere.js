@@ -54,7 +54,7 @@ void main(){
         const out = i === 0;   // every nowhere has one way out: it glows steadily while the others flicker
         const to = depth >= 5 ? (r() < .5 ? 'under' : 'well') : out ? H.fresh(REAL.concat(DEEP), r) : q < home * .55 ? H.fresh(DEEP, r) : q < home ? H.fresh(REAL, r) : q < .3 && depth > 1 ? segs.slice(0, -1).join('/') + '/' + H.word(r) : path + '/' + H.word(r);
         const d = { x: dx, y: dy, h: 0, on: false, out }; doors.push(d);
-        H.door(dx - .04, dy - .05, .08, .1, to, { hover: v => { d.on = v }, tone: 200 + r() * 600 });
+        H.door(dx - .04, dy - .05, .08, .1, to, { hover: v => { d.on = v }, go: () => { d.on = true; d.h = 2.2 }, tone: 200 + r() * 600, cursor: 'pointer' });   // taken: it flares before the dark
       }
       while (doors.length < 3) doors.push({ x: -9, y: -9, h: 0, pad: 1 });
       if (r() < .55) {
