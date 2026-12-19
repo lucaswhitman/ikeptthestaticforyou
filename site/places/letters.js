@@ -2,7 +2,7 @@
 // Where you end up depends on what you wrote. The drawer keeps every letter you never really sent.
 {
   let s = null;
-  const ROUTE = [[/\b(mom|mum|mother|mama|ma|mommy)\b/i, 'kitchen'], [/\b(dad|father|papa)\b/i, 'drive'], [/\b(star|stars|space|far|sky)\b/i, 'orbit'], [/\b(sorry|forgive)\b/i, 'snow'], [/\b(miss|missing|gone|lost)\b/i, 'lost'], [/\b(home|house)\b/i, 'attic'], [/\b(god|why|pray)\b/i, 'cathedral'], [/\b(love)\b/i, 'garden']];
+  const ROUTE = [[/\b(mom|mum|mother|mama|ma|mommy)\b/i, 'kitchen'], [/\b(dad|father|papa)\b/i, 'drive'], [/\b(star|stars|space|far|sky)\b/i, 'orbit'], [/\b(sorry|forgive)\b/i, 'snow'], [/\b(miss|missing|gone|lost)\b/i, 'lost'], [/\b(home|house)\b/i, 'attic'], [/\b(god|why|pray)\b/i, 'cathedral'], [/\b(busy|next week|rain ?check|cancel+ed|waited)\b/i, 'raincheck'], [/\b(love)\b/i, 'garden']];
   H.place('letters', {
     title: 'unsent', color: '#e8dcc0', wet: .4, ownKeys: true,
     enter() {
@@ -72,7 +72,7 @@
         const t = paper.value.trim(); if (!t || flying || folded) return; folded = true;
         m.letters.push({ t: t.slice(0, 2000), at: Date.now() }); if (m.letters.length > 40) m.letters.shift();
         H.lose('letter', 'a letter: \u201c' + t.slice(0, 60) + (t.length > 60 ? '\u2026' : '') + '\u201d', 'letters');
-        const to = (ROUTE.find(([re]) => re.test(t)) || [0, H.fresh(['orbit', 'snow', 'sea', 'garden', 'kitchen', 'radio', 'rooms', 'oracle', 'fort', 'laundromat', 'jisei'])])[1];
+        const to = (ROUTE.find(([re]) => re.test(t)) || [0, H.fresh(['orbit', 'snow', 'sea', 'garden', 'kitchen', 'radio', 'rooms', 'oracle', 'fort', 'laundromat', 'jisei', 'raincheck'])])[1];
         wrap.style.transform = 'rotate(8deg) scale(.08)'; wrap.style.opacity = '0'; send.style.color = 'rgba(0,0,0,0)';
         if (s) [0, 5, 9].forEach((n, k) => H.blip(523 * Math.pow(2, n / 12), 2.5, .05, 'sine', H.bus, k * .2));
         H.after(900, () => { flying = { x: innerWidth / 2, y: innerHeight / 2, t: 0, to } });

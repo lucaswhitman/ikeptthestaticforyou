@@ -315,7 +315,7 @@ void main(){
           say(w.k === 'light' ? 'it blinked back at you.' : w.k === 'walk' ? 'the shoulder goes on a long way in the dark.' : 'the grass is wet to the knee. the phone is ringing.', 3.5);
           return;
         }
-        if (w.k === 'field' || w.k === 'walk' || w.k === 'light') { st.leave = w.k; st.hld = 1; if (s) H.blip(w.k === 'walk' ? 330 : 247, 2, .03); H.after(1200, () => go(w.k === 'walk' ? H.fresh(['drive', 'platform']) : w.k === 'light' ? H.fresh(['lighthouse', 'wheat']) : H.fresh(['wheat', 'starlings', 'aurora', 'nowhere/field']))) }
+        if (w.k === 'field' || w.k === 'walk' || w.k === 'light') { st.leave = w.k; st.hld = 1; if (s) H.blip(w.k === 'walk' ? 330 : 247, 2, .03); H.after(1200, () => go(w.k === 'walk' ? H.fresh(['drive', 'platform', 'raincheck']) : w.k === 'light' ? H.fresh(['lighthouse', 'wheat']) : H.fresh(['wheat', 'starlings', 'aurora', 'nowhere/field']))) }
       });
       H.on(window, 'keydown', e => {
         if (!st.off) return; const k = KEYS.indexOf(e.key);

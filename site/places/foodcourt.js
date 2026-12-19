@@ -217,7 +217,7 @@ void main(){
           if (s) { H.thud(900, .25, .12); H.blip(1760 + Math.random() * 600, 1.2, .015) }
           return;
         }
-        const to = wt === 'gate' ? gateTo : wt === 'esc' ? H.fresh(['stairwell', 'hotel', 'waiting', 'rooms']) : wt === 'seat' ? H.fresh(['kitchen', 'letters', 'waiting']) : wt === 'sky' ? (day > .5 ? H.fresh(['garden', 'aurora']) : H.fresh(['orbit', 'aurora', 'snow'])) : null;
+        const to = wt === 'gate' ? gateTo : wt === 'esc' ? H.fresh(['stairwell', 'hotel', 'waiting', 'rooms']) : wt === 'seat' ? H.fresh(['kitchen', 'letters', 'waiting', 'raincheck']) : wt === 'sky' ? (day > .5 ? H.fresh(['garden', 'aurora']) : H.fresh(['orbit', 'aurora', 'snow'])) : null;
         if (to && !H.arm(wt)) {   // first touch: it answers, and stays like that a while
           st.open = wt; const me = st.openN = (st.openN || 0) + 1; H.after(9000, () => { if (st.openN === me) { st.open = null; card.style.opacity = 0 } });
           cardTo = null; card.style.pointerEvents = 'none'; card.innerHTML = '';

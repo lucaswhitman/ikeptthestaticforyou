@@ -21,6 +21,7 @@ const CAST = {
   low: ['Callum', 'Clyde', 'Adam'],
   eye: ['River', 'Charlotte', 'Lily', 'Alice'],
   caller: ['Lily', 'Charlotte', 'River', 'Alice'],
+  busy: ['Laura', 'Sarah', 'Jessica', 'Matilda'],
 };
 // [file, who, text, stability] — lower stability = more emotional, less even
 const LINES = [
@@ -48,6 +49,11 @@ const LINES = [
   ['payphone_10', 'caller', '[whispers] You don\u2019t need a number. Just spell the place you want to go.', 0],
   ['payphone_11', 'caller', '[breathing] [whispers] ...sorry. I just wanted to hear someone there.', 0],
   ['payphone_12', 'caller', '[whispers] I have to go. [pause] Someone else is waiting for this phone.', 0],
+  // the rain check: their voicemail greeting, recorded on the move, warm and in a hurry (raincheck.js VM)
+  ['raincheck_vm_0', 'busy', '[hurried, warm] Hey, it\u2019s me, can\u2019t talk right now, leave a\u2014', .5],
+  ['raincheck_vm_1', 'busy', '[a little breathless, apologetic] Hi! Sorry, I\u2019m slammed this week. Leave me a message and I\u2019ll call you back, promise.', .5],
+  ['raincheck_vm_2', 'busy', '[cheerful, distracted, traffic behind] Hey, you\u2019ve reached me. I\u2019m probably running around somewhere. Leave a message?', .5],
+  ['raincheck_vm_3', 'busy', '[warm, quick] Hey, it\u2019s me. I\u2019ll call you back. [laughs softly] I always call you back.', .5],
   ['payphone_13', 'caller', '[softly] Go home a different way tonight.', 0],
 ];
 // the eye: every answer it can give, read straight out of site/places/oracle.js so the two never drift
@@ -82,6 +88,7 @@ const SFX = [
   ['starlings_room', 'dusk over a reedbed, vast distant rush of thousands of starling wings, soft bird calls, wind in reeds, seamless loop', 20],
   ['wheat_room', 'wheat field at golden hour, warm wind moving through tall grain, distant insects, a far-off bird, seamless loop', 20],
   ['ballroom_room', 'vast empty ballroom at night, high ceiling reverb, faint creak of parquet, drapes stirring in a draft, the tiny tinkle of a crystal chandelier, very quiet, seamless loop', 20],
+  ['raincheck_room', 'small cafe at night in the rain, rain streaming on a big window, sparse quiet murmur, a cup set on a saucer now and then, an espresso machine sighing far off, very sparse, seamless loop', 20],
   ['payphone_room', 'roadside at night by a highway, light drizzle on asphalt, buzzing sodium streetlight, crickets in a dark field, distant traffic swells, seamless loop', 20],
 ];
 
