@@ -135,7 +135,7 @@ void main(){
         if (gone) return;
         if (onWord(e.clientX, e.clientY)) { gone = true; flare = 1; word.age = 99; H.blip(392, 2.5, .04); H.blip(587, 2.5, .03, 'sine', H.bus, .08); H.thud(900, 1.2, .15); H.lose('starlings', `a word the starlings made: ${word.txt}`); return H.after(900, () => H.go(word.to)) }
         if (onStray(e.clientX, e.clientY) && !H.arm('stray')) { stray.wait = 9; H.blip(2900, .4, .03); H.blip(3500, .3, .02, 'sine', H.bus, .15); H.whisper('it waits for you', 2500); return }   // first touch: it stops in the air and circles, waiting
-        if (onStray(e.clientX, e.clientY)) { gone = true; stray.go = 1; flare = .6; H.blip(2600, .5, .03); H.blip(3300, .4, .02, 'sine', H.bus, .12); return H.after(1300, () => H.go(H.fresh(['aurora', 'orbit', 'sea', 'platform', 'lighthouse', 'drive']))) }
+        if (onStray(e.clientX, e.clientY)) { gone = true; stray.go = 1; flare = .6; H.blip(2600, .5, .03); H.blip(3300, .4, .02, 'sine', H.bus, .12); return H.after(1300, () => H.go(H.fresh(['aurora', 'orbit', 'sea', 'platform', 'lighthouse', 'drive', 'eclipse', 'dusk']))) }
         falcon = 1; if (s) { H.thud(700, 1.1, .18); H.thud(1800, .7, .08) }
       });
       // what the sky is doing near you, for the sound

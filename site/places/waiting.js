@@ -9,7 +9,7 @@
     const gl = g.gl, pr = gl.getParameter(gl.CURRENT_PROGRAM), tex = gl.createTexture(), fb = gl.createFramebuffer(), bp = gl.createProgram(); let w = 0, h = 0;
     const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); gl.attachShader(bp, o) };
     sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}');
-    sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform sampler2D S;uniform vec2 px;void main(){vec2 u=gl_FragCoord.xy*px,o=px*.45;gl_FragColor=(texture2D(S,u+o)+texture2D(S,u-o)+texture2D(S,u+vec2(o.x,-o.y))+texture2D(S,u+vec2(-o.x,o.y)))*.25;}');
+    sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform sampler2D S;uniform vec2 px;void main(){vec2 u=gl_FragCoord.xy*px,o=px*0.;gl_FragColor=(texture2D(S,u+o)+texture2D(S,u-o)+texture2D(S,u+vec2(o.x,-o.y))+texture2D(S,u+vec2(-o.x,o.y)))*.25;}');
     gl.bindAttribLocation(bp, 0, 'p'); gl.linkProgram(bp); const pxL = gl.getUniformLocation(bp, 'px'), sL = gl.getUniformLocation(bp, 'S');
     return u => {
       gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, tex);   // a unit of its own, so a room's own textures stay where they were put
@@ -49,7 +49,7 @@ float panel(vec3 p){return step(abs(p.x),.6)*step(abs(mod(p.z,3.)-1.5),1.)*step(
 float lightI(float k){return k==1.?FL:1.;}
 void main(){
   float pk=floor(h(vec2(floor(T*60.),3.))*4.);vec2 pq=mod(floor(gl_FragCoord.xy)+vec2(pk,floor(pk*.5)),2.);   // four rays to every 2x2 block, each at its own place inside its pixel, dealt again every frame: the canvas blur and the eye fold them into one soft edge
-  vec2 fc=gl_FragCoord.xy+(vec2(pq.x*.5+pq.y*.25,pq.y*.5-pq.x*.25+.25)-.375);
+  vec2 fc=gl_FragCoord.xy;   // one ray through the middle of each pixel: crisp, as it was
   vec2 uv=(fc-.5*R)/R.y;
   vec3 ro=vec3(sin(T*.31)*.02,1.45+sin(T*.53)*.008,0.),rd=normalize(vec3(uv,FOC));
   float t=.01;vec2 hm;for(int i=0;i<96;i++){hm=map(ro+rd*t);if(hm.x<.001*t)break;t+=hm.x;if(t>30.)break;}
@@ -128,7 +128,7 @@ void main(){
         }
         fl = { k, m: mag(px), t: 0 }; if (s) H.blip(k === 'win' ? 880 : 440, 1.5, .03);
         if (k === 'win') return go('witness');
-        if (k === 'door') return go(H.fresh(['machine', 'hotel', 'human', 'platform', 'elevator']));
+        if (k === 'door') return go(H.fresh(['machine', 'hotel', 'human', 'platform', 'elevator', 'showroom', 'stranger']));
         if (k === 'tv') return go('radio');
         go(MAGS[fl.m]);
       });

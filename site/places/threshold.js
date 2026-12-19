@@ -18,7 +18,7 @@
         const norm = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
         let tries = 0; const kept = m.secrets || (m.secret ? [m.secret] : []), n = kept.length;
         // not a password: a tribute. every time you come, it wants one more true thing. it never shows them to anyone.
-        q.textContent = n ? H.pick(['another secret, to come in', 'you owe me one more', 'something you haven\u2019t told me', 'a new one. i still have the others']) : H.pick(['tell me a secret', 'a secret, to get in', 'whisper something true']);
+        q.textContent = n ? H.pick(['another secret, to come in', 'you owe me one more', 'something you haven\u2019t told me', 'a new one. i still have the others']) : 'to come in, tell me a secret';   // the first time it says so plainly
         H.after(1200, () => { ask.style.opacity = 1; inp.focus() });
         // wherever you click or type, the words still go to it: the line never loses you
         H.on(window, 'keydown', e => { if (locked && !inp.disabled && document.activeElement !== inp && e.key.length === 1) inp.focus() });

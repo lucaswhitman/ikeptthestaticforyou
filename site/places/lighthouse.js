@@ -68,7 +68,7 @@ void main(){
   gl_FragColor=vec4(col,1.);
 }`;
   const FOAM = ['come back', 'i can see you', 'closer', 'we are still out here', 'keep the light on', 'nobody', 'wait for me', 'home'];
-  const DEST = { boat: () => H.fresh(['sea', 'drive']), house: () => 'kitchen', figure: () => 'mirror', foam: () => 'letters' };
+  const DEST = { boat: () => H.fresh(['sea', 'drive', 'trench', 'eclipse']), house: () => 'kitchen', figure: () => 'mirror', foam: () => 'letters' };
   const FT = [-28, -30];   // where the figure is walking to: the water at the foot of the rocks
   // the real moon, roughly: its phase decides how much it lights the clouds
   const moon = () => { const ph = ((Date.now() - 947182440000) / 864e5 % 29.53) / 29.53; return .3 + .7 * (1 - Math.cos(ph * 6.2832)) / 2 };

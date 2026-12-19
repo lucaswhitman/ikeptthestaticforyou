@@ -64,7 +64,7 @@ void main(){
       s = null;
       const st = { d: 0, v: .04, gone: false, said: 0, ph: 0 };
       const g = H.shader(FRAG, { scale: .6 }); H.dbg = st;
-      const txt = H.el('div', 'display:flex;align-items:center;justify-content:center;color:rgba(225,236,216,0);font:italic 17px Georgia;letter-spacing:.08em;pointer-events:none;transition:color 3s;text-shadow:0 0 16px #000,0 0 6px #000,0 0 2px #000;padding:0 12%;box-sizing:border-box;text-align:center');
+      const txt = H.el('div', 'display:flex;align-items:center;justify-content:center;color:rgba(225,236,216,0);font:italic 20px Georgia;letter-spacing:.06em;line-height:1.5;pointer-events:none;transition:color 1.6s;text-shadow:0 0 34px #000,0 0 34px #000,0 0 18px #000,0 0 8px #000,0 0 3px #000,0 1px 1px #000;padding:0 12%;box-sizing:border-box;text-align:center');
       let drag = null;
       H.on(window, 'wheel', e => { st.v += Math.max(0, e.deltaY) * .0015 }, { passive: true });
       let moved = 0, t0 = 0;
@@ -85,7 +85,7 @@ void main(){
         while (st.said < SAY.length && st.d > SAY[st.said][0]) {
           const t = SAY[st.said++][1];
           if (!t) { if (!st.gone) { st.gone = true; H.mem.bottomed = (H.mem.bottomed || 0) + 1; H.lose('bottom', 'you reached the bottom of the well', 'well'); H.go(H.fresh(['', 'under', 'sea', 'stairwell', 'trench', 'nowhere/the-bottom-of-the-well'])) } }
-          else { txt.textContent = t; txt.style.color = 'rgba(232,240,224,.92)'; H.after(3000, () => { txt.style.color = 'rgba(225,236,216,0)' }) }
+          else { txt.textContent = t; txt.style.color = 'rgba(244,248,236,1)'; H.after(3200 + t.length * 70, () => { if (txt.textContent === t) txt.style.color = 'rgba(225,236,216,0)' }) }
         }
         g?.draw({ DEPTH: st.d, SPIN: now * .03 + st.d * .2 });
         if (s) {   // the endless falling tone

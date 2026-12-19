@@ -71,8 +71,8 @@ void main(){
       gather().then(f => { facts = f });
       const next = () => { if (typing && ch < typing.length) { ch = typing.length; return } wait = 0 };
       // every star is something it knows about you; touch one and it takes you where that knowledge lives
-      const KIN = [[/asleep|early|late|evening|daytime|sun/, ['stillness', 'snow', 'aurora']], [/think in/, ['library', 'letters']], [/hearts|gigabytes|drawing these/, ['machine', 'spectrum']], [/window \d/, ['mirror', 'spectrum']],
-        [/left\.|plugged|feeding/, ['machine', 'laundromat']], [/yeses|came here from|came from nowhere|walked through/, ['hotel', 'platform', 'radio']], [/dark/, ['orbit', 'aurora']], [/fingers|arrow|hand has moved/, ['moths', 'human']],
+      const KIN = [[/asleep|early|late|evening|daytime|sun/, ['stillness', 'snow', 'aurora', 'bloom']], [/think in/, ['library', 'letters']], [/hearts|gigabytes|drawing these/, ['machine', 'spectrum']], [/window \d/, ['mirror', 'spectrum']],
+        [/left\.|plugged|feeding/, ['machine', 'laundromat']], [/yeses|came here from|came from nowhere|walked through/, ['hotel', 'platform', 'radio']], [/dark/, ['orbit', 'aurora', 'wheels', 'eclipse']], [/fingers|arrow|hand has moved/, ['moths', 'human']],
         [/time here/, ['rooms', 'index']], [/rooms in this house/, ['index', 'rooms']], [/left .* things/, ['lost']], [/room in you/, ['attic', 'well']], [/minute/, ['waiting', 'drive']]];
       const near = (ex, ey) => stars.find(st => Math.hypot(st.x * innerWidth - ex, st.y * innerHeight - ey) < 24);
       let leaving = null;

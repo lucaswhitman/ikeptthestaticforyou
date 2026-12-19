@@ -9,7 +9,7 @@
   H.place('trench', {
     title: 'the trench', color: '#0b3350', wet: .7, out: 1700,
     enter() {
-      s = null; document.body.classList.add('nocursor');
+      s = null;
       const cv = H.canvas2d(devicePixelRatio > 1.5 ? .75 : 1), x = cv.x, R = Math.random, st = this._ = { depth: 0 };
       const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w | 0); c.height = Math.max(1, h | 0); return c };
       let Wc = innerWidth, Hc = innerHeight, sc = H.clamp(Math.min(Wc, Hc) / 700, .62, 1.15);
@@ -168,7 +168,6 @@
         else if (st.big) { const a = (.3 + .22 * Math.sin(t * .8)) * (1 - dive); glowDot(st.big.x, Hc * .9, 2.2, '200,255,238', a + lightAt(st.big.x, Hc * .9) * .4); }
         // the lamp
         { x.save(); x.translate(sx, sy); x.rotate(ba - Math.PI / 2); x.globalAlpha = Math.min(1, lv * .5 + fl * .5); const hw = Rg * TH; x.drawImage(beam, -hw, 0, hw * 2, Rg); x.restore(); x.globalAlpha = 1 }
-        if (!H.touch) { glowDot(P.x, P.y, 2.6, '255,236,190', .5 + .3 * lv); x.strokeStyle = 'rgba(255,236,190,.28)'; x.lineWidth = 1; x.beginPath(); x.arc(P.x, P.y, 11, 0, 6.283); x.stroke() }   // where your hand is: the cursor is hidden here, so the dark must still show you yourself
         for (let k = rings.length; k--;) { const age = clock - rings[k]; if (age > 1.8) { rings.splice(k, 1); continue } x.beginPath(); x.arc(sx, sy, 40 + age * 620, .15, Math.PI - .15); x.strokeStyle = `rgba(${tcs},${.22 * (1 - age / 1.8)})`; x.lineWidth = 1.5 + age * 5; x.stroke() }
         // snow. it is not falling: you are
         const rise = 1 + dive * 14;

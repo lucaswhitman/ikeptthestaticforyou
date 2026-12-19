@@ -246,7 +246,7 @@
 
       // ---- the lamp falters. for a second the light comes from the side, and the sheet shows what was pressed into it
       const falter = first => H.after(first ? 6500 + Math.random() * 3000 : 16000 + Math.random() * 24000, () => {
-        if (!folded && tray.style.display === 'none') {
+        if (!folded && tray.style.display === 'none' && !paper.value) {   // only over an empty sheet: never across what you are writing
           dim.style.transition = 'opacity .05s'; dim.style.opacity = .5; press.style.transition = 'opacity .12s'; press.style.opacity = .95;
           if (s) H.thud(140, .09, .05);
           H.after(90, () => { dim.style.opacity = .12 }); H.after(170, () => { dim.style.opacity = .58 }); H.after(420, () => { dim.style.opacity = .4 });
@@ -255,6 +255,7 @@
         falter();
       });
       falter(true);
+      H.on(paper, 'input', () => { press.style.transition = 'opacity .4s'; press.style.opacity = 0; dim.style.opacity = 0 });
 
       // ---- take it by an edge and pull: the paper bends after your hand, and past a point it folds
       const inEar = (x, y, r) => x > r.width - 50 && y > r.height - 50, onEdge = (x, y, r, b = 34) => x < b || x > r.width - b || y < b || y > r.height - b;

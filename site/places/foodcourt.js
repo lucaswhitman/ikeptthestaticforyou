@@ -174,7 +174,7 @@ void main(){
       s = null;
       const st = { pick: null, gone: false, ne: 1, neT: 0, drop: 9, dropp: [0, 6], det: 1, held: 0, t: 0 };
       const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
-      const gateTo = H.fresh(['sea', 'pool', 'garden', 'orbit', 'spectrum', 'aurora']);
+      const gateTo = H.fresh(['sea', 'pool', 'garden', 'orbit', 'spectrum', 'aurora', 'plate']);
       const hx = c => { const v = parseInt((c || '#88aaff').slice(1), 16); return [(v >> 16 & 255) / 255, (v >> 8 & 255) / 255, (v & 255) / 255] };
       const GC = hx(H.places[gateTo]?.color);
       // the real sky, through the skylight
@@ -218,7 +218,7 @@ void main(){
           if (s) { H.thud(900, .25, .12); H.blip(1760 + Math.random() * 600, 1.2, .015) }
           return;
         }
-        const to = wt === 'gate' ? gateTo : wt === 'esc' ? H.fresh(['stairwell', 'hotel', 'waiting', 'rooms']) : wt === 'seat' ? H.fresh(['kitchen', 'letters', 'waiting', 'raincheck']) : wt === 'sky' ? (day > .5 ? H.fresh(['garden', 'aurora']) : H.fresh(['orbit', 'aurora', 'snow'])) : null;
+        const to = wt === 'gate' ? gateTo : wt === 'esc' ? H.fresh(['stairwell', 'hotel', 'waiting', 'rooms', 'showroom']) : wt === 'seat' ? H.fresh(['kitchen', 'letters', 'waiting', 'raincheck']) : wt === 'sky' ? (day > .5 ? H.fresh(['garden', 'aurora']) : H.fresh(['orbit', 'aurora', 'snow'])) : null;
         if (to && !H.arm(wt)) {   // first touch: it answers, and stays like that a while
           st.open = wt; const me = st.openN = (st.openN || 0) + 1; H.after(9000, () => { if (st.openN === me) { st.open = null; card.style.opacity = 0 } });
           cardTo = null; card.style.pointerEvents = 'none'; card.innerHTML = '';

@@ -236,10 +236,10 @@ void main(){
       hang.textContent = 'hang up';
       const labels = H.canvas2d(); labels.c.style.pointerEvents = 'none';
       let capT = 0; const say = (t, hold = 4) => { cap.textContent = t; cap.style.opacity = 1; capT = hold };
-      const line = (i, after) => {   // a recorded line, or the browser's voice reading it
+      const line = (i, after) => {   // a recorded line, or a silent one you read
         const txt = typeof i === 'number' ? LINES[i] : i;
         say(txt, 3 + txt.length * .06);
-        if (typeof i === 'number') st.au = H.clip('payphone_' + i, .9, false, () => H.say(txt, .3, .72, .8)); else H.say(txt, st.mine ? 1 : .3, st.mine ? .95 : .72, .8);
+        if (typeof i === 'number') st.au = H.clip('payphone_' + i, .9, false); else H.blip(180, 1.6, .012, 'sine');   // a line with no recording is only read, under a breath on the wire: never the browser's robot voice
         if (i === 3) st.fl = Math.max(st.fl, .01);
         return 1.6 + txt.length * .072;
       };

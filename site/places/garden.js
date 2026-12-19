@@ -72,7 +72,7 @@ void main(){
         const d = cv.dpr, py = e.clientY * d, u = under(e.clientX, e.clientY);
         // first touch plays: the moth comes to your hand, the fruit swells heavy, the petal stops in the air. touch it again to follow it
         if (u?.k === 'moth') { if (H.arm('moth')) return leave(u, 'moths'); moth.held = 9; H.blip(2093, .6, .02); H.blip(1760, .8, .015, 'sine', H.bus, .15); return }
-        if (u?.k === 'fruit') { if (H.arm('fruit' + g.plants.indexOf(u.p))) return leave(u, H.fresh(['snow', 'snow', 'aurora', 'jisei'])); ripe.set(u.p, 9); H.blip(523, 3, .04); H.blip(784, 3, .02, 'sine', H.bus, .3); H.blip(98, 6, .06); H.blip(147.4, 6, .03, 'sine', H.bus, .2); H.whisper(H.pick(['it is heavy', 'ripe', 'it is cold inside']), 3000); return }
+        if (u?.k === 'fruit') { if (H.arm('fruit' + g.plants.indexOf(u.p))) return leave(u, H.fresh(['snow', 'aurora', 'jisei', 'bloom', 'dusk'])); ripe.set(u.p, 9); H.blip(523, 3, .04); H.blip(784, 3, .02, 'sine', H.bus, .3); H.blip(98, 6, .06); H.blip(147.4, 6, .03, 'sine', H.bus, .2); H.whisper(H.pick(['it is heavy', 'ripe', 'it is cold inside']), 3000); return }
         if (u?.k === 'petal') { if (H.arm('petal' + u.p.ph)) return leave(u, 'lost'); if (!u.p.held) H.lose('petal', 'a petal, caught before it landed', 'garden'); u.p.held = 9; H.blip(1318, 1.5, .025); return }
         H.disarm(); holOpen = 0; if (moth) moth.held = 0; ripe.clear();
         if (py > gy() - 10 * d) {

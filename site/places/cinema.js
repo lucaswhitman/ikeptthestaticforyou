@@ -236,7 +236,7 @@ void main(){
           return;
         }
         st.hold = 0;
-        if (t === 'exit') { st.exh = 2; s?.door(); return go(H.fresh(['foodcourt', 'platform', 'drive', 'waiting', 'hotel', 'payphone']), 1000) }
+        if (t === 'exit') { st.exh = 2; s?.door(); return go(H.fresh(['foodcourt', 'platform', 'drive', 'waiting', 'hotel', 'payphone', 'showroom']), 1000) }
         if (t === 'screen' && st.seg.k === 'reel') { st.fl = .01; s?.flare(); return go(H.fresh(st.seg.film.to), 1100) }   // step into the film: it only goes one place
         if (t === 'screen' && st.seg.k === 'shot') { st.fl = .01; s?.flare(); H.whisper(H.NAMES[st.seg.sh.n] || '', 2500); return go(st.seg.sh.n, 1100) }
       });

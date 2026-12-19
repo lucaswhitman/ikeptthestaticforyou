@@ -176,7 +176,7 @@ void main(){
         const age = st.age;
         while (said < LINES.length && age >= LINES[said][0]) { const l = LINES[said++]; if (l[0] === 150) st.late = true; txt.textContent = l[1]; hideAt = age + 12 }
         txt.style.opacity = age < hideAt && hideAt < 1e9 && st.go < .02 ? 1 : 0;
-        txt.style.filter = `blur(${(.3 + st.go * 9).toFixed(1)}px)`; txt.style.transitionDuration = st.go > .02 ? '.5s' : '5s';
+        txt.style.filter = `blur(${(st.go * 9).toFixed(1)}px)`; txt.style.transitionDuration = st.go > .02 ? '.5s' : '5s';
         some += ((age > 124 ? 1 : 0) - some) * Math.min(1, dt * .12);   // whoever it is arrives slowly
         const br = Math.sin(now * .62) * .6 + Math.sin(now * .23 + 1) * .4;   // the curtain's breath
         if (s) s.upd(age, st.go, br, now);

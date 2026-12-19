@@ -171,7 +171,7 @@ void main(){
           return;
         }
         if (w && !st.pick) { st.pick = w; if (w === 'hand') H.whisper('it was waiting for you to notice', 3000); if (s) H.blip(w === 'stars' ? 1568 : 392, 1.6, .02);
-          return H.after(600, () => go(w === 'flap' ? (st.called ? 'kitchen' : H.fresh(['kitchen', 'attic', 'letters', 'drive', 'witness'])) : w === 'hand' ? H.fresh(['mirror', 'under', 'witness']) : H.fresh(['orbit', 'aurora', 'orrery']))) }
+          return H.after(600, () => go(w === 'flap' ? (st.called ? 'kitchen' : H.fresh(['kitchen', 'attic', 'letters', 'drive', 'witness'])) : w === 'hand' ? H.fresh(['mirror', 'under', 'witness']) : H.fresh(['orbit', 'aurora', 'orrery', 'eclipse', 'wheels']))) }
         st.open = null; last = [e.clientX, e.clientY];
       });
       H.on(window, 'pointerup', () => { last = null });
@@ -187,7 +187,7 @@ void main(){
         st.ghostT -= dt; if (st.ghostT < 0 && !P.down) { st.ghost = 4 + Math.random() * 3; st.ghostT = 25 + Math.random() * 30; st.pup = 1 + (Math.random() * 3 | 0); if (s) H.blip(196, 3, .02, 'sine', H.bus) }
         st.ghost -= dt;
         const want = st.still > .45 || st.ghost > 0 ? 1 : 0; st.pupA += (want - st.pupA) * Math.min(1, dt * 4);
-        if (st.still > 5 && st.pup === 1 && !st.gone) { H.whisper('it flew away', 2500); H.lose('puppet', 'a shadow bird that flew off', 'fort'); go(H.fresh(['garden', 'moths', 'orbit'])) }
+        if (st.still > 5 && st.pup === 1 && !st.gone) { H.whisper('it flew away', 2500); H.lose('puppet', 'a shadow bird that flew off', 'fort'); go(H.fresh(['garden', 'moths', 'orbit', 'dusk', 'bloom'])) }
         // a hand pressed to the outside of the sheet
         st.ghT -= dt; if (st.ghT < 0) { st.ghT = 40 + Math.random() * 40; st.gh = 7; st.ghp = [(Math.random() - .5) * 1.2, .45 + Math.random() * .4] }
         if (st.open === 'hand') st.gh = Math.max(st.gh, 3);   // it waits while you decide

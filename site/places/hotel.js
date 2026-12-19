@@ -104,7 +104,7 @@ void main(){
   col*=1.-.5*dot(uv,uv);
   gl_FragColor=vec4(col,1.);
 }`;
-  const DEST = ['kitchen', 'attic', 'pool', 'waiting', 'drive', 'radio', 'letters', 'witness', 'stillness', 'fever', 'snow'];
+  const DEST = ['kitchen', 'attic', 'pool', 'waiting', 'drive', 'radio', 'letters', 'witness', 'stillness', 'fever', 'snow', 'stranger', 'showroom', 'plate'];
   H.place('hotel', {
     title: 'the corridor', color: '#a8643c', wet: .55, ownKeys: true,
     enter() {

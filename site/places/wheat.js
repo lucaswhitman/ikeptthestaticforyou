@@ -123,7 +123,7 @@ void main(){
       let hot = null, warm = null, hov = { house: 0, fig: 0, path: 0 }; const open = { house: 0, fig: 0 };
       const target = (px, py) => {
         const h = house(); if (Math.abs(px - h.x) < h.s * 1.3 && py > h.y - h.s * 1.4 && py < h.y + h.s * .3) return 'house';
-        const f = fig(); if (Math.hypot(px - f.x, py - f.y + f.s) < 26) return 'fig';
+        const f = fig(); if (Math.hypot(px - f.x, py - f.y + f.s * 2.6) < 34) return 'fig';
         if (PATH > 0) { const u = unproj(px, py); if (u && u[1] < 28 && u[1] + Z0 < PATH && Math.abs(u[0] - pathX(u[1] + Z0)) < .2 + u[1] * .01) return 'path' }
         return null;
       };
@@ -138,7 +138,7 @@ void main(){
         }
         gone = tg; flare = 1; hov[tg] = 2;
         if (tg === 'house') { H.blip(523, 2, .03); H.blip(659, 2, .02, 'sine', H.bus, .15); H.after(1100, () => H.go(H.fresh(['kitchen', 'attic', 'dollhouse', 'dusk']))) }
-        if (tg === 'fig') { H.blip(55, 3, .06, 'triangle'); H.lose('wheat', 'someone standing at the edge of the trees'); H.after(1400, () => H.go(H.fresh(['nowhere/treeline', 'under', 'lost', 'stairwell', 'well']))) }
+        if (tg === 'fig') { H.blip(55, 3, .06, 'triangle'); H.lose('wheat', 'a tree at the edge of the field, after the birds left it'); H.after(1400, () => H.go(H.fresh(['nowhere/treeline', 'under', 'lost', 'stairwell', 'well']))) }
         if (tg === 'path') { H.thud(2600, .2, .1); H.after(250, () => H.thud(2400, .2, .08)); H.lose('wheat', 'a path through the wheat you did not make'); H.after(1200, () => H.go(H.fresh(['fort', 'garden', 'drive', 'lost', 'human', 'lighthouse', 'eclipse']))) }
       });
       let lastStep = 0;
@@ -177,23 +177,14 @@ void main(){
           x.fillStyle = `rgba(255,${150 + hov.house * 60 | 0},${50 + hov.house * 80 | 0},${Math.min(1, wl + .2)})`; x.fillRect(X - u * .45, Y - u * .5, u * .2, u * .2); x.fillStyle = open.house > 0 ? `rgba(255,${200 + Math.random() * 20 | 0},140,${Math.min(1, (9 - open.house) * 3)})` : `rgba(160,110,80,${.3 + hov.house * .5})`; x.fillRect(X - u * .05, Y - u * .5, u * .2, u * .2);
           if (open.house > 0) { const k = (t * .33) % 1; x.save(); x.beginPath(); x.rect(X - u * .45, Y - u * .5, u * .6, u * .2); x.clip(); x.fillStyle = 'rgba(30,14,10,.9)'; const sx = X - u * (.55 - k * .8); x.fillRect(sx - u * .035, Y - u * .42, u * .07, u * .14); x.beginPath(); x.arc(sx, Y - u * .45, u * .03, 0, 7); x.fill(); x.restore() }   // someone crosses the lit room, and crosses back
         }
-        // something at the edge of the trees. it was there before you came.
-        { const f = fig(), X = f.x * d, Y = f.y * d, u = f.s * d, a = .55 + hov.fig * .4;
-          x.fillStyle = NI ? `rgba(4,6,12,${a})` : `rgba(40,26,30,${a * .8})`;
-          x.beginPath(); x.arc(X, Y - u * 1.85, u * .16, 0, 7); x.moveTo(X - u * .2, Y); x.lineTo(X - u * .22, Y - u * 1.5); x.quadraticCurveTo(X, Y - u * 1.75, X + u * .22, Y - u * 1.5); x.lineTo(X + u * .2, Y); x.fill();
-          if (open.fig > 0) { const a = Math.min(1, (9 - open.fig) / 1.5); x.strokeStyle = x.fillStyle; x.lineWidth = Math.max(1, u * .09); x.lineCap = 'round'; x.beginPath(); x.moveTo(X + u * .18, Y - u * 1.42); x.lineTo(X + u * (.25 + .1 * a), Y - u * (.9 + 1.25 * a)); x.stroke() }   // one arm, lifted, very slowly
-          if (hov.fig > .05) { x.fillStyle = `rgba(255,240,220,${hov.fig * .6})`; x.fillRect(X - u * .08, Y - u * 1.9, u * .04, u * .035); x.fillRect(X + u * .04, Y - u * 1.9, u * .04, u * .035) }   // it was facing you
-        }
-        // the power line, walking off to the house
-        x.lineCap = 'round';
-        const poles = []; for (let k = 9; k >= 0; k--) { const z = k * 7 + 2.6 - (Z0 % 7); if (z > .6) poles.push(z) }
-        const pw = (z) => { const [px, py] = proj(SX > 0 ? 1.7 : -1.7, z, 2.3); return [px, py] };
-        for (let i = 0; i < poles.length; i++) {
-          const z = poles[i], [bx, by] = proj(SX > 0 ? 1.7 : -1.7, z), [tx, ty] = pw(z), u = Hh / z * d;
-          x.strokeStyle = NI ? 'rgba(10,12,20,.95)' : `rgba(${ink},.95)`; x.lineWidth = Math.max(1, .06 * u);
-          x.beginPath(); x.moveTo(bx * d, (by + .03 * Hh / z) * d); x.lineTo(tx * d, ty * d); x.moveTo((tx - .45 * Hh / z) * d, (ty + .12 * Hh / z) * d); x.lineTo((tx + .45 * Hh / z) * d, (ty + .12 * Hh / z) * d); x.stroke();
-          if (i) { const z2 = poles[i - 1], [tx2, ty2] = pw(z2); x.lineWidth = Math.max(.6, .012 * u); x.strokeStyle = NI ? 'rgba(10,12,20,.7)' : `rgba(${ink},.55)`;
-            for (const o of [-.4, 0, .4]) { const a = tx + o * Hh / z, b = ty + .12 * Hh / z, c2 = tx2 + o * Hh / z2, e2 = ty2 + .12 * Hh / z2; x.beginPath(); x.moveTo(a * d, b * d); x.quadraticCurveTo((a + c2) / 2 * d, ((b + e2) / 2 + .35 * Hh / ((z + z2) / 2)) * d, c2 * d, e2 * d); x.stroke() } }
+        // a lone tree at the edge of the field. touch it and everything roosting in it leaves at once.
+        { const f = fig(), X = f.x * d, Y = f.y * d, u = f.s * d * 2.6, a = .7 + hov.fig * .25;
+          x.fillStyle = NI ? `rgba(4,6,12,${a})` : `rgba(40,26,30,${a})`;
+          x.beginPath(); x.moveTo(X - u * .05, Y); x.quadraticCurveTo(X - u * .02, Y - u * .5, X - u * .06, Y - u * .8); x.lineTo(X + u * .05, Y - u * .8); x.quadraticCurveTo(X + u * .03, Y - u * .45, X + u * .07, Y); x.fill();   // the trunk, leaning a little from years of the same wind
+          x.beginPath(); for (const [cx, cy, r] of [[0, -1.02, .34], [-.42, -.9, .26], [.44, -.98, .3], [-.2, -1.22, .24], [.26, -1.28, .22], [.78, -.9, .2], [-.7, -.8, .16], [1.02, -.8, .13], [.1, -.78, .3], [.55, -1.16, .17]]) { x.moveTo(X + (cx + .08) * u + r * u, Y + cy * u); x.ellipse(X + (cx + .08) * u, Y + cy * u, r * u, r * u * .7, 0, 0, 7) } x.fill();   // the crown, pushed downwind
+          if (open.fig > 0) { const k = 9 - open.fig; x.strokeStyle = x.fillStyle; x.lineWidth = Math.max(1, u * .03); x.lineCap = 'round';
+            for (let b = 0; b < 11; b++) { const g = H.hash('b' + b) % 100 / 100, g2 = H.hash('c' + b) % 100 / 100, bx = X + u * ((g - .5) * 1.4 + k * (.3 + g2) * .6), by = Y - u * (1 + g2 * .5 + Math.sqrt(k) * (.3 + g * 1.1)), w = u * .09 * (1 - k / 14), fl = Math.sin(t * 9 + b * 2) * w * .7;
+              x.globalAlpha = Math.max(0, 1 - k / 8.5); x.beginPath(); x.moveTo(bx - w, by - fl); x.quadraticCurveTo(bx - w * .4, by - w * .3, bx, by); x.quadraticCurveTo(bx + w * .4, by - w * .3, bx + w, by - fl); x.stroke() } x.globalAlpha = 1 }
         }
         // the scarecrow and its long shadow, laid toward you
         { const z = Math.max(.6, sc.wz - Z0), [bx, by] = proj(sc.wx, z), u = Hh / z * d, X = bx * d, Y = by * d;

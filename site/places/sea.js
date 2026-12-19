@@ -19,12 +19,12 @@ vec3 skyc(vec3 d){
   float s=max(dot(d,SUN),0.);
   // the sun, low in thick air: a wide aureole, a bloom, and a disc with a soft limb, flattened a little and reddening toward its lower edge
   vec3 sd=d-SUN;float a=length(vec2(sd.x,sd.y*1.16)),r=.037,hz=exp(-y*7.);
-  c+=vec3(1.,.5,.22)*(.5*exp(-a*4.5)*(.5+.5*hz)+.45*exp(-a*15.))*(1.+SH*1.5)+vec3(1.,.7,.45)*exp(-a*40.)*SH*1.2;
-  c+=vec3(1.,.74,.42)*.55*exp(-a*a*500.)*(1.+SH*.6);
+  c+=vec3(1.,.5,.22)*(.28*exp(-a*4.5)*(.5+.5*hz)+.35*exp(-a*15.))*(1.+SH*1.5)+vec3(1.,.7,.45)*exp(-a*40.)*SH*1.2;
+  c+=vec3(1.,.74,.42)*.22*exp(-a*a*500.)*(1.+SH*.6);
   if(a<r*1.2){float lw=smoothstep(r,-r,sd.y),limb=sqrt(max(1.-a*a/(r*r),0.));
     float band=smoothstep(.35,.75,nz(vec2(d.x*6.,d.y*330.)));   // thin layers of air crossing its face
     vec3 dc=mix(vec3(1.,.95,.74),vec3(1.,.62,.3),lw*lw)*(.8+.2*limb)*(1.-.16*band*lw);
-    c=mix(c,max(dc*1.25,c*1.12),smoothstep(r,r*.62,a)*(1.-.45*lw*lw));}
+    c=mix(c,max(dc*1.25,c*1.12),smoothstep(r,r*.93,a)*(1.-.3*lw*lw));}
   if(d.y>.005){vec2 cp=d.xz/(d.y+.04)*.6+vec2(T*.01,0.);float cl=smoothstep(.45,.85,fbm(cp*1.3));
     vec3 cc=mix(vec3(.25,.08,.12),vec3(1.,.5,.25),pow(s,4.))*(1.-smoothstep(.0,.5,y)*.6);c=mix(c,cc,cl*smoothstep(.0,.06,y)*(1.-smoothstep(.3,.8,y))*.85);}
   vec2 sp=floor(d.xy/max(d.z,.1)*300.);
@@ -53,7 +53,7 @@ void main(){
       vec3 w=mix(vec3(.02,.03,.06)+vec3(.25,.08,.03)*max(dot(n,SUN),0.)*.3,skyc(rf),fr);
       // the path of light: it does not lie flat, it breaks on every face that happens to tilt toward the sun
       float sg=max(dot(rf,SUN),0.),spk=nz(p.xz*vec2(2.2,1.3)+vec2(T*.9,T*.5))*nz(p.xz*5.-T*1.3);
-      w+=vec3(1.,.62,.3)*(pow(sg,180.)*2.+pow(sg,48.)*(.12+spk*1.1)*exp(-t*.01));
+      w+=vec3(1.,.62,.3)*(pow(sg,180.)*2.+pow(sg,90.)*(.06+spk*.7)*exp(-t*.01));
       float hn=(p.y/max(WIND,.01))/2.6+.42;
       w+=vec3(.25,.35,.22)*.35*pow(max(dot(normalize(vec3(rd.x,.1,rd.z)),SUN),0.),3.)*smoothstep(.35,.9,hn)*exp(-t*.01);
       w+=vec3(1.,.85,.75)*.25*smoothstep(.78,.98,hn)*nz(p.xz*6.+T)*exp(-t*.02);
@@ -124,7 +124,7 @@ void main(){
         op.light = Math.max(0, op.light - dt); op.sun = Math.max(0, op.sun - dt); lz += ((op.light || took === 'light' ? 16 : 38) - lz) * Math.min(1, dt * .6);
         st.L = [Math.sin(now * .07) * 4 * lz / 38, .1 + Math.sin(now * 1.3) * .08 * st.wind, lz];
         deep.style.color = st.cam < -12 ? 'rgba(160,220,220,.4)' : 'rgba(160,220,220,0)';
-        if (st.cam < -32) { H.lose('sank', 'you sank all the way down', 'sea'); go('lost') }   // things that sink end up somewhere
+        if (st.cam < -32) { H.lose('sank', 'you sank all the way down', 'sea'); go(H.fresh(['lost', 'trench', 'trench'])) }   // things that sink end up somewhere
         const [lx, ly] = lightAt(), near = (px, py, r) => H.clamp(1 - (Math.hypot(P.x - px, P.y - py) - r) / 140, 0, 1);
         hov += ((took === 'light' ? 8 : op.light ? 2.2 + Math.sin(now * 3) * .6 : st.cam > 0 ? near(lx, ly, 20) : 0) - hov) * Math.min(1, dt * (took ? 2 : 4));
         sh += ((took === 'sun' ? 6 : op.sun ? 1.3 + Math.sin(now * 1.5) * .3 : st.cam > 0 ? near(innerWidth / 2 + sunX() * innerHeight, innerHeight * .41, 40) : 0) - sh) * Math.min(1, dt * (took ? 2 : 4));

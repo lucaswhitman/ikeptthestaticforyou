@@ -54,7 +54,7 @@
         console.log('%c' + l, 'color:#999;font:italic 14px Georgia;padding:4px 0');
         if (l.startsWith('type')) {   // the way out, written so it can also be touched
           const d = lines.appendChild(document.createElement('div')); d.append('go ');
-          [['up', ''], ['down', H.fresh(['well', 'stairwell'])]].forEach(([w, to], k) => { const a = d.appendChild(document.createElement('span')); a.textContent = w; a.style.cssText = 'pointer-events:auto;cursor:pointer;border-bottom:1px solid rgba(160,160,160,.35);padding:0 2px;transition:color .6s,text-shadow .6s';
+          [['up', ''], ['down', H.fresh(['well', 'stairwell', 'trench', 'bloom'])]].forEach(([w, to], k) => { const a = d.appendChild(document.createElement('span')); a.textContent = w; a.style.cssText = 'pointer-events:auto;cursor:pointer;border-bottom:1px solid rgba(160,160,160,.35);padding:0 2px;transition:color .6s,text-shadow .6s';
             // the word warms under you, and flares when taken
             a.onpointerenter = () => { a.style.color = '#bbb'; H.blip(k ? 110 : 440, 1.2, .012) }; a.onpointerleave = () => { a.style.color = '' };
             // the first touch only leans that way: up lifts, down sinks, and the floor says something. the second goes
@@ -75,7 +75,7 @@
       H.on(window, 'keydown', e => { if (e.key === ' ' || e.key === 'Enter') next() });
       const hint = H.touch ? null : H.el('div', 'position:absolute;bottom:28px;left:0;right:0;text-align:center;color:#262626;font:11px monospace;pointer-events:none', root);
       if (hint) H.after(6000, () => hint.textContent = 'it is written underneath. (\u2325\u2318J)');
-      let b = ''; H.on(window, 'keydown', e => { if (e.key.length === 1) b = (b + e.key).slice(-4); if (b.endsWith('up')) H.go(''); if (b === 'down') H.go(H.fresh(['well', 'stairwell'])) });
+      let b = ''; H.on(window, 'keydown', e => { if (e.key.length === 1) b = (b + e.key).slice(-4); if (b.endsWith('up')) H.go(''); if (b === 'down') H.go(H.fresh(['well', 'stairwell', 'trench', 'bloom'])) });
     }
   });
 }
