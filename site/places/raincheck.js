@@ -198,7 +198,7 @@ void main(){
     face=mix(face,vec3(.4,.3,.15),fill(abs(cd-cr)-cr*.07,.0015));
     col=mix(col,face*lightAt(pw)*(1.+HOV*step(4.5,HOV)*.25),fill(cd-cr*1.07,.0015));}
   // the next table, where a chair goes up when you are not looking
-  vec2 nq=pw-vec2(NT.x,NT.y);
+  vec2 nq=(pw-vec2(NT.x,NT.y))/1.6;   // a table is wider than a chair
   float nt=min(ell(nq,vec2(.1,.018)),b2(nq-vec2(0.,-.08),vec2(.008,.08)));
   vec3 dark=vec3(.035,.022,.018)*lightAt(pw)*2.;
   col=mix(col,dark+vec3(.42,.4,.36)*lightAt(pw)*smoothstep(-.012,.0,nq.y)*fill(ell(nq,vec2(.1,.018)),.002),fill(nt,.0015));
@@ -207,7 +207,7 @@ void main(){
     ch=min(ch,abs(ell(uq-vec2(.0,-.02),vec2(.065,.07)))-.004+step(-.02,uq.y));
     col=mix(col,dark*.6+vec3(.3,.18,.1)*LT*(1.-DK*.7)*smoothstep(.0,-.05,uq.x)*smoothstep(-.02,.1,uq.y),fill(ch,.0015)*CUP);}
   // their chair
-  vec2 c=pw-vec2(CH.x,-.12);
+  float CSC=1.25+.15*step(1.,R.x/R.y);vec2 c=(pw-vec2(CH.x,-.12))/CSC;   // their chair, at the size of a chair
   float hoop=abs(ell(c-vec2(0.,CH.y+.12-.115),vec2(.1,.1)))-.008;hoop=c.y<CH.y+.12-.115?1.:hoop;
   float ihp=abs(ell(c-vec2(0.,CH.y+.12-.13),vec2(.066,.068)))-.006;ihp=c.y<CH.y+.12-.13?1.:ihp;
   float posts=min(b2(vec2(abs(c.x)-.1,c.y-(CH.y+.12-.115)*.5),vec2(.008,(CH.y+.12-.115)*.5)),b2(vec2(abs(c.x)-.066,c.y-(CH.y+.12-.13+.03)*.5),vec2(.006,(CH.y+.12-.13-.03)*.5)));
@@ -299,7 +299,7 @@ void main(){
 #stage>.rc-rc{left:50%;top:50%}
 #stage>.rc-cap{left:0;right:0;top:7vh;text-align:center;font:italic 16px/1.5 Georgia,serif;color:rgba(255,222,180,.9);text-shadow:0 0 12px #000,0 0 3px #000;pointer-events:none;transition:opacity 1.6s;opacity:0;padding:0 8vw}
 .rc-gilt{font:italic 600 1px Georgia,serif;transform:translate(-50%,-50%) scaleX(-1);background:linear-gradient(180deg,#f3d58a,#a8772c 55%,#f0cf7c);-webkit-background-clip:text;background-clip:text;color:transparent;opacity:.5;pointer-events:none;letter-spacing:.06em;white-space:nowrap}
-.rc-mini{width:44px;height:86px;border-radius:8px;background:linear-gradient(155deg,#1b1c22,#060607 40%,#0b0b0e);border:1px solid #2a2a2c;box-shadow:0 10px 18px rgba(0,0,0,.65),0 0 0 2px #111;transform:translate(-50%,-50%) rotate(-13deg);cursor:pointer;overflow:hidden;z-index:3}
+.rc-mini{width:8.5vmin;height:17vmin;border-radius:1.3vmin;background:linear-gradient(155deg,#1b1c22,#060607 40%,#0b0b0e);border:1px solid #2a2a2c;box-shadow:0 10px 18px rgba(0,0,0,.65),0 0 0 2px #111;transform:translate(-50%,-50%) perspective(70vmin) rotateX(56deg) rotate(-13deg);cursor:pointer;overflow:hidden;z-index:3}
 .rc-mini i{position:absolute;inset:3px;border-radius:6px;background:radial-gradient(120% 80% at 50% 20%,#283a5c,#0b1020);opacity:.18;transition:opacity 1.2s}
 .rc-mini b{position:absolute;left:0;right:0;top:16px;text-align:center;font:600 11px -apple-system,Helvetica,sans-serif;color:#dde;opacity:.0;transition:opacity 1.2s}
 .rc-mini u{position:absolute;left:6px;right:6px;top:40px;height:16px;border-radius:4px;background:rgba(255,255,255,.22);opacity:0;transition:opacity 1.2s}
@@ -327,7 +327,7 @@ void main(){
 .rc-call{position:absolute;inset:0;background:linear-gradient(#1b1a20,#0a0a0c);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px}
 .rc-call.on{display:flex}.rc-call h2{font:300 28px -apple-system,Helvetica,sans-serif;margin:0}.rc-call p{margin:0;color:#9a958f;font-size:13px;min-height:4.2em;max-width:240px}
 .rc-call button{margin-top:28px;width:62px;height:62px;border-radius:50%;border:0;background:#b8322a;color:#fff;font:13px sans-serif;cursor:pointer}
-.rc-slip{width:40px;height:62px;transform:translate(-50%,-50%) rotate(9deg);background:linear-gradient(#efe9dd,#ddd5c5);box-shadow:0 6px 12px rgba(0,0,0,.55);cursor:pointer;font:700 5px 'Courier New',monospace;color:#4a443c;text-align:center;padding-top:8px;box-sizing:border-box;letter-spacing:.05em;z-index:3}
+.rc-slip{width:7.5vmin;height:14vmin;transform:translate(-50%,-50%) perspective(70vmin) rotateX(56deg) rotate(9deg);background:linear-gradient(#efe9dd,#ddd5c5);box-shadow:0 6px 12px rgba(0,0,0,.55);cursor:pointer;font:700 1.05vmin 'Courier New',monospace;color:#4a443c;text-align:center;padding-top:1.6vmin;box-sizing:border-box;letter-spacing:.05em;z-index:3}
 .rc-rc{width:min(300px,84vw);max-height:84vh;overflow-y:auto;touch-action:pan-y;transform:translate(-50%,-46%) rotate(-1.2deg);opacity:0;pointer-events:none;transition:opacity .5s,transform .5s;background:linear-gradient(90deg,rgba(0,0,0,.03),transparent 8%,transparent 92%,rgba(0,0,0,.04)),#f1ece2;color:#2c2823;font:12.5px/1.5 'Courier New',Courier,monospace;padding:22px 20px 18px;box-shadow:0 24px 70px rgba(0,0,0,.8);z-index:6;-webkit-user-select:text;user-select:text}
 .rc-rc.up{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) rotate(-1.2deg)}
 .rc-rc h3{font:700 22px 'Courier New',monospace;letter-spacing:.2em;text-align:center;margin:6px 0}
@@ -345,8 +345,8 @@ void main(){
       const rc = H.el('div'); rc.className = 'rc rc-rc';
       const place = () => {
         const A = innerWidth / innerHeight, wide = A >= 1;
-        L = wide ? { WIN: [-A / 2 + .12, A / 2 - .03, -.05, .36], DX: A / 2 - .28, CK: [-A / 2 + .2, .435, .042], CH: [-.07, .15], CB: [-.14, -.18, .05], CA: [.2, -.33, .095], NT: [-A / 2 + .3, -.08], TRX: Math.max(.78, A * .56), PH: [-.33, -.33], SL: [.4, -.3] }
-          : { WIN: [-A / 2 + .03, A / 2 + .25, -.05, .34], DX: A / 2 - .085, CK: [-A / 2 + .075, .43, .04], CH: [-.03, .15], CB: [-.085, -.185, .045], CA: [.08, -.31, .075], NT: [-A / 2 + .07, -.08], TRX: .52, PH: [-.13, -.41], SL: [.165, -.445] };
+        L = wide ? { WIN: [-A / 2 + .12, A / 2 - .03, -.05, .36], DX: A / 2 - .28, CK: [-A / 2 + .2, .435, .042], CH: [-.07, .15], CB: [-.12, -.17, .036], CA: [.19, -.33, .068], NT: [-A / 2 + .3, -.08], TRX: Math.max(.78, A * .56), PH: [-.33, -.33], SL: [.4, -.3] }
+          : { WIN: [-A / 2 + .03, A / 2 + .25, -.05, .34], DX: A / 2 - .085, CK: [-A / 2 + .075, .43, .04], CH: [-.03, .15], CB: [-.07, -.175, .03], CA: [.1, -.31, .055], NT: [-A / 2 + .07, -.08], TRX: .52, PH: [-.13, -.41], SL: [.165, -.445] };
         mini.style.left = sx(L.PH[0]) + 'px'; mini.style.top = sy(L.PH[1]) + 'px';
         slip.style.left = sx(L.SL[0]) + 'px'; slip.style.top = sy(L.SL[1]) + 'px';
         const gx = (L.WIN[0] + L.DX - .035) / 2, gw = L.DX - .035 - L.WIN[0];
@@ -435,7 +435,7 @@ void main(){
         if (inC(L.CA)) return 'cup'; if (inC(L.CB)) return 'theirs';
         if (Math.hypot(x - L.CK[0], y - L.CK[1]) < L.CK[2] * 1.5) return 'clock';
         if (x > L.DX && x < L.WIN[1] && y > -.14 && y < L.WIN[3]) return 'door';
-        if (Math.abs(x - L.CH[0]) < .12 && y > -.12 && y < L.CH[1] + .04) return 'chair';
+        const cs = innerWidth >= innerHeight ? 1.4 : 1.25; if (Math.abs(x - L.CH[0]) < .12 * cs && y > -.12 && y < -.12 + (L.CH[1] + .16) * cs) return 'chair';
         if (x > L.WIN[0] && x < L.DX - .035 && y > L.WIN[2] && y < L.WIN[3]) return 'glass';
         return null;
       };
