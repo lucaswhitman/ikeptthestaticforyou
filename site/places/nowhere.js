@@ -1,7 +1,7 @@
 // Nowhere: every unknown address is a place, grown from the letters of its name. Doors lead deeper.
 {
   let s = null, seed = 0;
-  const REAL = ['garden', 'sea', 'radio', 'rooms', 'snow', 'index', 'lost', 'kitchen', 'attic', 'pool', 'waiting', 'drive', 'laundromat', 'platform', 'stairwell', 'hotel', 'foodcourt', 'fort', 'elevator', 'showroom', 'cinema', 'payphone', 'ballroom', 'raincheck'];
+  const REAL = ['garden', 'sea', 'radio', 'rooms', 'snow', 'index', 'lost', 'kitchen', 'attic', 'pool', 'waiting', 'drive', 'laundromat', 'platform', 'stairwell', 'hotel', 'foodcourt', 'fort', 'elevator', 'showroom', 'cinema', 'payphone', 'ballroom', 'raincheck', 'stranger', 'dusk'];
   const DEEP = ['library', 'oracle', 'orrery', 'sigil', 'machine', 'fever', 'cathedral', 'moths', 'orbit', 'letters', 'witness', 'spectrum', 'aurora', 'human', 'jisei', 'starlings', 'aquarium', 'wheat', 'dollhouse', 'lighthouse'];
   const ERR = ['This page isn\u2019t here', 'Nothing lives at this address', 'The connection was reset', 'This address is no longer in use'];
   const FRAGS = ['the {a} remembers the {b}', '{a}, then {b}, then nothing', 'no one has opened the {a} in years', 'there was a {a} here once', '{a} {a} {a}', 'all the {a} went somewhere', 'i kept the {a} for you', 'it smells like {a} here', 'the {a} is still warm'];

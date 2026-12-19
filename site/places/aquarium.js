@@ -140,7 +140,7 @@ void main(){
         if (!H.arm('j' + j.i)) { js.forEach(o => { o.look = 0 }); j.look = 9; j.lx = (e.clientX - innerWidth / 2) / innerHeight; j.ly = (innerHeight / 2 - e.clientY) / innerHeight + j.sz * .3; H.blip(659, 2.4, .03); H.blip(988, 2, .012, 'sine', H.bus, .3); return }   // first touch: it turns and comes to the glass to look at you
         st.dive = j; j.glow = 3; H.blip(392, 3, .04); H.blip(587.3, 3, .02, 'sine', H.bus, .2);
         H.lose('jelly', j === C ? 'a light someone was holding underwater' : 'a jellyfish you followed down', 'aquarium');
-        H.after(j === C ? 1600 : 3400, () => go(j === C ? H.fresh(['letters', 'jisei', 'kitchen']) : H.fresh(['well', 'under', 'sea', 'pool', 'orbit'])));
+        H.after(j === C ? 1600 : 3400, () => go(j === C ? H.fresh(['letters', 'jisei', 'kitchen']) : H.fresh(['well', 'under', 'sea', 'pool', 'orbit', 'trench', 'trench'])));
       });
       H.loop((dt, now) => {
         const asp = innerWidth / innerHeight, hold = P.down && !st.dive; st.t += dt * (hold ? 3 : 1);   // holding hurries the night along

@@ -137,9 +137,9 @@ void main(){
           return;
         }
         gone = tg; flare = 1; hov[tg] = 2;
-        if (tg === 'house') { H.blip(523, 2, .03); H.blip(659, 2, .02, 'sine', H.bus, .15); H.after(1100, () => H.go(H.fresh(['kitchen', 'attic', 'dollhouse']))) }
+        if (tg === 'house') { H.blip(523, 2, .03); H.blip(659, 2, .02, 'sine', H.bus, .15); H.after(1100, () => H.go(H.fresh(['kitchen', 'attic', 'dollhouse', 'dusk']))) }
         if (tg === 'fig') { H.blip(55, 3, .06, 'triangle'); H.lose('wheat', 'someone standing at the edge of the trees'); H.after(1400, () => H.go(H.fresh(['nowhere/treeline', 'under', 'lost', 'stairwell', 'well']))) }
-        if (tg === 'path') { H.thud(2600, .2, .1); H.after(250, () => H.thud(2400, .2, .08)); H.lose('wheat', 'a path through the wheat you did not make'); H.after(1200, () => H.go(H.fresh(['fort', 'garden', 'drive', 'lost', 'human', 'lighthouse']))) }
+        if (tg === 'path') { H.thud(2600, .2, .1); H.after(250, () => H.thud(2400, .2, .08)); H.lose('wheat', 'a path through the wheat you did not make'); H.after(1200, () => H.go(H.fresh(['fort', 'garden', 'drive', 'lost', 'human', 'lighthouse', 'eclipse']))) }
       });
       let lastStep = 0;
       H.loop((dt, now) => {

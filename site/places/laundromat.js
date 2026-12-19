@@ -249,7 +249,7 @@ void main(){
         st.kk[1] += st.kk[2] * dt; st.kk[2] *= Math.pow(.35, dt);
         if (pin) { const [bx, by, bf] = proj([1.95, 2.6, 6.05]); pin.style.left = bx + 'px'; pin.style.top = by + 'px'; pin.style.width = pin.style.height = (.3 * bf) + 'px'; pin.style.filter = `brightness(${(.92 - .5 * st.night) * (.6 + .4 * st.fl)}) saturate(.85)` }
         if (st.card) { card.style.left = dx + 'px'; card.style.top = (dy - .3 * df) + 'px' }
-        const [sx, sy, sf] = proj([-.7, 2.45, 6.06]); sign.style.left = sx + 'px'; sign.style.top = sy + 'px'; sign.style.fontSize = (.17 * sf) + 'px';
+        const [sx, sy, sf] = proj([-.7, 2.45, 6.06]); sign.style.left = sx + 'px'; sign.style.top = sy + 'px'; sign.style.fontSize = (.17 * sf) + 'px'; { const [ax, ay] = proj([-1.7, 2.45, 6.06]), [bx, by] = proj([.3, 2.45, 6.06]); sign.style.transform = `translate(-50%,-50%) rotate(${Math.atan2(by - ay, bx - ax)}rad)` }   // the lettering lies along the wall, not along the screen
         g?.draw({ FOC: foc(), SYNC: st.sync, NIGHT: st.night, FL: st.fl, HOV: st.hov, HB: st.hb, HD: st.hd, KK: [st.kk[0], st.kk[1]] });
         if (s) {
           s.hum.gain.setTargetAtTime(.012 + .02 * st.fl * st.night, H.ac.currentTime, .02);

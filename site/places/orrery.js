@@ -32,7 +32,7 @@
         const h = hit(e.clientX, e.clientY);
         if (h === 'sun' && !gone && !H.arm('sun')) { H.blip(98, 5, .05); H.blip(147, 5, .03, 'sine', H.bus, .3); H.whisper('the heavens lean in', 3000); return }   // first touch: the planets swing in close to the sun, and wait
         if (h !== 'sun') H.disarm();
-        if (h === 'sun' && !gone) { gone = true; flare = .01; H.blip(98, 3, .08); H.lose('touched', 'you touched the sun of the orrery', 'orrery'); return H.after(380, () => H.go(H.fresh(['library', 'orbit', 'spectrum']))) }
+        if (h === 'sun' && !gone) { gone = true; flare = .01; H.blip(98, 3, .08); H.lose('touched', 'you touched the sun of the orrery', 'orrery'); return H.after(380, () => H.go(H.fresh(['library', 'orbit', 'spectrum', 'plate']))) }
         if (h >= 0) { rings[h].stop = !rings[h].stop; rings[h].ping = 1; H.thud(300 + h * 80, .3, .4) }
       });
       H.loop((dt, now) => {
@@ -98,7 +98,7 @@
           const a = Math.atan2(my, mx);
           x.strokeStyle = `rgba(255,235,180,${open})`; x.lineWidth = 2 * d * open; x.shadowColor = '#ffd890'; x.shadowBlur = 30 * d;
           x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * W, cy + Math.sin(a) * W); x.stroke(); x.shadowBlur = 0;
-          if (open >= 1 && !gone) { gone = true; H.lose('aligned', 'you aligned the heavens', 'orrery'); H.go(H.fresh(['cathedral', 'orbit', 'stillness'])) }
+          if (open >= 1 && !gone) { gone = true; H.lose('aligned', 'you aligned the heavens', 'orrery'); H.go(H.fresh(['cathedral', 'orbit', 'stillness', 'eclipse', 'wheels'])) }
         } else open = Math.max(0, open - dt);
         if (s) s.vs.forEach((v, i) => v.gain.setTargetAtTime(rings[i].stop ? .025 : 0, H.ac.currentTime, .5));
       });

@@ -84,7 +84,7 @@ void main(){
         st.d += st.v * dt; st.ph += st.v * dt * .6;
         while (st.said < SAY.length && st.d > SAY[st.said][0]) {
           const t = SAY[st.said++][1];
-          if (!t) { if (!st.gone) { st.gone = true; H.mem.bottomed = (H.mem.bottomed || 0) + 1; H.lose('bottom', 'you reached the bottom of the well', 'well'); H.go(H.fresh(['', 'under', 'sea', 'stairwell', 'nowhere/the-bottom-of-the-well'])) } }
+          if (!t) { if (!st.gone) { st.gone = true; H.mem.bottomed = (H.mem.bottomed || 0) + 1; H.lose('bottom', 'you reached the bottom of the well', 'well'); H.go(H.fresh(['', 'under', 'sea', 'stairwell', 'trench', 'nowhere/the-bottom-of-the-well'])) } }
           else { txt.textContent = t; txt.style.color = 'rgba(232,240,224,.92)'; H.after(3000, () => { txt.style.color = 'rgba(225,236,216,0)' }) }
         }
         g?.draw({ DEPTH: st.d, SPIN: now * .03 + st.d * .2 });
