@@ -3,6 +3,25 @@
 {
   let s = null;
   const NC = 11, NR = 4, CW = .74, CHH = .6, BASE = .3, ZF = -.25;
+  // the scene goes to a texture first; one small pass then lays it on the canvas with every pixel sharing a little with its neighbours,
+  // which folds the four jittered rays of each 2x2 block into one soft edge. (the same few lines live in each raymarched room: core.js is not this room's to change)
+  const soften = g => {
+    const gl = g.gl, pr = gl.getParameter(gl.CURRENT_PROGRAM), tex = gl.createTexture(), fb = gl.createFramebuffer(), bp = gl.createProgram(); let w = 0, h = 0;
+    const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); gl.attachShader(bp, o) };
+    sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}');
+    sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform sampler2D S;uniform vec2 px;void main(){vec2 u=gl_FragCoord.xy*px,o=px*.45;gl_FragColor=(texture2D(S,u+o)+texture2D(S,u-o)+texture2D(S,u+vec2(o.x,-o.y))+texture2D(S,u+vec2(-o.x,o.y)))*.25;}');
+    gl.bindAttribLocation(bp, 0, 'p'); gl.linkProgram(bp); const pxL = gl.getUniformLocation(bp, 'px'), sL = gl.getUniformLocation(bp, 'S');
+    return u => {
+      gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, tex);   // a unit of its own, so a room's own textures stay where they were put
+      if (w !== g.c.width || h !== g.c.height) {
+        w = g.c.width; h = g.c.height; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        for (const k of ['MIN_FILTER', 'MAG_FILTER']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl.LINEAR); for (const k of ['WRAP_S', 'WRAP_T']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl.CLAMP_TO_EDGE);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      }
+      gl.activeTexture(gl.TEXTURE0); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); g.draw(u); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.useProgram(bp); gl.uniform1i(sL, 7); gl.uniform2f(pxL, 1 / w, 1 / h); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.useProgram(pr);
+    };
+  };
   const FRAG = `
 uniform vec3 RO,TA;uniform float FOC,DAY,HI,HJ,HA,TUN,FLR,CARZ,CARA,SLF,BLINK,SLX,SURF;uniform sampler2D TX;
 #define CW ${CW.toFixed(2)}
@@ -125,7 +144,9 @@ vec3 drops(vec2 g){
   return vec3((d*m*3.+vec2(x,0.)*m2*2.),clamp(m+m2+tr*.4,0.,1.));
 }
 void main(){
-  vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
+  float pk=floor(h(vec2(floor(T*60.),3.))*4.);vec2 pq=mod(floor(gl_FragCoord.xy)+vec2(pk,floor(pk*.5)),2.);   // four rays to every 2x2 block, each at its own place inside its pixel, dealt again every frame: the canvas blur and the eye fold them into one soft edge
+  vec2 fc=gl_FragCoord.xy+(vec2(pq.x*.5+pq.y*.25,pq.y*.5-pq.x*.25+.25)-.375);
+  vec2 uv=(fc-.5*R)/R.y;
   vec3 ww=normalize(TA-RO),uu=normalize(cross(vec3(0,1,0),ww)),vv=cross(ww,uu);
   vec3 rd=normalize(uv.x*uu+uv.y*vv+FOC*ww),ro=RO;
   float t=0.;vec2 hm;
@@ -191,7 +212,10 @@ void main(){
     title: 'the showroom', color: '#9fd0ff', wet: .5, out: 1200,
     enter() {
       s = null;
-      const g = H.shader(FRAG, { scale: .5 }); if (!g) return;
+      const SC = devicePixelRatio < 1.5 && !H.touch ? .6 : .5;   // one-to-one screens show every stair-step: give them more pixels
+      const g = H.shader(FRAG, { scale: SC });
+      if (!g) return;
+      const soft = g && soften(g);
       const ov = H.canvas2d(), ox = ov.x; ov.c.style.pointerEvents = 'none';
       const gl = g.gl, TX = new Uint8Array(NC * 8 * 4), r0 = H.rng(H.hash('showroom' + (H.mem.seen.showroom || 0)));
       const cv = document.createElement('canvas').getContext('2d');
@@ -251,7 +275,7 @@ void main(){
       const untune = () => { if (st.tv == null) return; st.tv = null; tvA?.pause(); tvA = null };
       const tuneIn = k => { untune(); const c = same || cells[k]; st.tv = k; st.tvT = 9; c.st = 1; upload(); s?.near(k); s?.chan(); if (!c.fake) tvA = H.clip((c.self ? 'showroom' : c.name) + '_room', .35, true); if (c.fake) H.whisper('there is nobody on this channel', 2500) };
       const hint = H.el('div', 'position:absolute;inset:auto 0 5vh 0;text-align:center;font:italic 12px Georgia;color:rgba(190,210,230,0);transition:color 2s;pointer-events:none');
-      hint.textContent = H.touch ? 'tap a set to listen \u00b7 drag to look along' : 'every set is somewhere \u00b7 hold to change the channels'; H.after(3000, () => hint.style.color = 'rgba(190,210,230,.32)'); H.after(11000, () => hint.style.color = 'rgba(190,210,230,0)');
+      hint.textContent = ''; H.after(3000, () => hint.style.color = 'rgba(190,210,230,.32)'); H.after(11000, () => hint.style.color = 'rgba(190,210,230,0)');
       // headlights, sometimes, sweeping the room through the rain
       const car = () => { H.after(14000 + Math.random() * 30000, car); if (st.cara > 0) return; st.carz = -16; st.cara = 1; s?.car() };
       H.after(6000, car);
@@ -270,7 +294,7 @@ void main(){
           st.zoom = Math.min(1, st.zoom + dt / 1.5); const d = D[st.go.k], z = ease(st.zoom), F = cam[2], dist = d.sh[1] * F * 1.6;
           const tro = [d.sc[0], d.sc[1], d.sc[2] - dist * (1 - z * .9)], tta = [d.sc[0], d.sc[1], d.sc[2] + 1];
           cam = [cam[0].map((v, i) => v + (tro[i] - v) * z), cam[1].map((v, i) => v + (tta[i] - v) * z), F];
-          if (st.zoom >= 1 && !st.gone) { st.gone = 1; H.go(st.go.path) }
+          if (st.zoom >= 1 && !st.gone) { st.gone = 1; H.go(st.go.path, true) }
         }
         // what the hand is near
         if (st.tv != null && !st.go && (st.tvT -= dt) <= 0) untune();
@@ -281,7 +305,7 @@ void main(){
         const self = D[selfI], sp = proj(self.sc), slx = H.clamp((P.x - sp[0]) / innerWidth * 1.5, -.6, .6);
         st.slx = (st.slx ?? 0) + (slx - (st.slx ?? 0)) * Math.min(1, dt * .7);   // the little figure is you, but a beat behind
         const hk = hv.k >= 0 ? hv.k : 0;
-        g.draw({ RO: cam[0], TA: cam[1], FOC: cam[2], DAY: day, HI: (hk % NC) - 5, HJ: Math.floor(hk / NC), HA: hv.k >= 0 ? hv.a : 0, TUN: st.tv != null && hv.k === st.tv ? 1 : 0, FLR: hv.fl, CARZ: st.carz, CARA: st.cara, SLF: st.slf, BLINK: (now % 2.2) < .12 ? 1 : .05, SLX: st.slx, SURF: st.surf });
+        soft({ RO: cam[0], TA: cam[1], FOC: cam[2], DAY: day, HI: (hk % NC) - 5, HJ: Math.floor(hk / NC), HA: hv.k >= 0 ? hv.a : 0, TUN: st.tv != null && hv.k === st.tv ? 1 : 0, FLR: hv.fl, CARZ: st.carz, CARA: st.cara, SLF: st.slf, BLINK: (now % 2.2) < .12 ? 1 : .05, SLX: st.slx, SURF: st.surf });
         if (s) { s.hum.gain.setTargetAtTime(hv.k >= 0 ? (st.tv === hv.k ? .1 : .05) * hv.a : 0, H.ac.currentTime, .15); s.hiss.gain.setTargetAtTime(.004 + st.surf * .05 + (hv.k >= 0 ? .01 : 0) + hv.fl * .1, H.ac.currentTime, .1) }
         // paper and glass: price tags, the name in the snow, the channel number, the clock that was never set
         const W = ov.w, Hh = ov.h, dd = ov.dpr; ox.clearRect(0, 0, W, Hh); ox.textAlign = 'center'; ox.textBaseline = 'middle';

@@ -56,7 +56,10 @@
           const o = (yy * lw + xx) * 4, v = 14 + n * 22 + vein * 14 + rnd() * 5; id.data[o] = v * .95; id.data[o + 1] = v * .85; id.data[o + 2] = v * 1.15; id.data[o + 3] = 255 }
         sg.putImageData(id, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(sm, 0, 0, W, Hh);
         const vg = g.createRadialGradient(W / 2, Hh / 2, 0, W / 2, Hh / 2, Math.max(W, Hh) * .7); vg.addColorStop(0, 'rgba(60,30,80,.15)'); vg.addColorStop(1, 'rgba(0,0,0,.75)'); g.fillStyle = vg; g.fillRect(0, 0, W, Hh);
-        const R0 = Math.min(W, Hh) * .38, chalk = (r, a) => { for (let k = 0; k < 900; k++) { const an = k / 900 * 6.2832, j = (rnd() - .5) * 2.5 * d; g.strokeStyle = `rgba(225,215,240,${a * (.4 + rnd() * .6)})`; g.lineWidth = (.6 + rnd() * 1.4) * d; g.beginPath(); g.arc(W / 2, Hh / 2, r + j, an, an + .012); g.stroke() } };
+        const R0 = Math.min(W, Hh) * .38, chalk = (r, a) => {   // chalk: a soft smear where the stick dragged, and the dust it left, heavier where the hand pressed
+          g.strokeStyle = `rgba(225,215,240,${a * .22})`; g.lineWidth = 3.4 * d; g.beginPath(); g.arc(W / 2, Hh / 2, r, 0, 7); g.stroke();
+          for (let k = 0, n = r / d * 16 | 0; k < n; k++) { const an = rnd() * 6.2832, press = .3 + .7 * val(Math.cos(an) * 2.5 + 5, Math.sin(an) * 2.5 + 5 + r * .01, 1), j = (rnd() + rnd() + rnd() - 1.5) * 1.5 * d, sz = (.5 + rnd() * .9) * d;
+            g.fillStyle = `rgba(234,226,246,${Math.min(1, a * 2.2 * press * (.25 + rnd() * .9))})`; g.fillRect(W / 2 + Math.cos(an) * (r + j), Hh / 2 + Math.sin(an) * (r + j), sz, sz) } };
         chalk(R0, .22); chalk(R0 * 1.09, .18); chalk(R0 * .97, .08);
         for (let k = 0; k < 40; k++) {   // runes between the rings
           const an = k / 40 * 6.2832, rx = W / 2 + Math.cos(an) * R0 * 1.045, ry = Hh / 2 + Math.sin(an) * R0 * 1.045, sz = R0 * .028;
@@ -78,12 +81,24 @@
         // seven candles around the circle
         const R0 = Math.min(W, Hh) * .38;
         for (let k = 0; k < 7; k++) {
-          const an = k / 7 * 6.2832 - 1.5708, cx = W / 2 + Math.cos(an) * R0 * 1.2, cy = Hh / 2 + Math.sin(an) * R0 * 1.2, f = .8 + .2 * Math.sin(now * 9 + k * 2) + Math.random() * .08;
-          if (out[k]) { x.fillStyle = '#d8cbb0'; x.fillRect(cx - 3 * d, cy - 2 * d, 6 * d, 14 * d); const sm = now - out[k]; if (sm < 4) { x.strokeStyle = `rgba(200,195,210,${.25 * (1 - sm / 4)})`; x.lineWidth = d; x.beginPath(); for (let j = 0; j < 12; j++) x.lineTo(cx + Math.sin(now * 2 + j * .7) * j * .8 * d, cy - 4 * d - j * 4 * d * (1 + sm * .3)); x.stroke() } continue }   // a wick, and smoke going up
-          const gl = x.createRadialGradient(cx, cy, 0, cx, cy, 90 * d * f); gl.addColorStop(0, `rgba(255,170,80,${.16 * f})`); gl.addColorStop(1, 'rgba(255,120,40,0)');
-          x.fillStyle = gl; x.beginPath(); x.arc(cx, cy, 90 * d * f, 0, 7); x.fill();
-          x.fillStyle = '#d8cbb0'; x.fillRect(cx - 3 * d, cy - 2 * d, 6 * d, 14 * d);
-          x.fillStyle = `rgba(255,${190 + f * 40},120,.95)`; x.beginPath(); x.ellipse(cx + Math.sin(now * 5 + k) * d, cy - 6 * d, 2.2 * d, 5 * d * f, 0, 0, 7); x.fill();
+          const an = k / 7 * 6.2832 - 1.5708, cx = W / 2 + Math.cos(an) * R0 * 1.2, cy = Hh / 2 + Math.sin(an) * R0 * 1.2, f = .8 + .2 * Math.sin(now * 9 + k * 2) + Math.random() * .08, lit = !out[k];
+          if (lit) { const gl = x.createRadialGradient(cx, cy - 6 * d, 0, cx, cy - 6 * d, 96 * d * f); gl.addColorStop(0, `rgba(255,176,86,${.2 * f})`); gl.addColorStop(.22, `rgba(255,150,60,${.09 * f})`); gl.addColorStop(.6, `rgba(255,120,40,${.025 * f})`); gl.addColorStop(1, 'rgba(255,120,40,0)');
+            x.fillStyle = gl; x.beginPath(); x.arc(cx, cy - 6 * d, 96 * d * f, 0, 7); x.fill() }
+          // wax: a stub with a soft lip, lit from its own flame, and one run down the side
+          const wg = x.createLinearGradient(cx - 3.5 * d, 0, cx + 3.5 * d, 0), wl = lit ? 1 : .5; wg.addColorStop(0, `rgb(${120 * wl | 0},${110 * wl | 0},${92 * wl | 0})`); wg.addColorStop(.45, `rgb(${236 * wl | 0},${224 * wl | 0},${196 * wl | 0})`); wg.addColorStop(1, `rgb(${150 * wl | 0},${138 * wl | 0},${116 * wl | 0})`);
+          x.fillStyle = wg; x.beginPath(); x.moveTo(cx - 3.5 * d, cy - 1.5 * d); x.quadraticCurveTo(cx, cy - 3 * d, cx + 3.5 * d, cy - 1.5 * d); x.lineTo(cx + 3.5 * d, cy + 13 * d); x.quadraticCurveTo(cx, cy + 14.5 * d, cx - 3.5 * d, cy + 13 * d); x.closePath(); x.fill();
+          const side = k % 2 ? 1 : -1; x.beginPath(); x.ellipse(cx + side * 3.3 * d, cy + (3 + k % 3 * 2) * d, 1.1 * d, (2.5 + k % 4) * d, 0, 0, 7); x.fill();
+          if (lit) { const tg = x.createLinearGradient(0, cy - 3 * d, 0, cy + 7 * d); tg.addColorStop(0, `rgba(255,196,110,${.55 * f})`); tg.addColorStop(1, 'rgba(255,170,80,0)'); x.fillStyle = tg; x.fillRect(cx - 3.5 * d, cy - 3 * d, 7 * d, 10 * d) }
+          x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.ellipse(cx, cy + 14.5 * d, 5 * d, 1.3 * d, 0, 0, 7); x.fill();
+          x.strokeStyle = '#1c1612'; x.lineWidth = d; x.beginPath(); x.moveTo(cx, cy - 2.2 * d); x.lineTo(cx + .5 * d, cy - 5 * d); x.stroke();
+          if (!lit) { const sm = now - out[k]; if (sm < 4) { x.strokeStyle = `rgba(200,195,210,${.25 * (1 - sm / 4)})`; x.lineWidth = d; x.beginPath(); for (let j = 0; j < 12; j++) x.lineTo(cx + Math.sin(now * 2 + j * .7) * j * .8 * d, cy - 5 * d - j * 4 * d * (1 + sm * .3)); x.stroke() } continue }   // a wick, and smoke going up
+          // the flame: it shies from a hand that comes near
+          const hx = cx - P.x * d, hy = cy - 8 * d - P.y * d, hd = Math.hypot(hx, hy) + 1, shy = Math.max(0, 1 - hd / (90 * d)), lean = (Math.sin(now * 5 + k) * .8 + Math.sin(now * 2.3 + k * 3) * .5 + hx / hd * shy * 7) * d, fh = (11 + shy * 2) * d * f, by = cy - 4 * d;
+          const hg = x.createRadialGradient(cx, by - fh * .45, 0, cx, by - fh * .45, 13 * d); hg.addColorStop(0, `rgba(255,200,110,${.5 * f})`); hg.addColorStop(1, 'rgba(255,150,60,0)'); x.fillStyle = hg; x.beginPath(); x.arc(cx, by - fh * .45, 13 * d, 0, 7); x.fill();
+          const flame = (w, h, y0) => { x.beginPath(); x.moveTo(cx, y0); x.bezierCurveTo(cx + w, y0 - h * .1, cx + w * .9 + lean * .4, y0 - h * .55, cx + lean, y0 - h); x.bezierCurveTo(cx - w * .9 + lean * .4, y0 - h * .55, cx - w, y0 - h * .1, cx, y0); x.fill() };
+          const fg = x.createLinearGradient(0, by, 0, by - fh); fg.addColorStop(0, 'rgba(96,130,255,.55)'); fg.addColorStop(.22, 'rgba(255,150,50,.9)'); fg.addColorStop(.6, 'rgba(255,196,96,.95)'); fg.addColorStop(1, 'rgba(255,236,180,.55)');
+          x.fillStyle = fg; flame(2.7 * d, fh, by); x.fillStyle = 'rgba(255,248,224,.9)'; flame(1.2 * d, fh * .55, by - 1.5 * d);
+          x.strokeStyle = 'rgba(190,184,204,.045)'; x.lineWidth = 1.4 * d; x.beginPath(); for (let j = 0; j < 9; j++) x.lineTo(cx + lean + Math.sin(now * 1.1 + j * .8 + k) * j * 1.1 * d, by - fh - j * 5 * d); x.stroke();
         }
         const pd = Math.hypot(P.x * d - W / 2, P.y * d - Hh / 2) / R0;   // inside the circle the slate wakes under you, asking to be marked
         if (!verdict && !cur && pd < 1.15) { const a = (1 - pd / 1.15) * (.5 + .1 * Math.sin(now * 3)), cg = x.createRadialGradient(P.x * d, P.y * d, 0, P.x * d, P.y * d, 46 * d); cg.addColorStop(0, `rgba(215,190,255,${.4 * a})`); cg.addColorStop(1, 'rgba(160,110,255,0)'); x.fillStyle = cg; x.beginPath(); x.arc(P.x * d, P.y * d, 46 * d, 0, 7); x.fill(); x.fillStyle = `rgba(235,225,250,${.8 * a})`; x.beginPath(); x.arc(P.x * d, P.y * d, 1.4 * d, 0, 7); x.fill() }
@@ -100,12 +115,18 @@
         x.strokeStyle = `rgba(${200 + glow * 55},${160 + glow * 95},255,${.85})`; x.lineWidth = (2.5 + glow * 2) * d;
         for (const p of strokes) path(p, d);
         x.shadowBlur = 0;
+        x.strokeStyle = `rgba(250,244,255,${.55 + glow * .4})`; x.lineWidth = (.9 + glow) * d; for (const p of strokes) path(p, d);   // a bright thread down the middle of the mark
         if (verdict) { x.fillStyle = `rgba(230,210,255,${glow * .6})`; x.font = `italic ${14 * d}px Georgia`; x.textAlign = 'center'; x.fillText(verdict, W / 2, Hh * .9); x.textAlign = 'left' }
       });
     },
     sound(ac, bus) {
-      H.osc('sine', 73.4, H.gain(.03, bus)); H.osc('sine', 110.2, H.gain(.015, bus));
-      H.noise(H.filter('bandpass', 1200, 12, H.gain(.01, bus)));
+      const d = H.gain(.03, bus); H.osc('sine', 73.4, d); H.osc('sine', 73.9, H.gain(.5, d)); H.lfo(.05, .01, d.gain); H.osc('sine', 110.2, H.gain(.015, bus));
+      const ng = H.gain(.04, bus), nf = H.filter('bandpass', 1200, 12, ng); H.noise(nf); H.lfo(.027, 400, nf.frequency);   // a draught finding the gap under a door
+      // the candles: small dry sounds, never in time
+      H.every(140, () => { if (Math.random() < .16) H.thud(3500 + Math.random() * 4000, .02, .012 + Math.random() * .03) });
+      // voices that are not quite voices, one note each, from behind the stone
+      const vox = H.filter('bandpass', 700, 4, bus); H.lfo(.09, 150, vox.frequency);
+      H.sometimes(10000, 30000, () => { const f = 146.8 * H.pick([1, 1.189, 1.335, 1.5, 2]); H.tone(f, .05, 3, 5, 'sawtooth', vox); H.tone(f * 1.006, .04, 3.5, 5, 'sawtooth', vox) });
       s = {};
     }
   });

@@ -3,6 +3,25 @@
 // Also: the staff door (right wall), the television (left wall), the magazines on the low table.
 {
   let s = null;
+  // the scene goes to a texture first; one small pass then lays it on the canvas with every pixel sharing a little with its neighbours,
+  // which folds the four jittered rays of each 2x2 block into one soft edge. (the same few lines live in each raymarched room: core.js is not this room's to change)
+  const soften = g => {
+    const gl = g.gl, pr = gl.getParameter(gl.CURRENT_PROGRAM), tex = gl.createTexture(), fb = gl.createFramebuffer(), bp = gl.createProgram(); let w = 0, h = 0;
+    const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); gl.attachShader(bp, o) };
+    sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}');
+    sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform sampler2D S;uniform vec2 px;void main(){vec2 u=gl_FragCoord.xy*px,o=px*.45;gl_FragColor=(texture2D(S,u+o)+texture2D(S,u-o)+texture2D(S,u+vec2(o.x,-o.y))+texture2D(S,u+vec2(-o.x,o.y)))*.25;}');
+    gl.bindAttribLocation(bp, 0, 'p'); gl.linkProgram(bp); const pxL = gl.getUniformLocation(bp, 'px'), sL = gl.getUniformLocation(bp, 'S');
+    return u => {
+      gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, tex);   // a unit of its own, so a room's own textures stay where they were put
+      if (w !== g.c.width || h !== g.c.height) {
+        w = g.c.width; h = g.c.height; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        for (const k of ['MIN_FILTER', 'MAG_FILTER']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl.LINEAR); for (const k of ['WRAP_S', 'WRAP_T']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl.CLAMP_TO_EDGE);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      }
+      gl.activeTexture(gl.TEXTURE0); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); g.draw(u); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.useProgram(bp); gl.uniform1i(sL, 7); gl.uniform2f(pxL, 1 / w, 1 / h); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.useProgram(pr);
+    };
+  };
   const FRAG = `
 uniform float FL,CALL,FOC;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -29,7 +48,9 @@ vec3 nor(vec3 p){vec2 e=vec2(.002,0);return normalize(vec3(map(p+e.xyy).x-map(p-
 float panel(vec3 p){return step(abs(p.x),.6)*step(abs(mod(p.z,3.)-1.5),1.)*step(p.z,9.5)*step(-.5,p.z);}
 float lightI(float k){return k==1.?FL:1.;}
 void main(){
-  vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
+  float pk=floor(h(vec2(floor(T*60.),3.))*4.);vec2 pq=mod(floor(gl_FragCoord.xy)+vec2(pk,floor(pk*.5)),2.);   // four rays to every 2x2 block, each at its own place inside its pixel, dealt again every frame: the canvas blur and the eye fold them into one soft edge
+  vec2 fc=gl_FragCoord.xy+(vec2(pq.x*.5+pq.y*.25,pq.y*.5-pq.x*.25+.25)-.375);
+  vec2 uv=(fc-.5*R)/R.y;
   vec3 ro=vec3(sin(T*.31)*.02,1.45+sin(T*.53)*.008,0.),rd=normalize(vec3(uv,FOC));
   float t=.01;vec2 hm;for(int i=0;i<96;i++){hm=map(ro+rd*t);if(hm.x<.001*t)break;t+=hm.x;if(t>30.)break;}
   vec3 p=ro+rd*t,n=nor(p),col=vec3(0),alb=vec3(.6),emit=vec3(0);float m=hm.y;
@@ -73,7 +94,9 @@ void main(){
     enter() {
       s = null;
       const st = { wait: 0, called: false, gone: false, fl: 1, flT: 0 };
-      const g = H.shader(FRAG, { scale: .7 });
+      const SC = devicePixelRatio < 1.5 && !H.touch ? .84 : .7;   // one-to-one screens show every stair-step: give them more pixels
+      const g = H.shader(FRAG, { scale: SC });
+      const soft = g && soften(g);
       const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
       const foc = () => { const a = innerWidth / innerHeight; return a < 1.4 ? 1.2 * a / 1.4 : 1.2 };
       const proj = (x, y, z) => { const f = foc() / z; return [innerWidth / 2 + x * f * innerHeight, innerHeight / 2 - (y - 1.45) * f * innerHeight] };
@@ -125,7 +148,7 @@ void main(){
         const [lx, ly] = proj(0, 2.4, 10);
         led.style.left = lx + 'px'; led.style.top = ly + 'px'; led.style.fontSize = (.235 * foc() / 10 * innerHeight) + 'px';   // seven digits, inside the 1.3-wide sign
         led.textContent = st.called ? '0000001' : '0000000';
-        g?.draw({ FL: st.fl, CALL: st.called ? 1 : 0, FOC: foc() });
+        soft?.({ FL: st.fl, CALL: st.called ? 1 : 0, FOC: foc() });
         const k = H.touch ? null : hit(P.x, P.y), km = k === 'mags' ? mag(P.x) : 0;
         if (k && (k !== hv || km !== hm)) { hv = k; hm = km; if (s) H.blip(k === 'mags' ? 600 + km * 90 : k === 'win' ? 880 : 330, 1, .012) }
         stage.style.cursor = k ? 'pointer' : ''; hva = k ? Math.min(1, hva + dt * 2.5) : Math.max(0, hva - dt * 2); if (!hva) hv = null;

@@ -8,7 +8,7 @@
     ['Select all images with', 'a window someone is awake behind', ['window', 'window', 'window', 'house', 'street', 'kitchen', 'stairs', 'moon', 'static']],
     ['Select all images with', 'your mother', ['kitchen', 'coat', 'cup', 'note', 'polaroid', 'window', 'bed', 'swing', 'sea']],
     ['Select all squares that are', 'still warm', ['cup', 'bed', 'kitchen', 'window', 'static', 'coat', 'swing', 'traffic', 'polaroid']],
-    ['Select all images', 'you have been inside', ['kitchen', 'stairs', 'bed', 'house', 'window', 'static', 'polaroid', 'sea', 'outlet']],
+    ['Select all images', 'you have been inside', ['kitchen', 'stairs', 'bed', 'house', 'window', 'clock', 'polaroid', 'sea', 'outlet']],
     ['Select all images with', 'a face that is not one', ['outlet', 'house', 'outlet', 'static', 'moon', 'polaroid', 'window', 'coat', 'cup']],
     ['Select the ones', 'you would save in a fire', ['polaroid', 'note', 'coat', 'cup', 'polaroid', 'bed', 'swing', 'static', 'kitchen']],
     ['Select all images', 'where you were happy', ['sea', 'swing', 'kitchen', 'moon', 'street', 'bed', 'polaroid', 'house', 'cup']],
@@ -85,6 +85,15 @@
     g.fillStyle = '#e4ddcf'; g.beginPath(); g.roundRect(w * .36, h * .3, w * .28, h * .4, 10); g.fill();
     g.fillStyle = '#2a2622'; g.fillRect(w * .42, h * .38, w * .03, h * .09); g.fillRect(w * .55, h * .38, w * .03, h * .09);
     g.beginPath(); g.arc(w * .5, h * .58, w * .035, Math.PI, 0); g.lineTo(w * .535, h * .62); g.lineTo(w * .465, h * .62); g.fill();
+  };
+  T.clock = (g, w, h, r) => {   // a clock on somebody's wall. it says what every stopped clock in this house says
+    facade(g, w, h, r, '#5a4c3c', '#2a2018'); glow(g, w * .25, h * .1, w * .9, 'rgba(255,200,130,.3)');
+    const cx = w * (.44 + r() * .12), cy = h * (.42 + r() * .08), R = w * .27, c = H.motif.clock, hand = (a, l, lw) => { g.lineWidth = lw; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.sin(a) * l, cy - Math.cos(a) * l); g.stroke() };
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(cx + 7, cy + 10, R * 1.04, 0, 7); g.fill();
+    g.fillStyle = '#2a1c10'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+    g.fillStyle = rg(g, cx - R * .3, cy - R * .3, R * 1.3, [[0, '#f4ecd8'], [1, '#b8a888']]); g.beginPath(); g.arc(cx, cy, R * .9, 0, 7); g.fill();
+    g.strokeStyle = '#2a2018'; g.lineCap = 'round'; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; g.lineWidth = i % 3 ? 1.5 : 3; g.beginPath(); g.moveTo(cx + Math.sin(a) * R * .74, cy - Math.cos(a) * R * .74); g.lineTo(cx + Math.sin(a) * R * .82, cy - Math.cos(a) * R * .82); g.stroke() }
+    hand(c.h12 / 12 * 6.2832, R * .45, 5); hand(c.m / 60 * 6.2832, R * .7, 3); g.fillStyle = '#2a2018'; g.beginPath(); g.arc(cx, cy, 4, 0, 7); g.fill();
   };
   T.cup = (g, w, h, r) => {
     g.fillStyle = lg(g, 0, 0, w, h, [[0, '#3a2a20'], [1, '#0f0a08']]); g.fillRect(0, 0, w, h); glow(g, w * .2, h * .2, w * .8, 'rgba(255,190,120,.35)');

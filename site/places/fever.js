@@ -90,7 +90,15 @@ void main(){
       const out = H.gain(.04, H.filter('lowpass', 3000, 1, bus));
       const car = H.osc('sine', 220, out), mod = H.osc('sine', 330, H.gain(1, null)), idx = H.gain(100, car.frequency);
       mod.disconnect(); mod.connect(idx);
-      H.noise(H.filter('bandpass', 3000, 6, H.gain(.006, bus)));
+      const nf = H.filter('bandpass', 3000, 6, H.gain(.006, bus)); H.noise(nf); H.lfo(.13, 900, nf.frequency);
+      // your pulse in your ears, a little too fast, never quite even
+      H.sometimes(540, 700, () => { H.blip(58, .22, .03); H.blip(50, .25, .02, 'sine', H.bus, .2) });
+      // the ringing
+      const tg = H.gain(0, bus); H.osc('sine', 6270, tg);
+      H.sometimes(9000, 26000, () => { const t = ac.currentTime; tg.gain.setTargetAtTime(.004, t, 1.5); tg.gain.setTargetAtTime(0, t + 5, 2) });
+      // down the hall someone is stirring something into a glass for you
+      const hall = H.filter('lowpass', 2400, .7, bus);
+      H.sometimes(14000, 40000, () => { const f = 2100 + Math.random() * 500; for (let i = 0, n = 5 + Math.random() * 5; i < n; i++) H.blip(f * (1 + i % 2 * .03), .25, .006, 'sine', hall, i * (.19 + Math.random() * .03)) });
       s = { car, mod, idx, out };
     }
   });

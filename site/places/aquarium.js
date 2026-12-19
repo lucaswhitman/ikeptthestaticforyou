@@ -58,6 +58,17 @@ void main(){
   // marine snow, drifting down; rushing up when you follow something down
   for(int l=0;l<3;l++){float fl=float(l),sc=16.+fl*13.;vec2 gg=uv*sc+vec2(sin(T*.05+fl*2.)*.7,T*(.08+fl*.04)-DP*sc*.9);vec2 id=floor(gg);float r=h2(id+fl*17.);
     if(r>.8){vec2 o=vec2(h2(id+3.1),h2(id+7.7))-.5;float d=length(fract(gg)-.5-o*.7);col+=vec3(.45,.62,.7)*smoothstep(.07+fl*.03,0.,d)*(.12+.25*(r-.8)*5.)*(.25+.75*LIT)*(1.-fl*.25);}}
+  // the tank has a floor: pale sand going back to where the far wall comes down, the lamp's net of light crawling on it
+  {float fy=(-.43-uv.y)/-.1+1.,fz=1./max(fy,.04);   // fy: 0 at the far edge of the sand, 1 at the glass
+    float sand=smoothstep(-.33,-.345,uv.y);vec2 sp=vec2(uv.x*(.5+fy)*9.,fz*2.2);
+    vec3 sc=vec3(.02,.05,.065)*(.55+.5*n2(sp*vec2(6.,3.)))*(.35+.65*fy);
+    sc+=vec3(.06,.16,.2)*pow(abs(sin(sp.x*1.3+sin(sp.y*2.+T*.5)*1.3)*sin(sp.y*1.7+sin(sp.x-T*.35))),5.)*.5*fy;
+    sc*=.5+.5*smoothstep(.0,.35,abs(sin(sp.x*.37+1.)*.5+.5-n2(sp*.3)));
+    col=mix(col,sc*LIT*(1.-DP),sand*(1.-DP));
+    col+=vec3(.03,.08,.1)*exp(-pow((uv.y+.332)/.004,2.))*.5*LIT*(1.-DP);}   // the seam where the back wall meets it
+  // and a surface, far up: the underside of the water, a bright unsteady line
+  col+=vec3(.12,.3,.36)*exp(-pow((uv.y-.455-.004*sin(uv.x*9.+T*.7)-.003*sin(uv.x*23.-T*1.1))/.004,2.))*(.25+.5*n2(vec2(uv.x*14.+T*.4,3.)))*LIT*(1.-DP);
+  col*=1.-.75*smoothstep(.458,.47,uv.y)*(1.-DP);
   float occ=0.;vec3 jl=vec3(0.);
   for(int i=0;i<${N};i++)jl+=jelly(uv,J[i],K[i],i==0?1.:0.,occ);
   col=col*(1.-occ)+jl;
@@ -68,6 +79,9 @@ void main(){
   bench+=exp(-pow((uv.y+.3+uv.x*.02)/.012,2.))*smoothstep(-.53,-.47,uv.x)*smoothstep(.23,.17,uv.x)*.4;
   bench+=(exp(-pow((uv.x+.5)/.006,2.))+exp(-pow((uv.x-.2)/.006,2.)))*step(uv.y,-.27)*step(-.42,uv.y)*.5;
   rf+=vec3(.25,.45,.6)*bench*.07;
+  // the glass itself: a seam where two panes meet, with silicone gone a little green, and the long faint sheen of the gallery's far wall
+  float sm=abs(uv.x+ar*.31);rf+=vec3(.2,.45,.42)*(exp(-pow(sm/.0016,2.))*.09+exp(-pow((sm-.006)/.004,2.))*.02);
+  rf+=vec3(.3,.5,.6)*.011*smoothstep(.16,.0,abs(uv.x-uv.y*.35-ar*.18))*smoothstep(-.4,.3,uv.y);
   vec2 hp=uv-RF.xy;float head=length(hp*vec2(1.,.82))-.085,sh=length((hp-vec2(0.,-.29))*vec2(.55,1.))-.15;float body=min(head,sh-.0);
   float you=smoothstep(.01,-.02,body)*RF.z,ye=exp(-abs(body)*70.)*RF.z;
   rf*=1.-you*.85;rf+=vec3(.2,.4,.55)*(you*.028+ye*.07)*(.3+.7*LIT);

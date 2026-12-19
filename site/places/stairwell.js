@@ -4,6 +4,25 @@
 // A door's first touch only clunks the push bar and lets the light out; a window's only warms. Touch again to go. Tap the air and you call down the shaft.
 {
   let s = null;
+  // the scene goes to a texture first; one small pass then lays it on the canvas with every pixel sharing a little with its neighbours,
+  // which folds the four jittered rays of each 2x2 block into one soft edge. (the same few lines live in each raymarched room: core.js is not this room's to change)
+  const soften = g => {
+    const gl = g.gl, pr = gl.getParameter(gl.CURRENT_PROGRAM), tex = gl.createTexture(), fb = gl.createFramebuffer(), bp = gl.createProgram(); let w = 0, h = 0;
+    const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); gl.attachShader(bp, o) };
+    sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}');
+    sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform sampler2D S;uniform vec2 px;void main(){vec2 u=gl_FragCoord.xy*px,o=px*.45;gl_FragColor=(texture2D(S,u+o)+texture2D(S,u-o)+texture2D(S,u+vec2(o.x,-o.y))+texture2D(S,u+vec2(-o.x,o.y)))*.25;}');
+    gl.bindAttribLocation(bp, 0, 'p'); gl.linkProgram(bp); const pxL = gl.getUniformLocation(bp, 'px'), sL = gl.getUniformLocation(bp, 'S');
+    return u => {
+      gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, tex);   // a unit of its own, so a room's own textures stay where they were put
+      if (w !== g.c.width || h !== g.c.height) {
+        w = g.c.width; h = g.c.height; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        for (const k of ['MIN_FILTER', 'MAG_FILTER']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl.LINEAR); for (const k of ['WRAP_S', 'WRAP_T']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl.CLAMP_TO_EDGE);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      }
+      gl.activeTexture(gl.TEXTURE0); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); g.draw(u); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.useProgram(bp); gl.uniform1i(sL, 7); gl.uniform2f(pxL, 1 / w, 1 / h); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.useProgram(pr);
+    };
+  };
   const FRAG = `
 uniform float FOC,SKYPH,EM;uniform vec3 RO,TA;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -63,7 +82,9 @@ vec3 skyc(float ph,vec2 q){
   return c;
 }
 void main(){
-  vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
+  float pk=floor(h(vec2(floor(T*60.),3.))*4.);vec2 pq=mod(floor(gl_FragCoord.xy)+vec2(pk,floor(pk*.5)),2.);   // four rays to every 2x2 block, each at its own place inside its pixel, dealt again every frame: the canvas blur and the eye fold them into one soft edge
+  vec2 fc=gl_FragCoord.xy+(vec2(pq.x*.5+pq.y*.25,pq.y*.5-pq.x*.25+.25)-.375);
+  vec2 uv=(fc-.5*R)/R.y;
   vec3 ww=normalize(TA-RO),uu=normalize(cross(vec3(0,1,0),ww)),vv=cross(ww,uu);
   vec3 rd=normalize(uv.x*uu+uv.y*vv+FOC*ww),ro=RO;
   float t=.02;vec2 hm;for(int i=0;i<150;i++){hm=map(ro+rd*t);if(hm.x<.0007*t)break;t+=hm.x*.75;if(t>60.)break;}
@@ -130,7 +151,9 @@ void main(){
       s = null;
       const m = H.mem, seed = H.hash('stairs' + (m.first || 0)), hr = new Date().getHours() + new Date().getMinutes() / 60;
       const st = { d: 0, v: 0, gone: false, up: 0, em: 0, emT: 4, step: 0 };
-      const g = H.shader(FRAG, { scale: .6 });
+      const SC = devicePixelRatio < 1.5 && !H.touch ? .72 : .6;   // one-to-one screens show every stair-step: give them more pixels
+      const g = H.shader(FRAG, { scale: SC });
+      const soft = g && soften(g);
       const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
       const foc = () => { const a = innerWidth / innerHeight; return a < 1.3 ? .85 * a / 1.3 : .85 };
       const cam = () => { const y = 1.62 - st.d * 3, sw = Math.sin(st.step) * .03; return [[.55 + sw, y - .45 + Math.sin(st.step * .5) * .02, 0], [-2.25, y - 2.8, .12 + Math.sin(st.d * .9) * .35]] };   // you are not on the stairs. you are in the gap between them
@@ -196,7 +219,7 @@ void main(){
         if (Math.random() < .3) H.after(3200 + Math.random() * 2000, () => { [0, 1, 2].forEach(i => H.after(i * 260, () => H.thud(70, .25, .18))); if (Math.random() < .5) H.whisper('floor ' + label(Math.floor(st.d) + 9), 2500) });
       };
       const hint = H.el('div', 'position:absolute;inset:auto 0 5vh 0;text-align:center;font:italic 12px Georgia;color:rgba(200,210,200,.0);transition:color 2s;pointer-events:none');
-      hint.textContent = 'hold to go down'; H.after(2500, () => hint.style.color = 'rgba(200,210,200,.35)'); H.after(9000, () => hint.style.color = 'rgba(200,210,200,0)');
+      hint.textContent = ''; H.after(2500, () => hint.style.color = 'rgba(200,210,200,.35)'); H.after(9000, () => hint.style.color = 'rgba(200,210,200,0)');
       let lastFloor = 0;
       H.loop(dt => {
         const held = P.down && performance.now() - pressAt > 280;
@@ -212,7 +235,7 @@ void main(){
         // the emergency lights: rarer at the top, constant at the bottom
         st.emT -= dt; if (st.emT < 0) { st.em = st.em > .5 ? 0 : 1; st.emT = st.em ? 1 + Math.random() * 3 : Math.max(.4, 8 - st.d * .6) * (.5 + Math.random()) }
         const [ro, ta] = cam();
-        g?.draw({ FOC: foc(), SKYPH: hr / 24 + .25, EM: st.em, RO: ro, TA: ta });
+        soft?.({ FOC: foc(), SKYPH: hr / 24 + .25, EM: st.em, RO: ro, TA: ta });
         // stenciled numbers on the wall beside each door
         const W = ov.w, Hh = ov.h, dd = ov.dpr; ox.clearRect(0, 0, W, Hh);
         for (let j = Math.floor(st.d) - 1; j <= Math.floor(st.d) + 3; j++) {

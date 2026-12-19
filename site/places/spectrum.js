@@ -28,13 +28,14 @@
       const img = () => gx.getImageData(0, 0, cols, N).data;
       let data = null;
       const strip = [];   // spectrogram columns, newest last
+      for (let k = 0, n = cv.w / (COLW * cv.dpr) + 4; k < n; k++) { const c = new Float32Array(N); c.n = new Float32Array(N).map(() => Math.random() * Math.random() * .16); strip.push(c) }   // it was already listening before you came: the noise floor runs the whole width
       const top = () => innerHeight * .2, under = (px, py) => py > top() - 20 && py < top() + innerHeight * .6 + 20 && hist.find(h => { const l = innerWidth - (nCol - h.c0) * COLW; return GO[h.word] && px > l && px < l + h.cols * COLW });   // counted in columns, so holding to hurry it does not move the words out from under you
       H.track(() => { stage.style.cursor = '' });
       // touched once, the machine decodes the word and holds it lit as it passes; touched again, it goes there
       let caught = null, dec = '', decA = 0;
       H.on(stage, 'pointerdown', e => { const h = under(e.clientX, e.clientY); if (!h) { H.disarm(); caught = null; return } if (gone) return;
-        if (H.arm(h)) { gone = true; caught = null; hov = h; flare = .01; H.blip(1200, 1.5, .04); return H.after(420, () => H.go(GO[h.word])) }
-        caught = hov = h; dec = `> decoded "${h.word}" \u2192 ${H.NAMES[GO[h.word]] || GO[h.word]}`; decA = 1; [1, 1.25, 1.5].forEach((q, i) => H.blip(600 * q, 2, .015, 'sine', H.bus, i * .08)) });
+        if (H.arm(h)) { gone = true; caught = null; hov = h; flare = .01; H.blip(1200, 1.5, .04); return H.after(420, () => H.go(GO[h.word], true)) }
+        caught = hov = h; dec = `> decoded "${h.word}"`; decA = 1; [1, 1.25, 1.5].forEach((q, i) => H.blip(600 * q, 2, .015, 'sine', H.bus, i * .08)) });
       H.loop((dt) => {
         const W = cv.w, Hh = cv.h, d = cv.dpr, sp = caught ? .15 : P.down ? 3 : 1;   // a decoded word is held nearly still, so it can be touched again
         colT -= dt * sp;
@@ -66,19 +67,39 @@
           if (k1 > k0) { x.save(); x.globalCompositeOperation = 'lighter'; x.filter = `blur(${(4 + fl * 10) * d}px)`; x.globalAlpha = .35 + fl * .65; x.drawImage(off, k0, 0, k1 - k0, N, W - dw + k0 * COLW * d, top, (k1 - k0) * COLW * d, band); x.restore() }
         }
         x.strokeStyle = 'rgba(122,240,255,.06)'; x.lineWidth = d; for (let k = 0; k <= 6; k++) { x.beginPath(); x.moveTo(0, top + k * band / 6); x.lineTo(W, top + k * band / 6); x.stroke() }
+        x.strokeStyle = 'rgba(122,240,255,.045)'; for (let gx = W - (nCol % 25) * COLW * d; gx > 0; gx -= 25 * COLW * d) { x.beginPath(); x.moveTo(gx, top); x.lineTo(gx, top + band + 4 * d); x.stroke() }   // one line a second, sliding away with the sound
+        { const c = strip[nc - 1], rh = band / N; for (let r = 0; r < N; r++) { x.fillStyle = `rgba(160,246,255,${.08 + .9 * Math.min(1, c[r] + c.n[r])})`; x.fillRect(W - 2.5 * d, top + r * rh, 2.5 * d, rh + .5) }   // the newest column, as a meter on the edge of the glass
+          const ng = x.createLinearGradient(W - 40 * d, 0, W, 0); ng.addColorStop(0, 'rgba(122,240,255,0)'); ng.addColorStop(1, 'rgba(122,240,255,.07)'); x.fillStyle = ng; x.fillRect(W - 40 * d, top, 40 * d, band) }
         const sl = x.createLinearGradient(0, 0, W * .25, 0); sl.addColorStop(0, 'rgba(0,0,0,.9)'); sl.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = sl; x.fillRect(0, top, W * .25, band);
         x.fillStyle = 'rgba(255,255,255,.04)'; for (let y = 0; y < Hh; y += 3 * d) x.fillRect(0, y, W, d);
-        x.fillStyle = 'rgba(122,240,255,.35)'; x.font = `${10 * d}px monospace`;
-        for (let k = 0; k <= 6; k++) x.fillText(Math.round(400 * Math.pow(15, 1 - k / 6)) + ' Hz', 8 * d, top + k * band / 6);
+        x.strokeStyle = 'rgba(122,240,255,.3)'; x.lineWidth = d; x.beginPath();
+        for (let k = 0; k <= 30; k++) { const y = top + k * band / 30; x.moveTo(0, y); x.lineTo((k % 5 ? 3 : 7) * d, y) }
+        for (const [bx, by, sx, sy] of [[10, 0, 1, -1], [W - 4 * d, 0, -1, -1], [10, band, 1, 1], [W - 4 * d, band, -1, 1]]) { const ox = bx === 10 ? W * .25 : bx, oy = top + by + sy * 5 * d; x.moveTo(ox, oy - sy * 9 * d); x.lineTo(ox, oy); x.lineTo(ox + sx * 9 * d, oy) } x.stroke();
+        x.fillStyle = 'rgba(122,240,255,.38)'; x.font = `${10 * d}px monospace`; x.textBaseline = 'middle';
+        for (let k = 0; k <= 6; k++) x.fillText(Math.round(400 * Math.pow(15, 1 - k / 6)) + ' Hz', 11 * d, top + k * band / 6); x.textBaseline = 'alphabetic';
+        // readouts: what it is tuned to, how long it has been at it, and who else is on the line
+        { const tn = performance.now() / 1000, p2 = n => String(n | 0).padStart(2, '0'), el = nCol * .04; x.textAlign = 'right'; x.font = `${9 * d}px monospace`; x.fillStyle = 'rgba(122,240,255,.3)';
+          x.fillText(`RX 400\u20136000 Hz \u00b7 LOG \u00b7 ${p2(el / 60)}:${p2(el % 60)}`, W - 8 * d, top - 30 * d);
+          const two = tn % 53 > 49.5; x.fillStyle = two ? 'rgba(252,255,164,.5)' : 'rgba(122,240,255,.26)'; x.fillText('listeners ' + (two ? 2 : 1), W - 8 * d, top + band + 20 * d);   // now and then there are two
+          if (!H.touch && P.y * d > top && P.y * d < top + band) { const hz = 400 * Math.pow(15, 1 - (P.y * d - top) / band), ago = (W - P.x * d) / (COLW * d) * .04; x.fillStyle = 'rgba(122,240,255,.42)'; x.fillText(`${Math.round(hz)} Hz  \u2212${ago.toFixed(1)} s`, W - 8 * d, top + band + 34 * d);
+            x.strokeStyle = 'rgba(122,240,255,.14)'; x.lineWidth = d; x.beginPath(); x.moveTo(0, P.y * d); x.lineTo(W, P.y * d); x.moveTo(P.x * d, top); x.lineTo(P.x * d, top + band); x.stroke() }   // under your hand, it tells you the pitch and how long ago
+          x.textAlign = 'left' }
         if (caught) decA = 1; else decA = Math.max(0, decA - dt * .5);
         if (decA) { x.fillStyle = `rgba(252,255,164,${decA * .7})`; x.font = `${11 * d}px monospace`; x.fillText(dec, W * .06, top - 14 * d); x.font = `${10 * d}px monospace` }
-        SIDE.forEach((t, k) => { x.fillStyle = `rgba(122,240,255,${.12 + .1 * Math.sin(performance.now() / 1500 + k)})`; x.fillText(t, W * .06, Hh * .84 + k * 12 * d) });
+        SIDE.forEach((t, k) => { x.fillStyle = `rgba(122,240,255,${.12 + .1 * Math.sin(performance.now() / 1500 + k)})`; x.fillText(t, W * .06, Math.min(Hh * .84, Hh - 10 * d - (SIDE.length - 1) * 12 * d) + k * 12 * d) });
         if (hist.length > 30) hist.shift();
       });
     },
     sound(ac, bus) {   // a bank of sines, one per row of the picture
       const out = H.gain(1, bus);
       s = { gs: [...Array(N)].map((_, i) => { const g = H.gain(0, out); H.osc('sine', 400 * Math.pow(15, 1 - i / (N - 1)), g); return g }) };
+      // the tape it was recorded on, and the mains it was recorded near
+      const hg = H.gain(.005, bus); H.noise(H.filter('highpass', 6000, .5, hg)); H.lfo(.6, .0015, hg.gain);
+      H.osc('sine', 50, H.gain(.008, bus)); H.osc('sine', 100.2, H.gain(.003, bus));
+      // another station under this one, sliding past
+      H.sometimes(9000, 28000, () => { const f = 500 + Math.random() * 1500, o = H.tone(f, .004, 1.2, 3); if (o) o.frequency.exponentialRampToValueAtTime(f * H.pick([.6, 1.5, 1.9]), ac.currentTime + 5) });
+      // a count, sent on the hour to someone who has stopped listening
+      H.sometimes(20000, 55000, () => { for (let i = 0; i < 5; i++) H.blip(1000, .12, .004, 'sine', H.bus, i * .5); H.blip(1000, .7, .004, 'sine', H.bus, 2.5) });
     }
   });
 }

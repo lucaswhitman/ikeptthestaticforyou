@@ -197,6 +197,7 @@ void main(){
       const deck = WISHES.map(w => [Math.random(), w]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
       const ph = H.phrase(); if (ph) deck.splice(3 + (Math.random() * 6 | 0), 0, [ph, 'letters', true]);
       let wi = 0, cardTo = null, cardAt = null;
+      const thing = H.motif.thing('foodcourt'), left = thing && stage.appendChild(H.motif.sprite(thing));
       card.onclick = e => { e.stopPropagation(); if (cardTo) go(cardTo) };
       H.on(stage, 'pointerdown', e => {
         const px = e.clientX, py = e.clientY;
@@ -221,7 +222,7 @@ void main(){
         if (to && !H.arm(wt)) {   // first touch: it answers, and stays like that a while
           st.open = wt; const me = st.openN = (st.openN || 0) + 1; H.after(9000, () => { if (st.openN === me) { st.open = null; card.style.opacity = 0 } });
           cardTo = null; card.style.pointerEvents = 'none'; card.innerHTML = '';
-          card.appendChild(document.createElement('div')).textContent = wt === 'gate' ? H.pick(['the grille lifts a little. the air under it is not mall air.', 'something on the other side is the colour of somewhere else.', 'it is open just enough to crawl under.']) : wt === 'esc' ? H.pick(['it is going up. it has been going up all night.', 'the steps hurry, as if you were late.', 'there is someone at the top, waiting to see if you come.']) : wt === 'seat' ? H.pick(['the chair is still warm. someone saved you a seat.', 'there is a tray, and a straw already in the cup.', 'the napkin has your name on it, spelled wrong.']) : day > .5 ? 'the skylight. a cloud, then another. the glass is warm.' : 'the skylight. stars, and a plane that is not moving.';
+          card.appendChild(document.createElement('div')).textContent = wt === 'gate' ? H.pick(['the grille lifts a little. the air under it is not mall air.', 'something on the other side is the colour of somewhere else.', 'it is open just enough to crawl under.']) : wt === 'esc' ? H.pick(['it is going up. it has been going up all night.', 'the steps hurry, as if you were late.', 'there is someone at the top, waiting to see if you come.']) : wt === 'seat' ? thing && !st.told ? (st.told = 1, `on the seat they saved for you: ${H.motif.OBJ[thing]}.`) : H.pick(['the chair is still warm. someone saved you a seat.', 'there is a tray, and a straw already in the cup.', 'the napkin has your name on it, spelled wrong.']) : day > .5 ? 'the skylight. a cloud, then another. the glass is warm.' : 'the skylight. stars, and a plane that is not moving.';
           cardAt = wt === 'gate' ? [1.8, 1.4, 15] : wt === 'esc' ? [5.4, 1.4, 8] : wt === 'seat' ? [T0[0], 1.1, T0[1]] : [0, 4.6, 8]; card.style.opacity = 1;
           if (s) wt === 'gate' ? H.thud(300, .8, .15) : wt === 'esc' ? H.thud(80, .8, .15) : H.blip(wt === 'sky' ? 1760 : 880, 2, .015);
           return;
@@ -245,6 +246,7 @@ void main(){
         st.det = 1 + st.t * .00035 * (1 + Math.sin(st.t * .05) * .4);   // the muzak, going out of tune
         const [nx, ny] = proj([-5.5, 3.38, 14.9]), nz = dot(sub([-5.5, 3.38, 14.9], RO), ww);
         neon.style.left = nx + 'px'; neon.style.top = ny + 'px'; neon.style.fontSize = (.5 * foc() / nz * innerHeight) + 'px'; neon.style.opacity = .25 + .75 * st.ne;
+        if (left) { const q = [T0[0] + .02, .5, T0[1] + .68], [lx, ly] = proj(q), sz = .38 * foc() / dot(sub(q, RO), ww) * innerHeight; left.style.left = lx + 'px'; left.style.top = ly + 'px'; left.style.width = left.style.height = sz + 'px'; left.style.transform = 'translate(-50%,-50%) scaleY(.5)'; left.style.filter = 'brightness(.5) saturate(.8)' }
         if (cardAt) { const [cx, cy] = proj(cardAt); card.style.left = cx + 'px'; card.style.top = cy + 'px' }
         g?.draw({ FOC: foc(), NE: st.ne, GATE: .8 + .2 * Math.sin(st.t * .7) + (near === 'gate' ? .45 * hv : 0), SKYI: SKYI * (near === 'sky' ? 1 + .25 * hv : 1), STAR: 1 - day, DROP: st.drop, ESC: k * (near === 'esc' ? (st.pick ? 4 : 2.2) : 1), SKYC, GC, DROPP: st.dropp });
         if (s) { s.buzz.gain.setTargetAtTime(.004 + .012 * st.ne * (st.neT > 0 ? 1.6 : 1), H.ac.currentTime, .01); s.det = st.det }

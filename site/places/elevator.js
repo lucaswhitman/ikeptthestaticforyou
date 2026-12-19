@@ -177,8 +177,9 @@ void main(){
       H.on(stage, 'pointerdown', e => { pressAt = performance.now(); px0 = e.clientX; py0 = e.clientY; const i = near(e.clientX, e.clientY); if (i >= 0) { press(i); pressAt = 0 } });
       H.on(stage, 'pointerup', e => { if (pressAt && performance.now() - pressAt < 400 && inDoor(e.clientX, e.clientY)) { st.wait = 0; st.fl = .001 } pressAt = 0 });
       H.track(() => { stage.style.cursor = '' });
+      const thing = H.motif.thing('elevator'), drop = thing && stage.appendChild(H.motif.sprite(thing));   // someone found it on the floor and left it on the handrail for whoever comes back. it was not here last time
       const hint = H.el('div', 'position:absolute;inset:auto 0 5vh 0;text-align:center;font:italic 12px Georgia;color:rgba(230,200,150,0);transition:color 2s;pointer-events:none');
-      hint.textContent = 'press a floor \u00b7 hold to hurry'; H.after(3500, () => hint.style.color = 'rgba(230,200,150,.3)'); H.after(10000, () => hint.style.color = 'rgba(230,200,150,0)');
+      hint.textContent = ''; H.after(3500, () => hint.style.color = 'rgba(230,200,150,.3)'); H.after(10000, () => hint.style.color = 'rgba(230,200,150,0)');
       // sometimes, while you wait, a button lights by itself
       H.every(9000, () => { if (st.ph === 'idle' && Math.random() < .25) { const i = Math.random() * NB | 0; lit[i] = 1; s?.click(i, .3); if (st.target == null) { st.btn = i; st.target = BTN[i][1] } } });
       let hb = -1, ha = 0, lag = 0;
@@ -212,6 +213,7 @@ void main(){
         const nh = st.ph === 'out' ? -1 : (H.touch && !P.down) ? -1 : near(P.x, P.y), door = !H.touch && inDoor(P.x, P.y);
         if (nh !== hb) { hb = nh; ha = 0; if (nh >= 0) s?.hover(nh) }
         ha = Math.min(1, ha + dt * 4); stage.style.cursor = nh >= 0 || door ? 'pointer' : '';
+        if (drop) { const [fx, fy, fz] = proj([W - .075, .99, .56]), sz = .15 / Math.max(fz, .2) * cam[2] * innerHeight; drop.style.left = fx + 'px'; drop.style.top = fy + 'px'; drop.style.width = drop.style.height = sz + 'px'; drop.style.transform = 'translate(-50%,-50%) rotate(14deg)'; drop.style.filter = `brightness(${.62 * st.lt}) sepia(.4)`; drop.style.opacity = fz > .25 ? 1 - st.out : 0 }
         gl.uniform1fv(litLoc, lit);
         g.draw({ RO: cam[0], TA: cam[1], FOC: cam[2], DC: st.dc, OPEN: st.open, POS: st.pos, SPD: st.vel, NEED: st.need, HB: hb, HA: hb >= 0 ? ha : 0, GK: st.gk, FX: lag, FIG: st.fig, OTH: st.oth, LT: st.lt, FLR: st.fl + (door ? .15 : 0) });
         if (s) s.motor(st.vel, k, (performance.now() - st.t0) / 1000);
@@ -240,8 +242,10 @@ void main(){
       const rush = H.gain(0, bus); H.noise(H.filter('lowpass', 500, .5, rush));
       H.osc('sine', 60, H.gain(.006, bus));
       const spk = H.filter('bandpass', 1100, .6, H.gain(.9, bus)), mus = H.gain(1, spk);
-      let ci = 0, det = 0, age = 0;
+      let ci = 0, det = 0, age = 0, wz = null;
+      H.after(40000 + Math.random() * 30000, () => { wz = H.motif.waltz(mus, { vol: .45, wrong: 1, bl: .64 }) });   // the tape runs on to its next number: a waltz, and not quite the right notes
       H.every(2600, () => {   // muzak: a slow bossa that keeps slipping out of tune
+        if (wz) return;
         const ch = MUZ[ci++ % MUZ.length], fz = m => 440 * Math.pow(2, (m - 69 + (Math.random() - .5) * det * 1.6) / 12);
         ch.forEach((m, j) => H.blip(fz(m), 2.4, .011, j % 2 ? 'triangle' : 'sine', mus, j * .02));
         H.blip(fz(ch[0] - 12), 1.2, .02, 'sine', mus); H.blip(fz(ch[2] - 12), 1, .014, 'sine', mus, 1.3);

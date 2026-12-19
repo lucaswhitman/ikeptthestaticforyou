@@ -83,6 +83,19 @@ ${m.visits > 1 ? '<p><small>(you have always been visitor number 0000001)</small
         }
       });
     },
+    sound(ac, bus) {
+      // the machine it was made on: a fan, a tube, a disk that still looks for things
+      const fg = H.gain(.09, bus), ff = H.filter('bandpass', 330, .8, fg); H.noise(ff); H.lfo(.05, 40, ff.frequency); H.lfo(.13, .015, fg.gain);
+      H.osc('sine', 60, H.gain(.018, bus)); H.osc('sine', 15734 / 2, H.gain(.0015, bus));
+      H.sometimes(5000, 16000, () => { let w = 0; for (let i = 0, n = 3 + Math.random() * 9; i < n; i++) { H.thud(2600 + Math.random() * 1400, .025, .05, H.bus, w); w += .04 + Math.random() * .09 } });
+      // the page had music, the kind that started by itself. it still plays; it rots with the rest
+      const tune = [0, 4, 7, 12, 11, 7, 4, 7, 0, 5, 9, 12, 9, 5, 2, -1], mg = H.filter('lowpass', 1700, 1, H.gain(.5, bus)); let n = 0;
+      H.every(520, () => { if (document.hidden) return; const k = n++ % (tune.length + 6); if (k >= tune.length || Math.random() < rot * .5) return;   // a rest before it comes round again; and notes go missing
+        H.blip(392 * Math.pow(2, (tune[k] + (Math.random() - .5) * rot * 2.5) / 12), .45, .013, 'square', mg); if (!(k % 4)) H.blip(k < 8 ? 98 : 130.8, .9, .012, 'triangle', mg) });
+      // someone else is trying to get online
+      const far = H.filter('lowpass', 1500, .7, bus);
+      H.sometimes(20000, 60000, () => [1650, 1850, 1650, 2225, 1070, 1270].forEach((f, i) => H.blip(f, .35, .004, 'sine', far, i * .33)));
+    },
     leave() { H.mem.indexRot = rot >= 1 ? .1 : rot; H.save() }
   });
 }

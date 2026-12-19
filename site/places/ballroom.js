@@ -5,8 +5,27 @@
 {
   let s = null;
   const W = 6, ZF = 24, HT = 8.5, CZ = 10, LD = [.82, -.47, .33];   // half-width, far wall, ceiling, chandelier, moonlight
+  // the scene goes to a texture first; one small pass then lays it on the canvas with every pixel sharing a little with its neighbours,
+  // which folds the four jittered rays of each 2x2 block into one soft edge. (the same few lines live in each raymarched room: core.js is not this room's to change)
+  const soften = g => {
+    const gl = g.gl, pr = gl.getParameter(gl.CURRENT_PROGRAM), tex = gl.createTexture(), fb = gl.createFramebuffer(), bp = gl.createProgram(); let w = 0, h = 0;
+    const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); gl.attachShader(bp, o) };
+    sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}');
+    sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform sampler2D S;uniform vec2 px;void main(){vec2 u=gl_FragCoord.xy*px,o=px*.45;gl_FragColor=(texture2D(S,u+o)+texture2D(S,u-o)+texture2D(S,u+vec2(o.x,-o.y))+texture2D(S,u+vec2(-o.x,o.y)))*.25;}');
+    gl.bindAttribLocation(bp, 0, 'p'); gl.linkProgram(bp); const pxL = gl.getUniformLocation(bp, 'px'), sL = gl.getUniformLocation(bp, 'S');
+    return u => {
+      gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, tex);   // a unit of its own, so a room's own textures stay where they were put
+      if (w !== g.c.width || h !== g.c.height) {
+        w = g.c.width; h = g.c.height; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        for (const k of ['MIN_FILTER', 'MAG_FILTER']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl.LINEAR); for (const k of ['WRAP_S', 'WRAP_T']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl.CLAMP_TO_EDGE);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      }
+      gl.activeTexture(gl.TEXTURE0); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); g.draw(u); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.useProgram(bp); gl.uniform1i(sL, 7); gl.uniform2f(pxL, 1 / w, 1 / h); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.useProgram(pr);
+    };
+  };
   const FRAG = `
-uniform vec3 RO,TA,C,FP[24];uniform vec2 PA,PB;uniform float FOC,GR,FILL,HOV,HI,FL,WIND,MOON,CAND;
+uniform vec3 RO,TA,C,FP[24];uniform vec2 PA,PB;uniform float GS,FOC,GR,FILL,HOV,HI,FL,WIND,MOON,CAND;
 #define W ${W.toFixed(1)}
 #define ZF ${ZF.toFixed(1)}
 #define HT ${HT.toFixed(1)}
@@ -165,13 +184,28 @@ vec3 halo(vec3 ro,vec3 rd,float tm){vec3 oc=C+vec3(0.,.3,0.)-ro;float tc=clamp(d
   return vec3(1.,.68,.36)*CAND*(.035/(d*d+.03)+.09*exp(-d*.8));}
 // in the floor and the mirrors, two of you
 vec3 dancers(vec3 ro,vec3 rd,float tm,vec3 col){
-  if(GR<.02)return col;float a=0.,s,tt;
-  float d=rseg(ro,rd,vec3(PA.x,.02,PA.y),vec3(PA.x,1.42,PA.y),tm,s,tt);a=max(a,smoothstep(mix(.4,.12,s),mix(.4,.12,s)*.45,d));
-  d=rseg(ro,rd,vec3(PA.x,1.6,PA.y),vec3(PA.x,1.66,PA.y),tm,s,tt);a=max(a,smoothstep(.11,.05,d));
-  d=rseg(ro,rd,vec3(PB.x,.02,PB.y),vec3(PB.x,1.52,PB.y),tm,s,tt);a=max(a,smoothstep(mix(.14,.21,s),mix(.14,.21,s)*.45,d));
-  d=rseg(ro,rd,vec3(PB.x,1.72,PB.y),vec3(PB.x,1.78,PB.y),tm,s,tt);a=max(a,smoothstep(.115,.05,d));
-  d=rseg(ro,rd,vec3(PA.x,1.32,PA.y),vec3(PB.x,1.36,PB.y),tm,s,tt);a=max(a,smoothstep(.07,.03,d));
-  return mix(col,vec3(.3,.32,.4)*(.6+.4*MOON)+col*.5,a*.7*GR)+vec3(.5,.55,.7)*a*(1.-a)*1.5*GR;}
+  if(GR<.02)return col;float s,tt,d,r,aA=0.,aB=0.;
+  ro/=GS;tm/=GS;vec2 qa=PA/GS,qb=PB/GS;   // in a mirror they stand a little larger than life, the way the remembered do
+  vec2 ax=normalize(qb-qa+1e-4);vec3 A=vec3(qa.x,0.,qa.y),B=vec3(qb.x,0.,qb.y),hand=vec3((qa.x+qb.x)*.5-ax.y*.52,1.5,(qa.y+qb.y)*.5+ax.x*.52);
+  // her: a gown that belongs to the floor less the lower it goes, a bodice, a bare neck, her arm out along his
+  d=rseg(ro,rd,A+vec3(0.,.03,0.),A+vec3(0.,1.02,0.),tm,s,tt);r=mix(.5,.105,pow(s,.55));aA=smoothstep(r,r*.55,d)*smoothstep(-.05,.5,s)*(.8+.2*sin(s*9.+atan(rd.x,rd.z)*40.));
+  d=rseg(ro,rd,A+vec3(0.,1.02,0.),A+vec3(0.,1.4,0.),tm,s,tt);r=mix(.105,.14,s);aA=max(aA,smoothstep(r,r*.55,d));
+  d=rseg(ro,rd,A+vec3(0.,1.585,0.),A+vec3(0.,1.63,0.),tm,s,tt);aA=max(aA,smoothstep(.105,.06,d));
+  d=rseg(ro,rd,A+vec3(-ax.x*.07,1.68,-ax.y*.07),A+vec3(-ax.x*.09,1.7,-ax.y*.09),tm,s,tt);aA=max(aA,smoothstep(.075,.04,d));   // her hair, pinned up
+  d=rseg(ro,rd,A+vec3(0.,1.36,0.),hand,tm,s,tt);aA=max(aA,smoothstep(.045,.02,d));
+  // him: taller, dark, shoulders; one arm out to her hand, one round her back
+  d=rseg(ro,rd,B+vec3(0.,.03,0.),B+vec3(0.,1.,0.),tm,s,tt);r=mix(.12,.15,s);aB=smoothstep(r,r*.55,d)*smoothstep(-.05,.3,s);
+  d=rseg(ro,rd,B+vec3(0.,1.,0.),B+vec3(0.,1.5,0.),tm,s,tt);r=mix(.15,.215,s);aB=max(aB,smoothstep(r,r*.55,d));
+  d=rseg(ro,rd,B+vec3(0.,1.72,0.),B+vec3(0.,1.77,0.),tm,s,tt);aB=max(aB,smoothstep(.11,.06,d));
+  d=rseg(ro,rd,B+vec3(0.,1.47,0.),hand,tm,s,tt);aB=max(aB,smoothstep(.05,.022,d));
+  d=rseg(ro,rd,B+vec3(0.,1.42,0.),A+vec3(0.,1.22,0.),tm,s,tt);aB=max(aB,smoothstep(.06,.025,d));
+  d=rseg(ro,rd,vec3((qa.x+qb.x)*.5,.5,(qa.y+qb.y)*.5),vec3((qa.x+qb.x)*.5,1.5,(qa.y+qb.y)*.5),tm,s,tt);
+  float mg=step(1.01,GS);   // the mirror's couple: the glass dims round them and they are lit like candle on ivory; the floor's stay moon-pale
+  col*=1.-.62*mg*GR*exp(-d*d*.9);
+  col+=vec3(.3,.34,.5)*GR*.16*exp(-d*d*2.2)*(1.-mg);
+  col=mix(col,vec3(.1,.11,.17)*(.6+.4*MOON)*(1.-.55*mg)+col*.22*(1.-mg),aB*.85*GR);
+  col=mix(col,mix(vec3(.6,.66,.86)*(.6+.4*MOON)+col*.45,vec3(1.,.84,.62)*.95,mg),aA*.82*GR);
+  return col+mix(vec3(.6,.66,.85),vec3(1.,.8,.55),mg)*(aA*(1.-aA)*1.6+aB*(1.-aB)*(1.1+mg))*GR;}
 // on the chairs: people who were not there before, watching
 vec3 watchers(vec3 ro,vec3 rd,float tm,vec3 col){
   if(FILL<.01)return col;float s,tt;
@@ -184,7 +218,9 @@ vec3 watchers(vec3 ro,vec3 rd,float tm,vec3 col){
     col=mix(col,vec3(.42,.46,.56)*(.4+MOON*.6),a*.34*smoothstep(hh,hh+.08,FILL));}
   return col;}
 void main(){
-  vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
+  float pk=floor(h2(vec2(floor(T*60.),3.))*4.);vec2 pq=mod(floor(gl_FragCoord.xy)+vec2(pk,floor(pk*.5)),2.);   // four rays to every 2x2 block, each at its own place inside its pixel, dealt again every frame: the canvas blur and the eye fold them into one soft edge
+  vec2 fc=gl_FragCoord.xy+(vec2(pq.x*.5+pq.y*.25,pq.y*.5-pq.x*.25+.25)-.375);
+  vec2 uv=(fc-.5*R)/R.y;
   vec3 ww=normalize(TA-RO),uu=normalize(cross(vec3(0,1,0),ww)),vv=cross(ww,uu),ro=RO;
   vec3 rd=normalize(uv.x*uu+uv.y*vv+FOC*ww);
   vec2 hm;float t=march(ro,rd,140,hm);vec3 p=ro+rd*t,n=nor(p);
@@ -192,7 +228,7 @@ void main(){
   if(rf>.01){
     vec3 nr=n;if(hm.y==1.){vec2 c=floor(p.xz/.72*vec2(1.,1.));nr=normalize(n+vec3(h2(c+floor(p.xz*7.))-.5,0.,h2(c.yx+3.)-.5)*.012+vec3(n2(p.xz*30.)-.5,0.,n2(p.zx*30.)-.5)*.006*(1.+sc*20.));}
     vec3 r2=reflect(rd,nr),o2=p+n*.02;vec2 hr;float t2=march(o2,r2,80,hr);vec3 p2=o2+r2*t2;float d;
-    vec3 rc=shade(p2,nor(p2),r2,hr.y,t2,0.,d);rc+=halo(o2,r2,t2);rc=dancers(o2,r2,t2,rc);
+    vec3 rc=shade(p2,nor(p2),r2,hr.y,t2,0.,d);rc+=halo(o2,r2,t2);if(GS<1.01||hm.y!=1.)rc=dancers(o2,r2,t2,rc);   // the mirror's couple are only in the glass, never in the floor
     col=col*(1.-rf*.55)+rc*rt*rf;
   }
   col+=vec3(.05,.045,.04)*sc;
@@ -227,7 +263,9 @@ void main(){
     enter() {
       s = null;
       const M = H.mem, hr = new Date().getHours();
-      const g = H.shader(FRAG, { scale: .5 });
+      const SC = devicePixelRatio < 1.5 && !H.touch ? .6 : .5;   // one-to-one screens show every stair-step: give them more pixels
+      const g = H.shader(FRAG, { scale: SC });
+      const soft = g && soften(g);
       const gl = g?.gl, fpLoc = gl?.getUniformLocation(gl.getParameter(gl.CURRENT_PROGRAM), 'FP');
       // the later it is, the lower the candles and the brighter the moon
       const late = hr < 5 ? 1 : hr >= 21 ? .6 : hr < 8 ? .4 : 0;
@@ -321,8 +359,8 @@ void main(){
         cam();
         const swing = st.sw.map(v => Math.sin(v) * 2.4), Cc = [swing[0], 5.75 + (Math.cos(st.sw[0]) - 1 + Math.cos(st.sw[1]) - 1) * 1.2, CZ + swing[1]];
         for (let i = 0; i < 24; i++) { const f = st.foot[i]; fp[i * 3] = f ? f[0] : 0; fp[i * 3 + 1] = f ? f[1] : 0; fp[i * 3 + 2] = f ? st.t - f[2] : 99 }
-        const mz = st.op ? st.op.i * 4 + 2 : 0, mo = st.op?.k === 2 ? [W * .55, mz + .45 * (mz - RO[2]), st.t * 2.2] : null;   // in the mirror you touched, the two of you are already dancing (stood where that glass can see them)
-        if (g) { gl.uniform3fv(fpLoc, fp); g.draw({ RO, TA, C: Cc, PA: mo ? [mo[0] + Math.cos(mo[2]) * .4, mo[1] + Math.sin(mo[2]) * .4] : st.A, PB: mo ? [mo[0] - Math.cos(mo[2]) * .4, mo[1] - Math.sin(mo[2]) * .4] : st.B, FOC: foc(), GR: st.op?.k === 2 ? Math.max(st.gr, .9) : st.gr, FILL: st.fill, HOV: st.hov, HI: st.hi, FL: st.flT == null ? (st.op && st.hov === st.op.k && st.hi === st.op.i ? .25 + .05 * Math.sin(st.t * 3) : 0) : Math.min(1, st.flT), WIND: st.wind, MOON: 1 + late * .35, CAND: 1 - late * .3 }) }
+        const mz = st.op ? st.op.i * 4 + 2 : 0, mo = st.op?.k === 2 ? [W - 1.5, mz + 1.5 / W * (mz - RO[2]), st.t * 2.2] : null;   // in the mirror you touched, the two of you are already dancing (close to the glass, stood where it can see them)
+        if (g) { gl.uniform3fv(fpLoc, fp); soft({ RO, TA, C: Cc, PA: mo ? [mo[0] + Math.cos(mo[2]) * .55, mo[1] + Math.sin(mo[2]) * .55] : st.A, PB: mo ? [mo[0] - Math.cos(mo[2]) * .55, mo[1] - Math.sin(mo[2]) * .55] : st.B, GS: mo ? 1.45 : 1, FOC: foc(), GR: st.op?.k === 2 ? Math.max(st.gr, .9) : st.gr, FILL: st.fill, HOV: st.hov, HI: st.hi, FL: st.flT == null ? (st.op && st.hov === st.op.k && st.hi === st.op.i ? .25 + .05 * Math.sin(st.t * 3) : 0) : Math.min(1, st.flT), WIND: st.wind, MOON: 1 + late * .35, CAND: 1 - late * .3 }) }
         if (s) s.grace(st.gr + (st.op?.k === 1 ? 2 : 0));
       });
     },

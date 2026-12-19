@@ -215,17 +215,18 @@ void main(){
       const mach = (px, py) => { for (let i = 0; i < 16; i++) { if (i === 13) continue; const [x, y, f] = proj([-2.73 + (i % 8) * .78, i > 7 ? 1.46 : .5, 5.3]); if (Math.hypot(px - x, py - y) < .23 * f) return i } return -1 };
       const WASH = ['a wedding dress, inside out', 'a child\u2019s raincoat with a name on the tag', 'hospital sheets', 'one sock, over and over', 'a uniform with the name cut off', 'your socks. you would know them anywhere', 'nothing. it is just turning', 'a coat that is still wearing someone', 'the curtains from a house that was sold', 'a little water. a little hair.'];
       st.kk = [-9, 0, 0];
+      const thing = H.motif.thing('laundromat'), pin = thing && stage.appendChild(H.motif.sprite(thing));
       H.on(stage, 'pointerdown', e => {
         const px = e.clientX, py = e.clientY;
         if (e.target === card) return;
         const [dx, dy, df] = proj(DRYER); if (Math.hypot(px - dx, py - dy) < .3 * df) {
           if (H.arm('dryer')) { st.pick = 'dryer'; H.thud(140, .4, .3); return H.after(700, () => go(H.fresh(['attic', 'kitchen', 'letters']))) }   // reach in
           st.card = true; card.style.opacity = 1; card.style.pointerEvents = 'auto'; H.thud(140, .4, .3); H.blip(330, 2.5, .02); H.lose('found', 'clothes you remember, warm in a dryer', 'laundromat'); return }   // the door swings open: the warmth breathes out
-        const mi = mach(px, py); if (mi >= 0 && !st.pick) { H.disarm(); st.open = null; if (st.kk[0] !== mi) st.kk = [mi, 0, 0]; st.kk[2] += 16; H.blip(3136, .25, .02, 'triangle'); H.blip(2637, .4, .015, 'triangle', H.bus, .12); H.thud(70, .8, .25); return say(H.pick(WASH)) }
+        const mi = mach(px, py); if (mi >= 0 && !st.pick) { H.disarm(); st.open = null; if (st.kk[0] !== mi) st.kk = [mi, 0, 0]; st.kk[2] += 16; H.blip(3136, .25, .02, 'triangle'); H.blip(2637, .4, .015, 'triangle', H.bus, .12); H.thud(70, .8, .25); return say(mi === 10 ? ((H.mem.seen.laundromat || 0) > 1 ? 'the same clothes as last time. still warm. nobody has come for them.' : 'someone else\u2019s. dry, and still warm. nobody has come for them.') : H.pick(WASH)) }
         const t = what(px, py); if (st.pick) return; if (!t) { st.open = null; H.disarm(); return }
         if (!H.arm(t)) {   // first touch: it answers. the second goes through
           st.open = t; const me = st.openN = (st.openN || 0) + 1; H.after(9000, () => { if (st.openN === me) st.open = null });
-          if (t === 'board') { H.thud(2400, .12, .08); say(H.pick(['LOST: grey cat. answers to nothing.', 'ROOM FOR RENT. NO QUESTIONS.', 'has anyone seen my mother. she was here on tuesday.', 'FOUND: one glove. still warm.', 'piano lessons \u2014 ask for no one', 'if this is your sweater, it misses you'])) }
+          if (t === 'board') { H.thud(2400, .12, .08); say(thing && !st.told ? (st.told = 1, `FOUND: ${H.motif.OBJ[thing]}. pinned here until someone comes for it.`) : H.pick(['LOST: grey cat. answers to nothing.', 'ROOM FOR RENT. NO QUESTIONS.', 'has anyone seen my mother. she was here on tuesday.', 'FOUND: one glove. still warm.', 'piano lessons \u2014 ask for no one', 'if this is your sweater, it misses you'])) }
           else { H.blip(2093, 1.6, .025); H.blip(2637, 1.2, .012, 'sine', H.bus, .08); say(st.night > .5 ? 'the bell over the door. outside it is very dark, and warm.' : 'the bell over the door. outside the street is white with noon.') }
           return;
         }
@@ -246,6 +247,7 @@ void main(){
         const ease = (v, on, k = 1) => v + ((on ? k : 0) - v) * Math.min(1, dt * 5);
         st.hov = ease(st.hov, w === 'dryer' || st.card, w === 'dryer' ? 1.6 : 1); st.hb = ease(st.hb, w === 'board' || st.open === 'board', st.pick || st.open === 'board' ? 3 : 1); st.hd = ease(st.hd, w === 'door' || st.open === 'door', st.pick ? 4 : st.open === 'door' ? 2.5 : 1);
         st.kk[1] += st.kk[2] * dt; st.kk[2] *= Math.pow(.35, dt);
+        if (pin) { const [bx, by, bf] = proj([1.95, 2.6, 6.05]); pin.style.left = bx + 'px'; pin.style.top = by + 'px'; pin.style.width = pin.style.height = (.3 * bf) + 'px'; pin.style.filter = `brightness(${(.92 - .5 * st.night) * (.6 + .4 * st.fl)}) saturate(.85)` }
         if (st.card) { card.style.left = dx + 'px'; card.style.top = (dy - .3 * df) + 'px' }
         const [sx, sy, sf] = proj([-.7, 2.45, 6.06]); sign.style.left = sx + 'px'; sign.style.top = sy + 'px'; sign.style.fontSize = (.17 * sf) + 'px';
         g?.draw({ FOC: foc(), SYNC: st.sync, NIGHT: st.night, FL: st.fl, HOV: st.hov, HB: st.hb, HD: st.hd, KK: [st.kk[0], st.kk[1]] });

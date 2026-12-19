@@ -255,6 +255,8 @@ void main(){
       const script = () => {
         const n = M.calls = (M.calls || 0) + 1; H.save();
         if (n > 2 && Math.random() < .16) { st.mine = 1; return ['(the voice on the line is yours)', 'hello?', '\u2026hello? is someone there?', 'i can hear you breathing.'] }
+        const hl = n > 1 && Math.random() < .15 && H.motif.her(60);   // rarely it is not a person at all: it is her voicemail, and you have been here before
+        if (hl) { st.mine = 1; return ['(it is a recording.)', 'hi! you\u2019ve reached me. i can\u2019t get to the phone, things are so crazy right now. leave a message and i\u2019ll call you back. promise!', '(a tone. you have already left this one.)', `(\u201c${hl}\u201d)`] }
         st.mine = 0;
         const r = H.rng(H.hash('call' + n + (M.first || 0))), k = known(), mids = MID.slice().sort(() => r() - .5);
         const sc = [OPEN[(n - 1) % OPEN.length], H.pick(k, r), mids[0]];
@@ -271,14 +273,14 @@ void main(){
       };
       const hangup = () => {
         if (!st.off) return; const had = st.call || st.mine;
-        st.off = 0; st.call = null; st.dialed = ''; st.tone = null; s?.hangup(); window.speechSynthesis?.cancel(); st.au?.pause(); hang.style.color = 'rgba(255,220,180,0)'; hang.style.pointerEvents = 'none'; cap.style.opacity = 0;
+        st.off = 0; st.call = null; st.dialed = ''; st.tone = null; s?.hangup(); s?.hold(0); window.speechSynthesis?.cancel(); st.au?.pause(); hang.style.color = 'rgba(255,220,180,0)'; hang.style.pointerEvents = 'none'; cap.style.opacity = 0;
         // sometimes it rings again before you have taken your hand away
         if (had && Math.random() < .35) { st.ringT = 1.2; st.again = 1 }
       };
       const connect = (to, label) => { st.tone = 'connect'; s?.dialTone(0); s?.ringback(); say(label, 5); H.after(3800, () => go(to)) };
       const press = k => {
         if (!st.off || st.tone === 'connect') return;
-        st.key = k; st.kfl = 1; s?.dtmf(k); s?.dialTone(0);
+        st.key = k; st.kfl = 1; s?.dtmf(k); s?.dialTone(0); s?.hold(0);
         if (st.call) { st.call = null; window.speechSynthesis?.cancel(); st.au?.pause() }   // you interrupted them
         st.dialed += KEYS[k]; M.dialed = (M.dialed || 0) + 1; st.dialT = 0; say(st.dialed.split('').join(' '), 8);
         if (dial[st.dialed] != null && !Object.keys(dial).some(d => d !== st.dialed && d.startsWith(st.dialed))) st.dialT = 1.4;
@@ -286,7 +288,7 @@ void main(){
       const settle = () => {   // the number is finished: where does it ring?
         const d = st.dialed; if (!d) return;
         if (dial[d] != null) return connect(dial[d], `ringing ${H.NAMES[dial[d]] || 'home'}\u2026`);
-        if (d === '0') { line('operator. where would you like to go?'); st.dialed = ''; return }
+        if (d === '0') { line('operator. where would you like to go?'); st.dialed = ''; H.after(6500, () => { if (st.off && !st.dialed && !st.call && st.tone !== 'connect') { say('(please hold.)', 4); s?.hold(1) } }); return }
         if (d === '411') return connect('index', 'information\u2026');
         if (d.length < 3) return;
         st.tone = 'connect'; s?.sit(); say('the number you have dialed is not in service.', 5);
@@ -330,7 +332,7 @@ void main(){
         }
         const ringing = st.ring > 0 && (st.ring % 6) < 2;
         // the call
-        if (st.call) { const c = st.call; c.wait -= dt * fast; if (c.wait <= 0) { if (c.i < c.lines.length) { const l = c.lines[c.i++]; c.wait = typeof l === 'string' && l.startsWith('(') ? (say(l, 3), 2.5) : line(l) } else { st.call = null; st.mine = 0; s?.click(); H.after(900, () => st.off && !st.dialed && s?.dialTone(1)) } } }
+        if (st.call) { const c = st.call; c.wait -= dt * fast; if (c.wait <= 0) { if (c.i < c.lines.length) { const l = c.lines[c.i++]; c.wait = typeof l === 'string' && l.startsWith('(') ? (say(l, 3), 2.5) : line(l) } else { st.call = null; st.mine = 0; s?.click(); H.after(900, () => { if (!st.off || st.dialed) return; if (Math.random() < .2) { say('(they did not hang up. they put you on hold.)', 5); s?.hold(1) } else s?.dialTone(1) }) } } }
         if (st.dialed && st.tone !== 'connect') { st.dialT += dt; if (st.dialT > 2.6) { settle(); if (st.tone !== 'connect') st.dialT = -99 } }
         st.cl = H.clamp(st.cl + (st.off ? dt * .9 : -dt * 1.2), 0, 1); cam();
         // a car, now and then, from far off: the wash of its lights, the hiss of it going by
@@ -392,6 +394,7 @@ void main(){
         sit() { [[913.8, 0], [1370.6, .28], [1776.7, .56]].forEach(([f, w]) => H.blip(f, .3, .03, 'sine', bus, w)) },
         coin() { [0, .09, .2].forEach((w, i) => H.blip(3200 + i * 450, .4, .02, 'triangle', bus, w)) },
         crackle() { H.thud(3000, .03, .02) },
+        hold(on) { if (on && !this.hm) this.hm = H.motif.waltz(H.filter('bandpass', 1500, 1.4, bus), { vol: 1.1, bar: 0, wrong: .3 }); if (!on && this.hm) { this.hm.stop(); this.hm = null } },   // hold music: a waltz you know, down a telephone
         car(c, ro) {
           if (!c) { tyre.gain.setTargetAtTime(0, ac.currentTime, .3); eng.gain.setTargetAtTime(0, ac.currentTime, .3); return }
           const dx = c.x - ro[0], dz = c.z - ro[2], d = Math.hypot(dx, dz, 1), vr = -c.d * c.v * dz / d, dop = 340 / (340 - vr);

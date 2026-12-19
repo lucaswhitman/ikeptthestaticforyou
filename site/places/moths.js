@@ -9,7 +9,7 @@
       s = null;
       const cv = H.canvas2d(), x = cv.x, hid = document.createElement('canvas'), hx = hid.getContext('2d');
       const moths = [...Array(110)].map(() => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, vx: 0, vy: 0, ph: Math.random() * 6, dead: false, burn: 0 }));
-      let still = 0, lx = P.x, ly = P.y, burned = 0;
+      let still = 0, lx = P.x, ly = P.y, burned = 0; const dust = [];
       let spots = [], warm = null, taken = null, tk = 0;   // where each line of writing sits, in css px, kept on screen even when it is narrow
       const drawHidden = () => {
         hid.width = cv.w; hid.height = cv.h; const d = cv.dpr;
@@ -41,6 +41,7 @@
         const fade = x.createRadialGradient(P.x * d, P.y * d, r * .3, P.x * d, P.y * d, r * 1.1);
         fade.addColorStop(0, 'rgba(3,2,1,0)'); fade.addColorStop(1, 'rgba(3,2,1,1)'); x.fillStyle = fade; x.fillRect(0, 0, W, Hh);
         x.restore();
+        { const sg = x.createRadialGradient(P.x * d, P.y * d, 0, P.x * d, P.y * d, 520 * d); sg.addColorStop(0, 'rgba(70,40,16,.16)'); sg.addColorStop(.3, 'rgba(46,26,12,.09)'); sg.addColorStop(.65, 'rgba(20,12,8,.04)'); sg.addColorStop(1, 'rgba(8,6,6,0)'); x.save(); x.globalCompositeOperation = 'lighter'; x.fillStyle = sg; x.fillRect(0, 0, W, Hh); x.restore() }   // the dark is not flat: the light gets a little further than it seems to
         if (caught && !held() && !taken) { moths.forEach(q => { if (q.land === caught) q.land = null }); caught = null }
         if (caught && caught !== taken) {   // a caught phrase stays lit, out in the dark, wherever the lantern goes
           caught.ck = Math.min(1, caught.ck + dt * 1.5); const c = caught.ck * (.75 + .25 * Math.sin(now * 3));
@@ -54,7 +55,8 @@
           x.save(); x.font = `italic ${17 * d}px Georgia`; x.textAlign = 'center'; x.shadowColor = 'rgba(255,170,70,.9)'; x.shadowBlur = (8 + tk * 24) * d;
           x.fillStyle = `rgba(255,${200 + tk * 40},${140 + tk * 80},${.35 + tk * .6})`; x.fillText(o.t, o.cx * d, (o.cy + 5) * d); x.restore();
         }
-        x.fillStyle = 'rgba(255,230,180,.9)'; x.beginPath(); x.arc(P.x * d, P.y * d, 2.5 * d, 0, 7); x.fill();
+        { const fk = 1 + .12 * Math.sin(now * 13) + .08 * Math.sin(now * 31), cg = x.createRadialGradient(P.x * d, P.y * d, 0, P.x * d, P.y * d, 22 * d * fk); cg.addColorStop(0, 'rgba(255,240,205,.95)'); cg.addColorStop(.1, 'rgba(255,214,140,.6)'); cg.addColorStop(.35, 'rgba(255,170,80,.16)'); cg.addColorStop(1, 'rgba(255,140,50,0)'); x.fillStyle = cg; x.beginPath(); x.arc(P.x * d, P.y * d, 22 * d * fk, 0, 7); x.fill() }
+        for (let k = dust.length; k--;) { const q = dust[k]; q.t += dt; if (q.t > 2.6) { dust.splice(k, 1); continue } q.y += 9 * dt; q.x += Math.sin(now * 2 + q.p) * 5 * dt; x.fillStyle = `rgba(255,222,160,${(1 - q.t / 2.6) * .55 * (.5 + .5 * Math.sin(now * 9 + q.p))})`; x.fillRect(q.x * d, q.y * d, d, d) }   // the dust off their wings, falling through the light
         for (const m of moths) {
           if (m.dead) { if (m.y < innerHeight + 10) { m.y += 60 * dt; m.x += Math.sin(now * 3 + m.ph) * 20 * dt; x.fillStyle = 'rgba(80,60,40,.6)'; x.fillRect(m.x * d, m.y * d, 2 * d, 2 * d) } continue }
           if (m.land) {   // settled on the words: wings slow, folding and opening
@@ -70,8 +72,11 @@
           m.x += m.vx * dt; m.y += m.vy * dt;
           if (still > 6 && dist < 10 && Math.random() < dt * .5) { m.dead = true; burned++; H.blip(3000 + Math.random() * 2000, .08, .03, 'square'); continue }
           const lit = Math.max(.08, 1 - dist / 220), flap = Math.abs(Math.sin(now * 28 + m.ph)) * 4 * d;
-          x.fillStyle = `rgba(230,215,180,${lit})`;
-          x.beginPath(); x.ellipse(m.x * d - flap * .6, m.y * d, flap + d, 1.6 * d, .4, 0, 7); x.ellipse(m.x * d + flap * .6, m.y * d, flap + d, 1.6 * d, -.4, 0, 7); x.fill();
+          if (lit > .55 && dust.length < 70 && Math.random() < dt * .35) dust.push({ x: m.x, y: m.y, t: 0, p: m.ph });
+          x.fillStyle = `rgba(${236 + lit * 19 | 0},${212 + lit * 12 | 0},${172 - lit * 20 | 0},${lit * .82})`;
+          x.beginPath(); x.ellipse(m.x * d - flap * .6, m.y * d, flap + d, 1.7 * d, .4, 0, 7); x.ellipse(m.x * d + flap * .6, m.y * d, flap + d, 1.7 * d, -.4, 0, 7); x.fill();
+          x.fillStyle = `rgba(200,176,140,${lit * .6})`; x.beginPath(); x.ellipse(m.x * d - flap * .4, m.y * d + 1.6 * d, flap * .6 + d * .6, 1.2 * d, .9, 0, 7); x.ellipse(m.x * d + flap * .4, m.y * d + 1.6 * d, flap * .6 + d * .6, 1.2 * d, -.9, 0, 7); x.fill();   // hindwings, and a body between
+          x.fillStyle = `rgba(96,78,58,${Math.min(1, lit * 1.4)})`; x.beginPath(); x.ellipse(m.x * d, m.y * d + .6 * d, .7 * d, 2.2 * d, 0, 0, 7); x.fill();
         }
         if (s) { const near = moths.filter(m => !m.dead && Math.hypot(P.x - m.x, P.y - m.y) < 80).length; s.flutter.gain.setTargetAtTime(near * .002, H.ac.currentTime, .2) }
       });
@@ -79,7 +84,17 @@
     },
     sound(ac, bus) {
       const flutter = H.gain(0, bus), bp = H.filter('bandpass', 180, 2, flutter); H.noise(bp);
-      H.osc('sine', 146.8, H.gain(.012, bus)); H.osc('sine', 220.4, H.gain(.008, bus));
+      H.osc('sine', 146.8, H.gain(.012, bus)); H.osc('sine', 220.4, H.gain(.008, bus)); H.osc('sine', 147.3, H.gain(.006, bus));
+      H.osc('sawtooth', 120, H.filter('bandpass', 480, 9, H.gain(.008, bus)));   // the bulb
+      // night air moving in leaves
+      const wg = H.gain(.03, bus), wf = H.filter('bandpass', 900, .7, wg); H.noise(wf); H.lfo(.045, 350, wf.frequency); H.lfo(.071, .018, wg.gain);
+      // crickets, far enough off to be one animal; they come and go
+      H.every(700, () => { if (Math.random() < .45 + .45 * Math.sin(performance.now() / 9000)) for (let i = 0; i < 3; i++) H.blip(4300, .035, .004, 'sine', H.bus, i * .055) });
+      // one of them finds the glass
+      H.sometimes(5000, 16000, () => { for (let i = 0, n = 2 + Math.random() * 4; i < n; i++) H.thud(1300 + Math.random() * 600, .03, .05, H.bus, i * .07 + Math.random() * .03) });
+      // a train a long way off, going somewhere with its windows lit
+      const far = H.filter('lowpass', 800, .7, bus);
+      H.sometimes(22000, 70000, () => { [311.1, 370, 466.2].forEach(f => H.tone(f, .006, 1.2, 5, 'sawtooth', far)); H.hush(140, 1, .2, 5, 9, far) });
       s = { flutter };
     }
   });

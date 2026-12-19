@@ -56,23 +56,28 @@ void main(){
     col=mix(col,mc*(1.-DK*.5),mud);
     col=mix(col,rf*.9,smoothstep(.006,0.,dy)*.5);
   }
-  // the reedbed: three ranks of stalks and plumes, the far ones paler, all of it breathing in the wind
-  if(uv.y<.22){vec3 sh=sky(vec2(q.x,HZ+.06));
-  for(int l=0;l<3;l++){float fl=float(l);
-    float base=.135-fl*.03+.02*fbm(vec2(q.x*2.5+fl*7.,fl));
-    float hgt=uv.y-base;
-    float sw=(sin(T*.8+q.x*3.+fl)*.006+sin(T*2.1+q.x*9.)*.002)*max(hgt,0.)/.05;
-    float x=(q.x+sw)*(260.+fl*170.)+fl*31.;float id=floor(x),r=h2(vec2(id,7.+fl)),r2=h2(vec2(id,3.+fl));
-    x+=(r2-.5)*.6*max(hgt,0.)/.04;id=floor(x);r=h2(vec2(id,7.+fl));
-    float tip=base+.008+(.025+fl*.02)*pow(r,.7)*(.6+.8*n2(vec2(q.x*6.,fl)));
-    float fx=abs(fract(x)-.5);
-    float stalk=smoothstep(.22,.08,fx)*step(uv.y,tip);
-    float pl=smoothstep(.016+fl*.006,0.,abs(uv.y-tip+.008))*smoothstep(.5,.0,fx)*step(.35,r2);
-    float body=smoothstep(base+.004,base-.03,uv.y+(n2(vec2(q.x*90.,fl*3.))-.5)*.014);
-    float msk=clamp(max(max(stalk,body),pl*.85),0.,1.);
-    vec3 rc=mix(mix(vec3(.26,.16,.2),vec3(.06,.035,.05),fl*.5),mix(vec3(.06,.07,.11),vec3(.012,.015,.025),fl*.5),NI)*(1.-DK*.45);
-    rc+=sh*pl*(.3-fl*.08)*(1.-DK*.5);
-    rc*=.85+.3*n2(vec2(x*.5,uv.y*6.+fl*5.));
+  // the reedbed: four ranks, the far ones paler. it grows in clumps with water between; every stalk has its own height and its own lean,
+  // some carry a plume that droops downwind, and the wind goes through all of it in slow waves
+  if(uv.y<.25){vec3 sh=sky(vec2(q.x,HZ+.06));
+  for(int l=0;l<4;l++){float fl=float(l);
+    float base=.152-fl*.03+.014*(n2(vec2(q.x*2.5+fl*7.,fl))*.7+n2(vec2(q.x*9.,fl+5.))*.3),hm=.04+fl*.04;
+    float clump=smoothstep(.3,.68,n2(vec2(q.x*(3.2-fl*.5)+fl*5.3,fl+2.))*.65+n2(vec2(q.x*11.+fl*2.,fl))*.35);
+    float gust=sin(T*.7+q.x*2.2-fl*.6)*.5+sin(T*1.9+q.x*7.+fl*2.)*.2+(n2(vec2(q.x*1.4-T*.3,fl))-.5)*1.6;
+    float lean=gust*.011+(n2(vec2(q.x*4.5+fl*9.,3.))-.5)*.034*(l==3?-1.:1.);   // the nearest rank leans across the others
+    float hr=max(uv.y-base,0.)/hm,xs=q.x-lean*hr*hr*(1.+fl*.5);
+    float x=xs*(170.-fl*36.)+fl*31.,id=floor(x),r=h2(vec2(id,7.+fl)),r2=h2(vec2(id,3.+fl)),fx=fract(x)-.5;
+    float tip=base+hm*(.14+.86*clump)*(.35+.65*pow(r,.6));
+    if(r2<.34*(1.-clump)+.04+(l==3?.3:0.))tip=base-1.;                      // gaps: where the water gets in
+    float up=clamp((uv.y-base)/max(tip-base,.001),0.,1.),wd=.15*(1.-.5*up);
+    float stalk=smoothstep(wd,wd*.3,abs(fx))*step(uv.y,tip);
+    float pl=hm*(.2+.2*r2),ty=(tip-uv.y)/pl,sd=lean<0.?-1.:1.;
+    float wp=.06+.3*sin(3.1416*clamp(ty*.85+.12,0.,1.));
+    float plume=smoothstep(wp,wp*.35,abs(fx+sd*.26*ty*(1.6-ty)))*step(-.14,ty)*step(ty,1.)*step(.38,r)*step(base,tip);
+    float body=smoothstep(base+.005,base-.022,uv.y+(n2(vec2(q.x*70.,fl*3.))-.5)*.012)*(.55+.45*clump)+smoothstep(base-.02,base-.05,uv.y);
+    float msk=clamp(max(max(stalk,body),plume*.9),0.,1.);
+    vec3 rc=mix(mix(vec3(.3,.19,.24),vec3(.05,.03,.045),fl*.33),mix(vec3(.07,.08,.125),vec3(.01,.012,.022),fl*.33),NI)*(1.-DK*.45);
+    rc+=sh*plume*(.3-fl*.085)*(1.-DK*.5);
+    rc*=.82+.36*n2(vec2(id*.37,uv.y*30.+fl*5.));
     col=mix(col,rc,msk);
   }}
   col+=vec3(1.,.8,.6)*FL*.25*(1.-NI);
@@ -215,7 +220,13 @@ void main(){
             let by = Y[i]; if (pass === 2) { by = 2 * hzy - by; if (by > rTop || by < hzy) continue }
             const pn = PN[i], sz = (.75 + z * 1.15) * (1 + pn * .7) * d * (S * .5 + .55), f = Math.abs(Math.sin(flap + PH[i]));
             const w = sz * (1.1 + f * 1.4), h = sz * (.5 + (1 - f) * .45 + pn * .3);
-            x.rect(X[i] * d - w / 2, by * d - h / 2, w, h);
+            if (sz < 1.5 * d) { x.rect(X[i] * d - w / 2, by * d - h / 2, w, h); continue }   // far off, a bird is a mark
+            // near, it is two wings and a body: the tips go up past the back and down under the belly, and it banks into its turn
+            const bx = X[i] * d, yy = by * d, up = Math.sin(flap + PH[i]) * (pass === 2 ? -1 : 1), hw = sz * (1.9 - Math.abs(up) * .55), k = up * sz * 1.25, b = sz * .42;
+            const bank = H.clamp(VY[i] / (Math.abs(VX[i]) + 20), -.6, .6) * hw * (VX[i] < 0 ? -1 : 1) * (pass === 2 ? -1 : 1), hd = VX[i] < 0 ? -1 : 1;
+            x.moveTo(bx - hw, yy - k - bank); x.lineTo(bx - hw * .45, yy - k * .62 - b - bank * .4); x.lineTo(bx, yy - b); x.lineTo(bx + hw * .45, yy - k * .62 - b + bank * .4); x.lineTo(bx + hw, yy - k + bank);
+            x.lineTo(bx + hw * .4, yy - k * .3 + b * .5); x.lineTo(bx, yy + b); x.lineTo(bx - hw * .4, yy - k * .3 + b * .5); x.closePath();   // straight edges: at this size a curve is only cost
+            x.rect(bx - sz * (hd > 0 ? .55 : 1.05), yy - b * .8, sz * 1.6, b * 1.6);   // head and tail, along the way it is going
           }
           x.fillStyle = pass === 1 ? `rgba(${lum},.78)` : pass === 0 ? `rgba(${far},.55)` : `rgba(${lum},.14)`; x.fill();
         }

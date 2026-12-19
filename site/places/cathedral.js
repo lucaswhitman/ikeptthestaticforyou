@@ -2,6 +2,25 @@
 // It carries you slowly toward the altar. Look up long enough, or down, and other things happen.
 {
   let s = null;
+  // the scene goes to a texture first; one small pass then lays it on the canvas with every pixel sharing a little with its neighbours,
+  // which folds the four jittered rays of each 2x2 block into one soft edge. (the same few lines live in each raymarched room: core.js is not this room's to change)
+  const soften = g => {
+    const gl = g.gl, pr = gl.getParameter(gl.CURRENT_PROGRAM), tex = gl.createTexture(), fb = gl.createFramebuffer(), bp = gl.createProgram(); let w = 0, h = 0;
+    const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); gl.attachShader(bp, o) };
+    sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}');
+    sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform sampler2D S;uniform vec2 px;void main(){vec2 u=gl_FragCoord.xy*px,o=px*.45;gl_FragColor=(texture2D(S,u+o)+texture2D(S,u-o)+texture2D(S,u+vec2(o.x,-o.y))+texture2D(S,u+vec2(-o.x,o.y)))*.25;}');
+    gl.bindAttribLocation(bp, 0, 'p'); gl.linkProgram(bp); const pxL = gl.getUniformLocation(bp, 'px'), sL = gl.getUniformLocation(bp, 'S');
+    return u => {
+      gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, tex);   // a unit of its own, so a room's own textures stay where they were put
+      if (w !== g.c.width || h !== g.c.height) {
+        w = g.c.width; h = g.c.height; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        for (const k of ['MIN_FILTER', 'MAG_FILTER']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl.LINEAR); for (const k of ['WRAP_S', 'WRAP_T']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl.CLAMP_TO_EDGE);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      }
+      gl.activeTexture(gl.TEXTURE0); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); g.draw(u); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.useProgram(bp); gl.uniform1i(sL, 7); gl.uniform2f(pxL, 1 / w, 1 / h); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.useProgram(pr);
+    };
+  };
   const FRAG = `
 uniform float Z,YAW,PITCH,GLOW,PK,FL;
 #define VS 8.5
@@ -70,7 +89,9 @@ vec3 rose(vec2 q){float r=length(q),a=atan(q.y,q.x);if(r>3.3)return vec3(-1.);
   if(rn<.08)g=vec3(1.,.85,.4)*1.5;
   return g*(1.-min(lead,1.)*.9);}
 void main(){
-  vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
+  float pk=floor(h2(vec2(floor(T*60.),3.))*4.);vec2 pq=mod(floor(gl_FragCoord.xy)+vec2(pk,floor(pk*.5)),2.);   // four rays to every 2x2 block, each at its own place inside its pixel, dealt again every frame: the canvas blur and the eye fold them into one soft edge
+  vec2 fc=gl_FragCoord.xy+(vec2(pq.x*.5+pq.y*.25,pq.y*.5-pq.x*.25+.25)-.375);
+  vec2 uv=(fc-.5*R)/R.y;
   vec3 ro=vec3(sin(Z*.1)*.3,1.7,Z),rd=normalize(vec3(uv,1.15));
   rd.yz*=rot(PITCH);rd.xz*=rot(YAW);
   float t=0.;vec2 hm;
@@ -116,7 +137,9 @@ void main(){
     enter() {
       s = null;
       const st = { z: 0, yaw: 0, pitch: 0, up: 0, down: 0, gone: false };
-      const g = H.shader(FRAG, { scale: .55 });
+      const SC = devicePixelRatio < 1.5 && !H.touch ? .66 : .55;   // one-to-one screens show every stair-step: give them more pixels
+      const g = H.shader(FRAG, { scale: SC });
+      const soft = g && soften(g);
       const go = p => { if (!st.gone) { st.gone = true; H.go(p) } };
       // every pane leads somewhere its color remembers; the rose leads to the eye
       const GLASS = [[[.1, .2, .9], ['sea', 'pool', 'snow']], [[.85, .08, .12], ['fever', 'sigil']], [[1, .72, .15], ['garden', 'orrery']], [[.1, .6, .3], ['garden', 'moths']], [[.6, .15, .7], ['aurora', 'orbit']]];
@@ -159,7 +182,7 @@ void main(){
         if (g && !H.touch && !fl && (hvT -= dt) <= 0) { hvT = .15; const on = !!pickAt([P.nx, 1 - P.ny]); if (on && !hv && s) H.blip(1175, 1.6, .012); hv = on; stage.style.cursor = on ? 'pointer' : '' }
         hva = H.clamp(hva + (hv && !fl ? dt * 2 : -dt * 2), 0, 1);
         if (held && (held = Math.max(0, held - dt / 9)) < .3) flood.style.opacity = held / .3;
-        g?.draw({ ...U, PK: 0, FL: fl || Math.max(hva * .18, held * .7) });
+        soft?.({ ...U, PK: 0, FL: fl || Math.max(hva * .18, held * .7) });
         if (s) s.out.gain.setTargetAtTime(.5 + glow * .5, H.ac.currentTime, 1);
       });
     },

@@ -7,7 +7,7 @@
   const MSG = 'hi sweetheart. it\u2019s just me. i was thinking about you. call me back when you can, okay? i love you.';
   const RO = [.3, 1.5, -.45], TA = [.02, 1.22, 4];
   const FRAG = `
-uniform float DUSK,RING,OPEN,HH,MM;uniform vec2 LAMP;uniform float FOC;
+uniform float DUSK,RING,OPEN,HH,MM,WH,WM;uniform vec2 LAMP;uniform float FOC;
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
 float bx(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
@@ -22,6 +22,7 @@ vec2 furn(vec3 p){
   r=U(r,vec2(bx(p-vec3(1.48,1.25,3.22),vec3(.012,.2,.018))-.008,7.));
   r=U(r,vec2(cylS(p,vec2(-1.8,3.62),1.03,.17,.09),8.));
   r=U(r,vec2(cylS(p,vec2(.45,3.48),.995,.045,.055),9.));
+  r=U(r,vec2(cylS(p,vec2(.68,3.51),.995,.045,.055),9.));   // a second cup, set out, clean
   r=U(r,vec2(bx(p-vec3(-2.65,1.3,3.97),vec3(.08,.14,.04))-.012,10.));
   r=U(r,vec2(bx(p-vec3(-2.65+RING*.006*sin(T*90.),1.33,3.9),vec3(.032,.12,.028))-.016,10.));
   r=U(r,vec2(bx(p-vec3(-.2,.74,1.5),vec3(.55,.022,.4))-.006,12.));
@@ -186,7 +187,7 @@ void main(){
         st.open = H.clamp(st.open + (st.fridge ? dt * 1.5 : ((held() === 'fridge' ? .6 : 0) - st.open) * Math.min(1, dt * 3)), 0, 1);   // ajar while you decide
         if (st.ring1 > 0) st.ring1 -= dt;
         const [lx, ly] = proj([-.2, 1.98, 1.5]);
-        g?.draw({ DUSK: dusk, RING: st.ringing > 0 && (st.ringing % 3) > 1.2 || st.ring1 > 0 ? 1 : 0, OPEN: st.open, HH: (st.min / 60) % 12, MM: st.min % 60, LAMP: [(lx - innerWidth / 2) / innerHeight, -(ly - innerHeight / 2) / innerHeight], FOC: foc() });
+        g?.draw({ DUSK: dusk, RING: st.ringing > 0 && (st.ringing % 3) > 1.2 || st.ring1 > 0 ? 1 : 0, OPEN: st.open, HH: (st.min / 60) % 12, MM: st.min % 60, WH: H.motif.clock.h12, WM: H.motif.clock.m, LAMP: [(lx - innerWidth / 2) / innerHeight, -(ly - innerHeight / 2) / innerHeight], FOC: foc() });
         // steam from the pot and the cup
         const pot = proj([-1.8, 1.13, 3.62]), cup = proj([.45, 1.06, 3.48]);
         if (Math.random() < .6) steam.push({ x: pot[0] + (Math.random() - .5) * 18, y: pot[1], a: .16, r: 5, v: 26 });

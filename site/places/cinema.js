@@ -1,6 +1,6 @@
-// The cinema: an empty picture palace, the house lights down, a film already running. The film is you:
-// every place you have walked through, in the order you walked, each with its title card. Hold to run it faster.
-// Touch the screen during a shot to walk into it. Sometimes it shows a place you have not been yet.
+// The cinema: an empty picture palace, the house lights down, a film already running. Tonight's programme is three old prints,
+// real ones, long out of copyright: A Trip to the Moon (1902), The Dancing Pig (1907), The Red Spectre (1907). Hold to run them faster.
+// Touch the screen and the frame holds; touch it again to step into the film. Each film only leads to its own kind of place.
 // Sometimes, when the screen goes white between reels, there is someone sitting a few rows ahead. They are a row closer each time.
 {
   let s = null;
@@ -160,31 +160,21 @@ void main(){
     enter() {
       s = null;
       const M = H.mem, pool = Object.keys(H.NAMES).filter(n => n !== 'cinema' && n !== 'nowhere');
-      // the reels: the order you walked in, the cinema taken out, repeats folded
-      let walk = (M.trail || []).filter(([n]) => n in H.NAMES && n !== 'cinema').filter((e, i, a) => !i || a[i - 1][0] !== e[0]).slice(-24).map(([n, t]) => ({ n, t, seen: true }));
-      if (!walk.length) walk = Object.keys(M.seen).filter(n => n in H.NAMES && n !== 'cinema').map(n => ({ n, t: 0, seen: true }));
-      if (!walk.length) walk = [{ n: '', t: Date.now(), seen: true }];
-      const unseen = pool.filter(n => !M.seen[n]);
-      const shots = []; walk.forEach((w, i) => { shots.push(w); if (unseen.length && i % 5 === 3) shots.push({ n: H.pick(unseen), t: 0, seen: false }) });   // a few frames of somewhere you have not been
-      shots.forEach(sh => { sh.kind = kindOf(sh.n); sh.wr = Math.random() < .22; sh.col = hex(H.places[sh.n]?.color); const mx = Math.max(...sh.col); sh.col = mx < .15 ? [.85, .85, .9] : sh.col.map(v => v / mx) });   // a black place still shows up on film
-      // the timeline: (white, leader, four shots) per reel; the first reel opens with a card, the last closes with one that refuses to end
-      const segs = []; let reel = 0;
-      for (let i = 0; i < shots.length; i += 4) {
-        reel++; segs.push({ k: 'white', d: 1.3, reel }, { k: 'lead', d: 4.2 });
-        if (i === 0) segs.push({ k: 'card', d: 4.5, title: 'A PICTURE OF', sub: 'everywhere you have been', small: 'in the order you walked' });
-        shots.slice(i, i + 4).forEach((sh, j, a) => segs.push({ k: 'shot', d: SHOT, sh, last: j === a.length - 1 }));
-      }
+      // the programme: old prints, all of them real and long out of copyright, in whatever order the projectionist found the cans tonight
+      //   A Trip to the Moon (M\u00e9li\u00e8s, 1902) \u00b7 The Dancing Pig (Path\u00e9, 1907) \u00b7 The Red Spectre (de Chom\u00f3n, 1907)
+      const FILMS = [{ src: 'film/moon.mp4', to: ['orbit', 'aurora', 'lighthouse', 'nowhere/the-moon'], any: true }, { src: 'film/pig.mp4', to: ['ballroom', 'dollhouse', 'foodcourt', 'human'] }, { src: 'film/spectre.mp4', to: ['sigil', 'fever', 'under', 'well'] }]
+        .map(f => [Math.random(), f]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+      const shots = [], segs = [];
+      FILMS.forEach((film, i) => segs.push({ k: 'white', d: 1.3, reel: i + 1 }, { k: 'lead', d: 4.2 }, { k: 'reel', d: 240, film }));
       segs.push({ k: 'card', d: 4, title: 'NOT THE END', sub: '', small: '' }, { k: 'black', d: 1.6 });
-      // some nights the projectionist forgot you were coming, and the old reel is still running (Méliès, 1902; public domain)
-      const hr = new Date().getHours(), real = Math.random() < (hr >= 22 || hr < 5 ? .5 : .33);
-      let vid = null;
-      if (real) {
-        vid = document.createElement('video'); vid.src = 'film/moon.mp4'; vid.muted = true; vid.playsInline = true; vid.loop = true; vid.preload = 'auto';
-        vid.addEventListener('loadedmetadata', () => { vid.currentTime = Math.random() < .3 ? 0 : Math.random() * vid.duration * .85 }, { once: true });
-        vid.addEventListener('error', () => { if (st.seg?.k === 'reel') st.t = 1e9 });   // no print tonight: the projector moves on to you
-        vid.play().catch(() => {}); H.track(() => { vid.pause(); vid.removeAttribute('src'); vid.load() });
-        segs.unshift({ k: 'reel', d: 240 + Math.random() * 180 }, { k: 'white', d: 1.3, reel: 1 });
-      }
+      // some showings, between reels, one intertitle: a line you sent to someone who was too busy
+      const hl = Math.random() < .6 && H.motif.her(34);
+      if (hl) { const at = segs.findIndex((sg, i) => i > 0 && sg.k === 'white'); segs.splice(at > 0 ? at : segs.length - 2, 0, { k: 'card', d: 5, title: 'to her', sub: '\u201c' + hl + '\u201d', small: 'delivered' }) }
+      const vid = document.createElement('video'); vid.muted = true; vid.playsInline = true; vid.loop = true; vid.preload = 'auto';
+      vid.addEventListener('error', () => { if (st.seg?.k === 'reel') st.t = 1e9 });   // no print in that can: the projector moves on
+      vid.addEventListener('loadedmetadata', () => { const sg = st.seg; if (sg?.k !== 'reel') return; const t0 = sg.film.any && Math.random() < .7 ? Math.random() * vid.duration * .8 : 0; vid.currentTime = t0; sg.d = Math.min(240, vid.duration - t0 - .5) });   // a short runs whole; the long one, you walk in on
+      const thread = film => { if (vid.getAttribute('src') !== film.src) { vid.src = film.src; vid.load() } vid.play().catch(() => {}) };
+      H.track(() => { vid.pause(); vid.removeAttribute('src'); vid.load() });
       // the title cards are set in a small press, by hand
       const tc = document.createElement('canvas'); tc.width = tc.height = 1024; const X = tc.getContext('2d');
       const g = H.shader(FRAG, { scale: .6 });
@@ -204,7 +194,7 @@ void main(){
         const T = (alt || title).toUpperCase(); let fs = 88; X.font = `500 ${fs}px Didot, "Bodoni 72", Georgia, serif`; while (X.measureText(T).width + T.length * 14 > 760 && fs > 40) { fs -= 4; X.font = `500 ${fs}px Didot, "Bodoni 72", Georgia, serif` }
         spaced(T, 512, sub ? 330 : 374, 14, !alt && Math.random() < .3 ? (Math.random() * T.length | 0) : -1);
         X.fillRect(392, sub ? 395 : 440, 240, 1.5);
-        if (sub) { X.font = 'italic 40px Georgia, serif'; X.fillText(sub, 512, 452) }
+        if (sub) { X.font = 'italic 40px Georgia, serif'; X.fillText(sub, 512, 452, 790) }
         if (small) { X.font = '22px Georgia, serif'; spaced(small.toUpperCase(), 512, 600, 6, -1) }
         upload();
       };
@@ -233,7 +223,7 @@ void main(){
         if (sg.k === 'card') { drawCard(sg.title, sg.sub, sg.small); s?.piano(0) }
         if (sg.k === 'shot') { const sh = sg.sh; drawCard(H.NAMES[sh.n] || sh.n, sh.seen ? (sh.t ? H.ago(sh.t) : 'once') : 'not yet', 'reel ' + Math.ceil((shots.indexOf(sh) + 1) / 4)); s?.piano(H.hash(sh.n) % 5); s?.score(sh) }
         if (sg.k === 'lead') st.lastLead = -1;
-        if (sg.k === 'reel') vid?.play().catch(() => {}); else vid?.pause();
+        if (sg.k === 'reel') thread(sg.film); else vid.pause();
       };
       next();
       H.track(() => { stage.style.cursor = '' });
@@ -242,12 +232,12 @@ void main(){
         if (t !== 'exit' && !(t === 'screen' && (st.seg.k === 'reel' || st.seg.k === 'shot'))) { if (st.hold > 0 || st.ajar > 0) { H.disarm(); st.hold = st.ajar = 0 } return }
         if (!H.arm(t)) {   // the first touch only stops things: the frame holds and the projector slows; or the exit door opens a crack onto the lobby
           if (t === 'exit') { st.ajar = 9; s?.door(); H.whisper('the lobby lights are on', 2500) }
-          else { st.hold = 9; s?.whirr(); H.whisper(st.seg.k === 'reel' ? 'the moon' : H.NAMES[st.seg.sh.n] || '', 2500) }
+          else { st.hold = 9; s?.whirr() }
           return;
         }
         st.hold = 0;
         if (t === 'exit') { st.exh = 2; s?.door(); return go(H.fresh(['foodcourt', 'platform', 'drive', 'waiting', 'hotel', 'payphone']), 1000) }
-        if (t === 'screen' && st.seg.k === 'reel') { st.fl = .01; s?.flare(); H.whisper('the moon', 2500); return go(H.fresh(['orbit', 'aurora', 'lighthouse', 'nowhere/the-moon']), 1100) }   // step into the film: it only goes one place
+        if (t === 'screen' && st.seg.k === 'reel') { st.fl = .01; s?.flare(); return go(H.fresh(st.seg.film.to), 1100) }   // step into the film: it only goes one place
         if (t === 'screen' && st.seg.k === 'shot') { st.fl = .01; s?.flare(); H.whisper(H.NAMES[st.seg.sh.n] || '', 2500); return go(st.seg.sh.n, 1100) }
       });
       H.loop((dt, now) => {

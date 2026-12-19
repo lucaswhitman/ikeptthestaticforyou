@@ -175,9 +175,17 @@ void main(){
       });
     },
     sound(ac, bus) {
-      const wind = H.gain(.03, bus), bp = H.filter('bandpass', 400, 1.5, wind); H.noise(bp); H.osc('sine', .09, H.gain(250, bp.frequency));
+      const wind = H.gain(.03, bus), bp = H.filter('bandpass', 400, 1.5, wind); H.noise(bp); H.osc('sine', .09, H.gain(250, bp.frequency)); H.lfo(.037, .018, wind.gain);
       H.osc('sine', 65.4, H.gain(.012, bus));
       H.clip('attic_wind', .3, true);
+      // the roof, holding
+      H.sometimes(9000, 28000, () => { const o = H.tone(70 + Math.random() * 50, .012, .06, .5, 'sawtooth', H.filter('lowpass', 500, 3, H.bus)); if (o) o.frequency.linearRampToValueAtTime(o.frequency.value * (.9 + Math.random() * .25), ac.currentTime + .5) });
+      // everything below comes up through the boards: the radio, in three-four
+      const floor = H.filter('lowpass', 340, .7, bus);
+      H.sometimes(16000, 45000, () => { const k = H.pick([196, 220, 174.6]); [0, 4, 7, 4, 9, 7, 5, 4].forEach((n, i) => H.tone(k * Math.pow(2, n / 12), .014, .08, 1.1, 'triangle', floor, i * .52)) });
+      // someone is doing the dishes down there
+      const sink = H.filter('lowpass', 1500, .7, bus);
+      H.sometimes(12000, 36000, () => { for (let i = 0, n = 2 + Math.random() * 4; i < n; i++) H.blip(1800 + Math.random() * 1400, .18, .004, 'sine', sink, i * (.4 + Math.random() * .9)) });
       s = {};
     }
   });

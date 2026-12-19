@@ -86,6 +86,18 @@ void main(){
   vec2 mp=uv-vec2(0.,.37);vec2 mq=abs(mp)-vec2(.11,.025);float md=length(max(mq,0.))+min(max(mq.x,mq.y),0.)-.012;
   if(md<0.){col=vec3(.01)+vec3(.5,.06,.03)*.12*exp(-pow(mp.x/.05,2.));}
   col=mix(col,vec3(0.),smoothstep(.004,0.,abs(md))*.8);
+  // the grown-ups: the tops of two heads against the road, shoulders either side of the headrests. one drives. one leans on the glass, and turns a little when you are nearly asleep
+  for(int k=0;k<2;k++){float fk=float(k);vec2 hp=vec2(fk*.7-.35,-.24);
+    vec2 hc=hp+vec2(fk*.045+fk*SLEEP*-.03,.105-fk*.015)+vec2(sin(T*.31+fk*2.)*.005,sin(T*.47+fk)*.003);
+    vec2 hq=(uv-hc)/vec2(.08-fk*.004,.1);hq.x+=hq.y*(fk*.22-.04);
+    float hd=length(hq)-1.;
+    hd=min(hd,length((uv-hc-vec2(-.03*fk-.0,-.01))/vec2(.088,.085))-1.-.0+fk*.0);   // hair
+    if(k==1)hd=min(hd,length((uv-hc-vec2(-.078,-.02)*SLEEP)/vec2(.02,.03))-1.+ (1.-SLEEP)*2.);   // the edge of a face, turning
+    float sh=length((uv-vec2(hp.x+fk*.02,-.37))/vec2(.25-fk*.02,.1))-1.;
+    float bd=min(hd,sh);
+    if(bd<.25){float rim=smoothstep(-.3,0.,bd),sd=smoothstep(-.6,.9,(uv.x-hc.x)/.08);
+      vec3 sil=vec3(.012,.011,.014)*(.8+.4*n2(uv*vec2(260.,90.)))+vec3(1.,.55,.2)*sweep*(.03+.55*rim*sd*sd)+vec3(.5,.55,.7)*.05*rim*smoothstep(-.02,.06,uv.y-hc.y);
+      col=mix(col,sil,smoothstep(.03,-.03,bd));}}
   for(int k=0;k<2;k++){vec2 hp=vec2(float(k)*.7-.35,-.24);vec2 q=uv-hp;q.x*=1.+q.y*.6;vec2 qq=abs(q)-vec2(.1,.045);float d=length(max(qq,0.))+min(max(qq.x,qq.y),0.)-.065;
     vec2 sq=abs(uv-hp-vec2(0.,-.38))-vec2(.2,.17);float seat=length(max(sq,0.))+min(max(sq.x,sq.y),0.)-.08;d=min(d,seat);
     float post=length(max(abs(abs(q.x)-.05)-.006,0.)+max(abs(q.y+.16)-.05,0.)*vec2(0.,1.));
@@ -175,12 +187,16 @@ void main(){
       });
     },
     sound(ac, bus) {
-      H.osc('sawtooth', 38, H.filter('lowpass', 120, 2, H.gain(.06, bus)));
-      H.noise(H.filter('lowpass', 400, .7, H.gain(.08, bus)));
+      const eng = H.osc('sawtooth', 38, H.filter('lowpass', 120, 2, H.gain(.06, bus))); H.lfo(.07, 1.6, eng.frequency);   // the road rises and falls a little
+      const road = H.gain(.08, bus); H.noise(H.filter('lowpass', 400, .7, road)); H.lfo(.05, .02, road.gain);
       H.noise(H.filter('highpass', 3000, .5, H.gain(.015, bus)));
-      const radio = H.gain(.01, H.filter('lowpass', 900, .7, bus));
+      const radio = H.gain(.01, H.filter('lowpass', 900, .7, bus)); H.lfo(.043, .006, radio.gain);   // the station comes and goes with the hills
       const r = [261.6, 329.6, 392, 523.3].map((f, i) => H.osc('sine', f * (1 + i * .001), radio));
       H.clip('drive_rain', .35, true);
+      // the joins in the road: front wheels, then yours
+      H.sometimes(1700, 4200, () => { H.thud(95, .12, .5); H.thud(140, .05, .12); H.thud(90, .14, .6, H.bus, .13); H.thud(140, .05, .15, H.bus, .13) });
+      // someone going the other way
+      H.sometimes(11000, 32000, () => { const b = H.hush(700, 1.1, .09, 1.8, 2); if (b) { const t = ac.currentTime; b.frequency.setValueAtTime(700, t + 1.6); b.frequency.exponentialRampToValueAtTime(330, t + 2.6) } });
       s = { r };
     }
   });

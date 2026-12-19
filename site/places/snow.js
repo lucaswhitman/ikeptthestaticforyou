@@ -42,8 +42,8 @@ void main(){
       H.on(stage, 'pointermove', e => { stage.style.cursor = !leaving && under(e.clientX, e.clientY) ? 'pointer' : '' });
       H.on(stage, 'pointerdown', e => {
         const w = !leaving && under(e.clientX, e.clientY); if (!w) { H.disarm(); return }
-        if (DC[w.t] && !H.arm('w' + (w.k ??= Math.random()))) { fl.concat(set).forEach(o => { o.held = 0 }); w.held = t + 9; H.blip(784, 2.5, .03); H.blip(1175, 3, .015, 'sine', H.bus, .25); H.whisper(H.NAMES[w.t] || w.t, 4000); return }   // first touch: it stops in the air, warms, and whispers where it goes
-        if (DC[w.t]) { leaving = w; w.flare = 0; w.vy = 0; H.blip(1046, 2.5, .035); H.blip(1568, 2.5, .02, 'sine', H.bus, .1); return H.after(650, () => H.go(w.t)) }   // the word holds still and burns before it opens
+        if (DC[w.t] && !H.arm('w' + (w.k ??= Math.random()))) { fl.concat(set).forEach(o => { o.held = 0 }); w.held = t + 9; H.blip(784, 2.5, .03); H.blip(1175, 3, .015, 'sine', H.bus, .25); return }   // first touch: it stops in the air, warms, and whispers where it goes
+        if (DC[w.t]) { leaving = w; w.flare = 0; w.vy = 0; H.blip(1046, 2.5, .035); H.blip(1568, 2.5, .02, 'sine', H.bus, .1); return H.after(650, () => H.go(w.t, true)) }   // the word holds still and burns before it opens
         H.lose('word', w.t, 'snow'); w.dead = 1; H.blip(1568, 1.5, .03);
       });
       const draw = (w, a) => {
@@ -66,12 +66,14 @@ void main(){
           spawn = P.down ? .04 : .22;   // hold and it snows hard
           const word = Math.random() < (t < 6 ? .3 : .09) ? H.pick(DOORS) : H.pick(POOL), sz = (DC[word] ? 18 : 12 + Math.random() * 10) * d;
           x.font = `italic ${sz}px Georgia`;
-          fl.push({ t: word, x: Math.random() * W, y: -20 * d, vy: (18 + Math.random() * 22) * d, ph: Math.random() * 6, s: sz, a: 1, w: x.measureText(word).width });
+          const ww = x.measureText(word).width, lo = ww / 2 + 16 * d, clear = px => !fl.some(f => f.y < 70 * d && Math.abs(f.x - px) < (f.w + ww) / 2 + 14 * d);   // a new word falls where there is room for it, and never half off the edge
+          let px = lo + Math.random() * (W - lo * 2); for (let k = 0; k < 8 && !clear(px); k++) px = lo + Math.random() * (W - lo * 2);
+          if (clear(px)) fl.push({ t: word, x: px, y: -20 * d, vy: (18 + Math.random() * 22) * d, ph: Math.random() * 6, s: sz, a: 1, w: ww });
         }
         bg?.draw({}); x.clearRect(0, 0, W, Hh);
         if ((poemT += dt) > 3.5) { poemT = 0; poem[Math.random() * poem.length | 0] = H.pick(POOL) }   // the poem rewrites itself
         x.textAlign = 'center'; x.font = `italic ${26 * d}px Georgia`; x.fillStyle = 'rgba(150,152,160,.35)';
-        x.fillText(poem.join(' '), W / 2, Hh * .38, W * .9);
+        { const full = poem.join(' '); if (x.measureText(full).width <= W * .9) x.fillText(full, W / 2, Hh * .38); else { x.font = `italic ${21 * d}px Georgia`; const h = Math.ceil(poem.length / 2); x.fillText(poem.slice(0, h).join(' '), W / 2, Hh * .36, W * .92); x.fillText(poem.slice(h).join(' '), W / 2, Hh * .36 + 32 * d, W * .92) } }   // on a narrow screen the line breaks, it is not squeezed
         // the drift itself, so the rising snow reads as a bank
         x.fillStyle = '#fbfbfa'; x.shadowColor = 'rgba(0,0,0,.08)'; x.shadowBlur = 14 * d;
         x.beginPath(); x.moveTo(0, Hh);
@@ -93,7 +95,7 @@ void main(){
             fl.splice(i, 1); if (Math.random() < .25) H.blip(1046 * Math.pow(2, H.pick([0, 3, 7, 10, 12]) / 12), 2, .012);
             continue;
           }
-          draw(f, f.a);
+          draw(f, f.a * H.clamp((f.y + 10 * d) / (46 * d), 0, 1));   // it comes out of the white above, it does not pop in
         }
         x.textAlign = 'left';
         let avg = 0; for (const v of hm) avg += v; avg /= COLS;
@@ -101,8 +103,15 @@ void main(){
       });
     },
     sound(ac, bus) {
-      H.noise(H.filter('highpass', 5000, .7, H.gain(.012, bus)));
-      H.osc('sine', 261.6, H.gain(.008, bus)); H.osc('sine', 392.4, H.gain(.006, bus));
+      const hiss = H.gain(.012, bus); H.noise(H.filter('highpass', 5000, .7, hiss)); H.lfo(.09, .005, hiss.gain);
+      H.osc('sine', 261.6, H.gain(.008, bus)); H.osc('sine', 392.4, H.gain(.006, bus)); H.osc('sine', 262.1, H.gain(.005, bus));   // a third voice, so the chord slowly beats
+      // wind with nothing to blow against
+      const wg = H.gain(.06, bus), wf = H.filter('bandpass', 320, .9, wg); H.noise(wf); H.lfo(.05, 140, wf.frequency); H.lfo(.083, .035, wg.gain);
+      const far = H.filter('lowpass', 1800, .5, bus);
+      // a bell from a town you cannot see, the snow taking its edges off
+      H.sometimes(14000, 42000, () => [1, 2.01, 2.76, 4.07].forEach((q, i) => H.blip(196 * q, 7 / (1 + i), .014 / (1 + i), 'sine', far)));
+      // someone walking out there, not toward you
+      H.sometimes(9000, 30000, () => { const n = 5 + Math.random() * 5 | 0; for (let i = 0; i < n; i++) { const w = i * .62 + Math.random() * .08, v = 1 - i / n * .6; H.thud(1500 + Math.random() * 500, .14, .09 * v, far, w); H.thud(600, .1, .08 * v, far, w + .05) } });
     }
   });
 }

@@ -205,20 +205,27 @@ void main(){
       const hhmm = m => { const d = new Date(Date.now() + m * 60000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') };
       const rows = []; let mins = 2 + (Math.random() * 4 | 0);
       const addRow = () => { const odd = Math.random() < .2; const [name, status] = odd ? H.pick(ODD) : [null, null]; const to = odd ? null : H.fresh(DESTS.filter(d => !rows.some(r => r.to === d)));
-        rows.push({ at: hhmm(mins), to, name: name || H.NAMES[to].toUpperCase(), status: status || (Math.random() < .35 ? 'ON TIME' : 'DOES NOT STOP'), stop: odd ? false : null }); mins += 4 + (Math.random() * 9 | 0) };
+        rows.push({ at: odd ? H.motif.clock.hhmm : hhmm(mins), to, name: name || H.NAMES[to].toUpperCase(), status: status || (Math.random() < .35 ? 'ON TIME' : 'DOES NOT STOP'), stop: odd ? false : null }); mins += 4 + (Math.random() * 9 | 0) };
       while (rows.length < 4) addRow();
-      if (rows.every(r => r.to)) { const [n, t] = H.pick(ODD); Object.assign(rows[3], { to: null, name: n, status: t, stop: false }) }   // there is always one that goes nowhere
+      if (rows.every(r => r.to)) { const [n, t] = H.pick(ODD); Object.assign(rows[3], { at: H.motif.clock.hhmm, to: null, name: n, status: t, stop: false }) }   // there is always one that goes nowhere
       rows.forEach(r => { if (r.stop === null) r.stop = r.status === 'ON TIME' });
       const render = () => {
         board.innerHTML = '';
         const hd = document.createElement('div'); hd.textContent = 'DEPARTURES           PLATFORM 1'; hd.style.cssText = 'color:#ffd27a;opacity:.75;font-size:.8em;margin-bottom:.3em'; board.appendChild(hd);
         rows.forEach((r, i) => { const d = document.createElement('div'); d.textContent = `${r.at}  ${r.name.padEnd(24).slice(0, 24)} ${r.status}`;
           if (r.to) { d.style.cursor = 'pointer'; d.style.transition = 'color .3s,text-shadow .3s'; d.onpointerenter = () => { d.style.color = '#ffd890'; d.style.textShadow = '0 0 5px rgba(255,170,40,1),0 0 18px rgba(255,130,0,.7)'; H.blip(1976, .5, .006, 'square') }; d.onpointerleave = () => { d.style.color = ''; d.style.textShadow = '' }; d.onclick = e => { e.stopPropagation(); if (st.train) return; const [x] = rows.splice(i, 1); x.stop = true; x.status = 'ON TIME'; x.at = hhmm(1); rows.unshift(x); st.next = Math.min(st.next, 5); render(); H.blip(988, .4, .04); H.blip(784, .6, .04, 'sine', H.bus, .25) } }
-          else { d.style.cursor = 'pointer'; d.onclick = e => { e.stopPropagation(); r.status = H.pick(['CANCELLED', 'DELAYED', 'BOARDING', 'NO SERVICE', 'GO HOME', 'YOU MISSED IT', 'ON TIME', 'SEE STAFF', 'WAIT'].filter(x => x !== r.status)); render(); for (let k = 0; k < 7; k++) H.after(k * 45, () => H.thud(3000 + Math.random() * 1500, .03, .05)) } }   // the flaps clatter, and settle on something else
+          else { d.style.cursor = 'pointer'; d.onclick = e => { e.stopPropagation(); if (!r.her) r.status = H.pick(['CANCELLED', 'DELAYED', 'BOARDING', 'NO SERVICE', 'GO HOME', 'YOU MISSED IT', 'ON TIME', 'SEE STAFF', 'WAIT'].filter(x => x !== r.status)); render(); for (let k = 0; k < 7; k++) H.after(k * 45, () => H.thud(3000 + Math.random() * 1500, .03, .05)) } }   // the flaps clatter, and settle on something else
           if (r.status === 'CANCELLED' || r.status === 'NO SERVICE') d.style.opacity = .55;
           board.appendChild(d) });
       };
       render();
+      // after the first train that does not stop: for half a minute the board has something you sent her on it. it does not stop either
+      const her = () => {
+        const t = (H.motif.her(24) || '').toUpperCase().replace(/[^ -~]/g, '').trim(), r = rows.find(r => !r.to); if (!t || !r) return;
+        const clatter = () => { for (let k = 0; k < 7; k++) H.after(k * 45, () => H.thud(3000 + Math.random() * 1500, .03, .05)) }, was = { name: r.name, status: r.status };
+        H.after(5000, () => { if (st.gone) return; Object.assign(r, { name: t, status: 'DOES NOT STOP', her: 1 }); render(); clatter();
+          H.after(28000, () => { if (st.gone) return; Object.assign(r, was, { her: 0 }); render(); clatter() }) });
+      };
       const say = t => { if (s) { window.speechSynthesis?.cancel(); H.say(t, .9, .9, .5) } };
       H.track(() => window.speechSynthesis?.cancel());
       // a train: front at tz moving toward you (z decreasing); it stops with doors beside you, or it does not
@@ -256,7 +263,7 @@ void main(){
         else {
           if (tr.phase === 'in') {
             if (tr.stop) { const d = tr.tz - STOPZ; tr.v = -Math.max(.4, Math.min(26, Math.sqrt(2 * 1.3 * Math.max(d, 0)))); if (d < .05) { tr.tz = STOPZ; tr.v = 0; tr.phase = 'dwell'; H.thud(70, .6, .2) } }
-            else if (tr.tz + tr.len < -40) { st.train = null; st.next = 16 + Math.random() * 14; rows.push(Object.assign(rows.shift(), { at: hhmm(mins) })); mins += 7; rows[rows.length - 1].stop = Math.random() < .4; rows[rows.length - 1].status = rows[rows.length - 1].stop ? 'ON TIME' : 'DOES NOT STOP'; if (!st.saw) { st.saw = true; H.whisper('was that you?', 3500) } render() }
+            else if (tr.tz + tr.len < -40) { st.train = null; st.next = 16 + Math.random() * 14; rows.push(Object.assign(rows.shift(), { at: hhmm(mins) })); mins += 7; rows[rows.length - 1].stop = Math.random() < .4; rows[rows.length - 1].status = rows[rows.length - 1].stop ? 'ON TIME' : 'DOES NOT STOP'; if (!st.saw) { st.saw = true; H.whisper('was that you?', 3500) } render(); if (!st.her) { st.her = 1; her() } }
           } else if (tr.phase === 'dwell') {
             tr.dwell += dt * sp; tr.door = H.clamp((tr.dwell - 1) / 1.5, 0, 1) * (tr.dwell < 18 ? 1 : H.clamp(1 - (tr.dwell - 18) / 1.5, 0, 1));
             if (tr.dwell > 20.5) { tr.phase = 'out'; H.blip(659, .3, .05); H.blip(523, .5, .05, 'sine', H.bus, .3) }

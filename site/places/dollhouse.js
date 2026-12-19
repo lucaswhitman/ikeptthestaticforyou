@@ -215,7 +215,7 @@ void main(){
       s = null;
       const M = H.mem, hr = new Date().getHours(), DAY = hr >= 8 && hr < 17 ? 1 : 0;
       const R = H.rng(H.hash('dollhouse' + (M.first || 0))), EYEID = Math.floor(R() * 9);   // the dark room is always the same one, for you
-      const prev = (H.prevPath || '').split('/')[0];
+      const prev = (H.prevPath || '').split('/')[0] || H.motif.last() || '';   // the room you just left; or, if you came straight here, the last one you remember
       const pool = Object.keys(H.NAMES).filter(n => n !== 'dollhouse' && n !== 'nowhere'), shuf = a => a.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
       const seen = shuf(pool.filter(n => M.seen[n] && n !== prev)), unseen = shuf(pool.filter(n => !M.seen[n] && n !== prev));
       let ch = (pool.includes(prev) ? [prev] : []).concat(seen.slice(0, 6)); ch = shuf(ch.concat(unseen, seen.slice(6)).slice(0, 9));
@@ -255,6 +255,24 @@ void main(){
       };
       // inside a room you can look around before you leave: the little picture on the back wall is the way through
       const picR = i => { const c = cell(i); return rect([c.x - .2, c.y + .34], [c.x + .2, c.y + .56], .9) };
+      // in the room you just left, the little picture is painted properly: its colour, its light, one thing from it, and its name underneath
+      let mini = null, lab = null;
+      if (youRoom >= 0) {
+        mini = H.el('canvas', 'position:absolute;inset:auto;pointer-events:none;image-rendering:pixelated;opacity:0'); mini.width = 54; mini.height = 37;
+        const X = mini.getContext('2d'), col = H.places[prev]?.color || '#888', dk = '#0b0806', is = (...a) => a.includes(prev), R = (x, y, w, h, c = dk) => { X.fillStyle = c; X.fillRect(x, y, w, h) };
+        R(0, 0, 54, 37); const gr = X.createLinearGradient(0, 0, 0, 37); gr.addColorStop(0, col); gr.addColorStop(1, dk); X.globalAlpha = .5; R(0, 0, 54, 37, gr);
+        const lg = X.createRadialGradient(39, 10, 0, 39, 10, 24); lg.addColorStop(0, '#fff6dc'); lg.addColorStop(.22, col); lg.addColorStop(1, 'rgba(0,0,0,0)'); X.globalAlpha = .95; R(0, 0, 54, 37, lg); X.globalAlpha = 1;
+        R(0, 30, 54, 7);
+        if (is('sea', 'pool', 'aquarium', 'well', 'laundromat', 'lighthouse')) for (let x = 0; x < 54; x++) R(x, 27 + Math.round(Math.sin(x * .55) * 1.4), 1, 4);            // water
+        else if (is('kitchen', 'raincheck', 'foodcourt')) { R(13, 23, 9, 7); R(22, 25, 3, 1); R(24, 25, 1, 4); R(22, 28, 3, 1) }                                             // a cup
+        else if (is('waiting', 'cinema', 'library', 'ballroom', 'cathedral', 'jisei', 'human')) { R(12, 14, 2, 16); R(12, 23, 10, 2); R(20, 23, 2, 7) }                      // a chair
+        else if (is('orbit', 'aurora', 'orrery', 'snow', 'moths', 'starlings')) [[8, 6], [17, 14], [25, 5], [12, 21], [30, 19], [47, 24], [21, 9]].forEach(([x, y]) => R(x, y, 1, 1, '#fff'))   // small lights
+        else if (is('payphone', 'radio', 'letters', 'machine', 'spectrum')) { R(14, 12, 8, 18); R(16, 14, 4, 3, col); R(11, 15, 2, 9) }                                      // a telephone
+        else if (is('garden', 'wheat', 'fort', 'drive', 'platform')) { R(17, 20, 2, 10); X.fillStyle = dk; X.beginPath(); X.arc(18, 16, 7, 0, 7); X.fill() }               // a tree
+        else { R(12, 11, 11, 19); R(21, 12, 1, 18, col); R(14, 21, 1, 2, col) }                                                                                              // a door, not quite shut
+        lab = H.el('div', 'position:absolute;inset:auto;pointer-events:none;opacity:0;transform:translate(-50%,0);white-space:nowrap;font:italic 9px Georgia,serif;letter-spacing:.04em;color:#2a1c0c;background:#c9b382;padding:.08em .55em .14em;box-shadow:0 1px 2px rgba(0,0,0,.7),inset 0 0 0 1px rgba(90,60,20,.5)');
+        lab.textContent = '';
+      }
       const poke = i => {   // touch something in the room: the bulb swings, and whoever lives there turns to you
         st.flick = .35; s?.peek(i); const d = DOLLS.find(d => d.room === i);
         if (d) { d.yaw = H.clamp((P.x - proj(dpos(d))[0]) / innerWidth * -2.6, -1.3, 1.3); d.looked = true; d.away = 0; say(H.pick(['don\u2019t touch that', 'that\u2019s mine', 'you can stay', 'shh', 'we were playing', 'are you the new one?'])) }
@@ -293,7 +311,7 @@ void main(){
         // what you are peering at
         const hv = st.inRoom != null ? st.inRoom : H.touch ? st.peer : pick(P.x, P.y);
         const onPic = st.inRoom != null && st.inRoom !== EYEID && !H.touch && inR(picR(st.inRoom), P.x, P.y, 10);
-        if (onPic !== st.onPic) { st.onPic = onPic; if (onPic) { say(H.NAMES[rooms[st.inRoom]] || ''); s?.chime(st.inRoom) } }
+        if (onPic !== st.onPic) { st.onPic = onPic; if (onPic) s?.chime(st.inRoom) }
         stage.style.cursor = !st.gone && (hv != null || pick(P.x, P.y) != null) ? 'pointer' : '';
         const room = typeof hv === 'number' ? hv : -1;
         if (room !== st.hov && !st.gone) { st.hov = room; st.ha = 0; if (room >= 0) room === EYEID ? s?.hum(.5) : s?.peek(room); else s?.hum(0) }
@@ -306,6 +324,14 @@ void main(){
         const kk = Math.min(1, dt * 1.6); st.ro = st.ro ? st.ro.map((v, i) => v + (roT[i] + (i === 0 ? mx : i === 1 ? my : 0) - v) * kk) : RO0.slice(); st.ta = st.ta ? st.ta.map((v, i) => v + (taT[i] - v) * kk) : TA0.slice();
         let ro = st.ro.slice(); if (st.hov === EYEID) ro = ro.map(v => v + (Math.random() - .5) * .004 * Math.min(1, st.eyeT));   // it trembles, a little, when you look at it
         const ww = norm(sub(st.ta, ro)), uu = norm(cross([0, 1, 0], ww)); cam = [ro, ww, uu, cross(ww, uu)];
+        if (mini) {
+          const c = cell(youRoom), px = c.x + .06 - .12 * (youRoom % 2), py = c.y + .45, [x0, y0] = proj([px - .078, py + .053, .9]), [x1, y1] = proj([px + .078, py - .053, .9]);
+          const hid = DOLLS.some(d => { if (d.room !== youRoom) return false; const [hx, hy] = proj(add(dpos(d), [0, .4, 0])); return hx > x0 - 22 && hx < x1 + 22 && hy < y1 + 8 });   // a doll standing in front of it: the painting is behind her
+          st.ma = H.clamp((st.ma || 0) + (st.inRoom === youRoom && !hid ? dt : -dt) * 1.5, 0, 1);
+          const a = st.ma * H.clamp(st.lamp * st.off, 0, 1) * (1 - (st.fl || 0));
+          mini.style.left = x0 + 'px'; mini.style.top = y0 + 'px'; mini.style.width = (x1 - x0) + 'px'; mini.style.height = (y1 - y0) + 'px'; mini.style.opacity = a * .92;
+          lab.style.left = ((x0 + x1) / 2 + (youRoom % 2 ? -.3 : .3) * (x1 - x0)) + 'px'; lab.style.top = (y0 - (y1 - y0) * .78) + 'px'; lab.style.fontSize = Math.max(7, (y1 - y0) * .2) + 'px'; lab.style.opacity = a * .9;
+        }
         // the dolls move only when you are not looking at them
         const tgt = d => { const [hx] = proj(add(dpos(d), [0, .23, 0])); return H.clamp((P.x - hx) / innerWidth * -2.6, -1.3, 1.3) };
         for (const d of DOLLS.concat(out.on ? [out] : [])) {

@@ -6,7 +6,7 @@
   let s = null;
   const CELL = 3.2;
   const FRAG = `
-uniform float CZ,OZ,OS,OPEN,FOC,BOB,FLK,HZ,HS,HV;uniform vec3 OCOL;
+uniform float CZ,OZ,OS,OPEN,FOC,BOB,FLK,HZ,HS,HV;uniform vec3 OCOL;uniform vec2 SW;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float bx(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
@@ -55,7 +55,7 @@ vec3 paper(vec3 p){
 }
 void main(){
   vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
-  vec3 ro=vec3(sin(T*.23)*.015+sin(BOB*.5)*.02,1.58+abs(sin(BOB))*.025,CZ);
+  vec3 ro=vec3(SW.x,1.58+SW.y,CZ);   // the sway and step are worked out in the page, so the numbers ride the doors exactly
   vec3 rd=normalize(vec3(uv,FOC));
   float t=.01;vec2 hm;for(int i=0;i<120;i++){hm=map(ro+rd*t);if(hm.x<.0008*t)break;t+=hm.x*.9;if(t>70.)break;}
   vec3 p=ro+rd*t,n=nor(p),alb=vec3(.5),emit=vec3(0);float m=hm.y,lz=lzOf(p);
@@ -125,7 +125,7 @@ void main(){
       };
       const destOf = (y, k, sd) => y === 1997 ? 'index' : y > now ? 'nowhere/tomorrow' : H.pick(DEST.concat(['nowhere/' + y]), H.rng(seed + y * 13 + k));
       const colOf = y => { const t = (y - 1930) / (now - 1930); return y > now ? [.4, .55, 1.] : [1, .5 + .2 * Math.sin(t * 9), .22 + .45 * t * t] };
-      const proj = (x, y, z) => { const dz = z - st.z, f = foc() / dz * innerHeight; return [innerWidth / 2 + x * f, innerHeight / 2 - (y - 1.58) * f, f, dz] };
+      const sw = [0, 0]; const proj = (x, y, z) => { const dz = z - st.z, f = foc() / dz * innerHeight; return [innerWidth / 2 + (x - sw[0]) * f, innerHeight / 2 - (y - 1.58 - sw[1]) * f, f, dz] };
       const plates = [...Array(16)].map(() => H.el('div', 'position:absolute;inset:auto;transform:translate(-50%,-50%);font:700 10px Georgia;color:#1c1004;text-shadow:0 1px 0 rgba(255,220,150,.35);letter-spacing:.06em;pointer-events:none;white-space:nowrap'));
       const visible = () => { const out = []; const k0 = Math.floor(st.z / CELL); for (let k = k0; k < k0 + 9; k++) for (const sd of [-1, 1]) { const z = doorZ(k, sd); if (z - st.z > .9) out.push({ k, sd, z }) } return out };
       const cap = H.el('div', 'inset:auto 0 8vh 0;text-align:center;font:italic 15px/1.5 Georgia;color:#f0d7b0;opacity:0;transition:opacity 1.5s;pointer-events:none;text-shadow:0 0 8px #000;padding:0 10vw');
@@ -184,6 +184,7 @@ void main(){
           st.oa = Math.min(1, st.oa + dt * (P.down ? 2.5 : .7));
           if (st.oa >= 1 && !st.gone) { st.gone = true; H.after(900, () => H.go(st.open.to)) }
         }
+        sw[0] = Math.sin(performance.now() / 1000 * .23) * .015 + Math.sin(st.bob * .5) * .02; sw[1] = Math.abs(Math.sin(st.bob)) * .025;
         const vis = visible();
         // a door you could open: its brass number warms, as if someone inside turned on a lamp
         const hd = (st.open && !st.open.crack) || (H.touch && !P.down) ? null : doorAt(P.x, P.y), hk = hd ? hd.k + ':' + hd.sd : '';
@@ -199,10 +200,13 @@ void main(){
           const lit = hd && hd.k === d.k && hd.sd === d.sd; el.style.color = lit ? '#2a1404' : '#1c1004'; el.style.textShadow = lit ? '0 0 .5em rgba(255,200,120,.95),0 0 1.4em rgba(255,150,60,.7)' : '0 1px 0 rgba(255,220,150,.35)';
         });
         const o = st.open;
-        g?.draw({ CZ: st.z, OZ: o ? o.z : -999, OS: o ? o.sd : 0, OPEN: o ? st.oa : 0, OCOL: o ? o.col : [0, 0, 0], FOC: foc(), BOB: st.bob, FLK: st.flk, HZ: hd ? hd.z : -999, HS: hd ? hd.sd : 0, HV: st.hv });
+        g?.draw({ CZ: st.z, OZ: o ? o.z : -999, OS: o ? o.sd : 0, OPEN: o ? st.oa : 0, OCOL: o ? o.col : [0, 0, 0], FOC: foc(), SW: sw, BOB: st.bob, FLK: st.flk, HZ: hd ? hd.z : -999, HS: hd ? hd.sd : 0, HV: st.hv });
         if (s) {
           const near = Math.min(...vis.filter(d => d.z - st.z < 4).map(d => Math.abs(d.z - st.z - 1.2)), 9);
-          if (!o && !st.hush) s.sg.gain.setTargetAtTime(.012 + .02 * Math.exp(-near), H.ac.currentTime, .3);
+          // behind one door, every seventy-odd metres, it is not that song: it is the waltz from the ballroom
+          const wd = Math.abs(((st.z + 1.2 - 20.8) % 73.6 + 110.4) % 73.6 - 36.8), wn = Math.exp(-wd * wd * .1);
+          if (!o && !st.hush) s.sg.gain.setTargetAtTime((.012 + .02 * Math.exp(-near)) * (1 - .9 * wn), H.ac.currentTime, .3);
+          s.wz?.out.gain.setTargetAtTime(st.hush ? 0 : .5 * wn, H.ac.currentTime, .3);
         }
       });
     },
@@ -216,7 +220,8 @@ void main(){
       const bass = H.osc('sine', 110, H.gain(.5, song));
       let c = 0; H.every(2400, () => { c = (c + 1) % 4; vs.forEach((o, i) => o.frequency.setTargetAtTime(ch[c][i], ac.currentTime, .04)); bass.frequency.setTargetAtTime(ch[c][0] / 2, ac.currentTime, .04) });
       H.clip('hotel_room', .3, true);
-      s = { sg, song };
+      const wz = H.motif.waltz(H.filter('lowpass', 600, .8, bus), { vol: 0 });   // someone else's waltz, through a different wall
+      s = { sg, song, wz };
     }
   });
 }

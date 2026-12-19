@@ -159,6 +159,14 @@ void main(){
       H.noise(H.filter('bandpass', 700, .8, H.gain(.02, lp)));
       H.every(1700, () => { if (Math.random() < .5) H.blip(900 + Math.random() * 900, .08, .015, 'sine', lp) });   // drips
       H.clip('pool_room', .3, true);
+      // the water against the gutters: two slow rhythms that never line up
+      const wg = H.gain(.03, lp), wf = H.filter('bandpass', 520, 1, wg); H.noise(wf); H.lfo(.23, .02, wg.gain); H.lfo(.17, .01, wg.gain); H.lfo(.05, 120, wf.frequency);
+      // the pump, under the floor
+      const pg = H.gain(.02, lp); H.osc('sine', 58, pg); H.osc('sine', 58.4, pg); H.lfo(.03, .008, pg.gain);
+      // the gutter swallows
+      H.sometimes(8000, 24000, () => { for (let i = 0, n = 3 + Math.random() * 4; i < n; i++) H.blip(520 - i * 45 + Math.random() * 30, .1, .012, 'sine', lp, i * .13 + Math.random() * .04) });
+      // a door in the changing rooms, and whoever let it go
+      H.sometimes(25000, 70000, () => { H.thud(150, .5, .5, lp); H.thud(900, .08, .06, lp, .02); for (let i = 1; i < 5; i++) H.thud(700 + Math.random() * 200, .05, .05 / i, lp, 1.2 + i * .6) });
       s = { lp };
     }
   });

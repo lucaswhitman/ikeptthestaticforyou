@@ -31,10 +31,10 @@
       // the first touch makes a gold word glow and whisper, in the margin, where it goes; the second takes you there
       let lit = null; const unlit = () => { if (!lit) return; lit.taken = 0; lit.style.color = lit.style.textShadow = ''; lit.glow?.cancel(); lit.querySelector('i')?.remove(); lit = null };
       page.onclick = e => { const t = e.target.closest?.('[data-go]'), d = t?.dataset.go; if (!d) return unlit();
-        if (H.arm(t)) { t.glow?.cancel(); t.style.color = '#e8a820'; t.style.textShadow = '0 0 18px rgba(255,190,60,.95)'; return H.after(300, () => H.go(d)) }
+        if (H.arm(t)) { t.glow?.cancel(); t.style.color = '#e8a820'; t.style.textShadow = '0 0 18px rgba(255,190,60,.95)'; return H.after(300, () => H.go(d, true)) }   // a word that names its place goes exactly there: these doors never slip
         unlit(); lit = t; t.taken = 1; t.style.color = '#c48a12'; t.glow = t.animate([{ textShadow: '0 0 5px rgba(230,170,60,.45)' }, { textShadow: '0 0 15px rgba(255,180,60,.95)' }], { duration: 800, direction: 'alternate', iterations: Infinity });
         const n = t.appendChild(document.createElement('i')); n.textContent = H.NAMES[d] || d; n.style.cssText = 'position:absolute;left:50%;bottom:100%;transform:translateX(-50%);font:italic 12px Georgia;color:#b07a18;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity 1.2s';
-        t.style.position = 'relative'; requestAnimationFrame(() => { n.style.opacity = .8 }); H.whisper(H.NAMES[d] || d, 3000); H.blip(660, 2.4, .02); H.blip(990, 2.4, .012, 'sine', H.bus, .15);
+        t.style.position = 'relative'; H.blip(660, 2.4, .02); H.blip(990, 2.4, .012, 'sine', H.bus, .15);
         H.after(9000, () => { if (lit === t && !(H._arm?.k === t && performance.now() - H._arm.t < 8900)) unlit() }) };
       const spine = i => { const r = H.rng(i * 7919 + 13); return { r, w: 18 + r() * 26, h: .55 + r() * .4, hue: H.pick([350, 15, 120, 210, 260, 35, 25, 0], r) + r() * 10, sat: 25 + r() * 35, lum: 12 + r() * 16, gold: r() < .5, bands: 2 + (r() * 4 | 0), label: r() < .55, labelHue: H.pick([0, 30, 120, 220], r) } };
       let woodBack = null, leather = null;
@@ -120,9 +120,17 @@
       H.track(() => { H.save(); stage.style.cursor = '' });
     },
     sound(ac, bus) {
-      [65.4, 98, 130.8, 196].forEach((f, i) => H.osc(i % 2 ? 'triangle' : 'sawtooth', f, H.filter('lowpass', 500, .7, H.gain(.012, bus))));
+      const lp = H.filter('lowpass', 500, .7, bus); H.lfo(.04, 160, lp.frequency);
+      [65.4, 98, 130.8, 196].forEach((f, i) => { const g = H.gain(.012, lp); H.osc(i % 2 ? 'triangle' : 'sawtooth', f, g); H.lfo(.02 + i * .013, .005, g.gain) });
       const cr = H.gain(0, bus); H.noise(H.filter('bandpass', 2500, 1, cr));
       H.every(90, () => cr.gain.setTargetAtTime(Math.random() < .2 ? .05 : 0, H.ac.currentTime, .005));
+      // the long clock at the end of the aisle
+      let k = 0; H.every(1150, () => H.thud((k = !k) ? 1500 : 1150, .05, .06));
+      const far = H.filter('lowpass', 800, .7, bus);
+      // a page turned somewhere; a book put back
+      H.sometimes(6000, 20000, () => Math.random() < .7 ? H.hush(3200, 1.5, .04, .12, .5) : H.thud(260, .25, .25, far));
+      // footsteps in another aisle, never this one
+      H.sometimes(15000, 45000, () => { const n = 5 + Math.random() * 5 | 0; for (let i = 0; i < n; i++) H.thud(300 + Math.random() * 50, .12, .2 * (.4 + Math.sin(i / n * Math.PI) * .6), far, i * .72 + Math.random() * .06) });
       s = {};
     }
   });

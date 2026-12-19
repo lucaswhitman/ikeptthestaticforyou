@@ -15,6 +15,9 @@ float lure(vec3 q,vec2 uv){return q.z*exp(-length((uv-q.xy)*vec2(R.x/R.y,1.))*10
 void main(){
   vec2 uv=gl_FragCoord.xy/R;vec2 p=(gl_FragCoord.xy-.5*R)/R.y*SC;float t=T*SP;
   float lu=lure(Q0,uv)+lure(Q1,uv)+lure(Q2,uv);
+  float gt=floor(T*.4),gp=fract(T*.4);
+  float seam=step(.7,h21(vec2(gt,9.)))*exp(-pow((uv.y-h21(vec2(gt,3.)))*46.,2.))*sin(gp*3.1416);
+  p.x+=seam*.07*SC;
   p+=(vec2(fbm(p+t),fbm(p-t+4.))-.5)*WP*3.*(1.+lu*4.);
   float v;
   if(MODE<.5)v=fbm(p*1.5+fbm(p+t));
@@ -25,13 +28,15 @@ void main(){
   else if(MODE<3.5){float w=fbm(p*.9+t)*5.;v=.5+.5*sin(p.x*4.+p.y*1.5+w);v=pow(v,3.)*.9+.1*fbm(p*3.);}
   else if(MODE<4.5){float cy=(fbm(vec2(p.x*.5,t*.5))-.5)*2.;v=exp(-abs(p.y-cy)*2.5)*(.4+.8*fbm(vec2(p.x*5.,p.y*.4+t)));v=pow(v,.8);}
   else{float hz=uv.y-.42+(fbm(vec2(p.x*.4,t))-.5)*.08;v=smoothstep(.5,-.3,hz)*.6+.5*exp(-length((uv-vec2(.5+.2*sin(t*.3),.43))*vec2(R.x/R.y,4.))*4.)+.15*fbm(p*2.+t);}
-  vec3 c=pal(v*.8+t*.1)*(.2+.8*smoothstep(0.,1.,v));
-  c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.72);
-  c+=pal(v+.5)*.12*smoothstep(.6,1.,v);
+  float k=smoothstep(0.,1.,v);
+  vec3 c=pal(v*.8+t*.1);
+  c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.1),0.);c=mix(c,c*c,.45)*(.2+.9*k);
+  vec3 sh=(vec3(.016,.02,.044)+.12*pal(v*.8+t*.1+.45))*(.6+1.2*v);
+  c=mix(sh,c,smoothstep(0.,.55,k));
+  c+=pal(v+.5)*.2*smoothstep(.62,1.,v)*k;
+  c+=seam*.05;
   c=mix(c,c*c,clamp(DEP/8.,0.,1.));
   c+=lu*.5;
-  float gl=step(.985,h21(vec2(floor(uv.y*60.),floor(T*8.))));
-  c=mix(c,c.gbr,gl);
   c*=1.-.55*pow(length(uv-.5)*1.2,2.);
   c+=(h21(gl_FragCoord.xy+fract(T*7.))-.5)*.035;
   gl_FragColor=vec4(c,1.);
@@ -54,10 +59,8 @@ void main(){
         const out = i === 0;   // every nowhere has one way out: it glows steadily while the others flicker
         const to = depth >= 5 ? (r() < .5 ? 'under' : 'well') : out ? H.fresh(REAL.concat(DEEP), r) : q < home * .55 ? H.fresh(DEEP, r) : q < home ? H.fresh(REAL, r) : q < .3 && depth > 1 ? segs.slice(0, -1).join('/') + '/' + H.word(r) : path + '/' + H.word(r);
         const d = { x: dx, y: dy, h: 0, on: false, out, k: 'door' + i }; doors.push(d);
-        // touched once it opens a crack, and what is behind it shows faintly; touched again it flares and takes you
-        d.lab = H.el('div', `left:${dx * 100}%;top:${(dy + .065) * 100}%;right:auto;bottom:auto;transform:translateX(-50%);font:italic 13px Georgia;color:#fff;mix-blend-mode:difference;opacity:0;transition:opacity 1.4s;pointer-events:none;white-space:nowrap`);
-        d.lab.textContent = H.NAMES[to] ?? to.split('/').pop().replace(/-/g, ' ');
-        H.door(dx - .04, dy - .05, .08, .1, null, { hover: v => { d.on = v }, go: () => { if (H.arm(d.k)) { d.on = true; d.h = 2.2; H.go(to) } else { d.ajar = 1; d.lab.style.opacity = .55; H.thud(160 + r() * 120, .9, .25); H.blip(90, 3, .03) } }, tone: 200 + r() * 600, cursor: 'pointer' });
+        // touched once it opens a crack and stays lit; touched again it flares and takes you
+        H.door(dx - .04, dy - .05, .08, .1, null, { hover: v => { d.on = v }, go: () => { if (H.arm(d.k)) { d.on = true; d.h = 2.2; H.go(to) } else { d.ajar = 1; H.thud(160 + r() * 120, .9, .25); H.blip(90, 3, .03) } }, tone: 200 + r() * 600, cursor: 'pointer' });
       }
       while (doors.length < 3) doors.push({ x: -9, y: -9, h: 0, pad: 1 });
       if (r() < .55) {
@@ -82,7 +85,7 @@ void main(){
       H.loop(dt => {
         for (const d of doors) {   // doors breathe faintly, and stir as you draw near
           const near = Math.max(0, 1 - Math.hypot(P.nx - d.x, (P.ny - d.y) * innerHeight / innerWidth) / .25);
-          if (d.ajar && !ajar(d)) { d.ajar = 0; d.lab.style.opacity = 0 }
+          if (d.ajar && !ajar(d)) d.ajar = 0
           const want = d.ajar ? 1.5 + .3 * Math.sin(performance.now() / 300) : d.on ? 1 : Math.max(near * .6, d.out ? .32 : .1 + .1 * Math.sin(performance.now() / 700 + d.x * 9) * (Math.random() < .1 ? 0 : 1));
           d.h += (want - d.h) * Math.min(1, dt * 3);
         }
@@ -96,6 +99,18 @@ void main(){
       const f = H.filter('lowpass', 400, 2 + r() * 8, H.gain(.06, bus));
       H.osc(H.pick(types, r), base, f); H.osc(H.pick(types, r), base * (1.498 + r() * .01), H.gain(.6, f)); H.osc('sine', base * 2.01, H.gain(.5, f));
       H.osc('sine', .05 + r() * .3, H.gain(150, f.frequency));
+      // every address has its own weather, grown from its name
+      const wfq = 200 + r() * 900, wq = .8 + r() * 3, wv = .005 / (.577 * Math.sqrt(wfq / wq / 24000));
+      const wg = H.gain(wv, bus), wf = H.filter('bandpass', wfq, wq, wg); H.noise(wf); H.lfo(.03 + r() * .08, wfq * .35, wf.frequency); H.lfo(.05 + r() * .1, wv * .6, wg.gain);
+      // and one thing that lives there, always the same thing at the same address
+      const far = H.filter('lowpass', 700 + r() * 900, .7, bus), note = base * 4 * Math.pow(2, (r() * 12 | 0) / 12), tick = 900 + r() * 400; let k = 0;
+      [
+        () => H.every(tick, () => H.thud((k = !k) ? 2100 : 1650, .03, .04)),   // a clock in a room no one is in
+        () => H.sometimes(5000, 16000, () => H.blip(note * 4 * (1 + Math.random() * .2), .08, .014)),   // a drip
+        () => H.sometimes(14000, 40000, () => { H.tone(note * .5, .008, 1.5, 4, 'sawtooth', far); H.tone(note * .595, .007, 1.5, 4, 'sawtooth', far); H.hush(160, 1, .2, 4, 8, far) }),   // a train that does not stop here
+        () => H.sometimes(9000, 20000, () => { H.hush(520, 1.4, .1, 1.5, 1.6, far); H.hush(380, 1.2, .08, 1.2, 2.6, far, 2.6) }),   // breathing
+        () => H.sometimes(12000, 34000, () => [0, 2, -3].forEach((n, i) => H.tone(note * Math.pow(2, n / 12), .008, .3, 1.8, 'sine', far, i * 1.1)))   // someone humming three notes of something
+      ][r() * 5 | 0]();
       s = { f };
     }
   });

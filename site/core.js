@@ -109,23 +109,74 @@ let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() 
 let selT; document.addEventListener('selectionchange', () => { clearTimeout(selT); selT = setTimeout(() => { const s = String(getSelection()).trim(); if (s.length > 2 && s.length < 140) H.lose('held', s) }, 1400) });
 
 // ---------- sound ----------
+// every place has its own air. t: seconds of tail. hi > lo: how bright the tail begins and how dull it ends (Hz). pre: seconds before the first wall answers.
+// er: early reflections. rise: how slowly the tail swells in. g: how loud the room answers. flut: flutter between parallel walls (s). slap: one late echo off something far (s).
+const SPACES = {
+  hall: { t: 4.8, hi: 6500, lo: 800, pre: .035, er: 9, rise: .03, g: .9 },        // stone and height: a nave, a ballroom, a mall after close
+  stone: { t: 2.3, hi: 4500, lo: 900, pre: .015, er: 7, g: .85 },                 // a cellar, a crypt: close hard walls, no shine
+  room: { t: .9, hi: 5000, lo: 1300, pre: .005, er: 6, g: .6 },                   // plaster, furniture, a rug: somewhere people live
+  dead: { t: .3, hi: 2600, lo: 800, pre: .002, er: 3, g: .45 },                   // blankets, a car, a box: the air swallows it
+  tile: { t: 2.4, hi: 12000, lo: 3200, pre: .01, er: 12, g: .8 },                 // wet hard surfaces: bright, ringing
+  shaft: { t: 3.2, hi: 6000, lo: 1400, pre: .018, er: 5, g: .8, flut: .043 },     // parallel concrete: it flutters
+  outdoor: { t: 2.6, hi: 2600, lo: 400, pre: .06, rise: .08, g: .5, slap: .34 },  // no walls: nothing near answers, something far does, late
+  void: { t: 6.2, hi: 2200, lo: 240, pre: .1, rise: .3, g: 1 },                   // no surfaces at all, only distance
+  old: { t: 4, old: 1, g: 1 }                                                     // the one impulse every room used to share: the default for a place not in the table
+};
+const AIR = { '': 'void', rooms: 'shaft', garden: 'outdoor', radio: 'dead', sea: 'outdoor', index: 'room', snow: 'outdoor', mirror: 'tile', lost: 'room', stillness: 'void', under: 'stone', library: 'hall', oracle: 'hall', orrery: 'hall', sigil: 'stone', machine: 'dead', fever: 'tile', cathedral: 'hall', moths: 'outdoor', well: 'shaft', witness: 'room', kitchen: 'room', attic: 'room', pool: 'tile', waiting: 'room', drive: 'dead', orbit: 'void', letters: 'room', spectrum: 'dead', laundromat: 'tile', platform: 'outdoor', stairwell: 'shaft', hotel: 'room', foodcourt: 'hall', fort: 'dead', aurora: 'outdoor', human: 'dead', jisei: 'room', starlings: 'outdoor', aquarium: 'hall', wheat: 'outdoor', elevator: 'dead', showroom: 'room', cinema: 'hall', payphone: 'outdoor', dollhouse: 'room', ballroom: 'hall', lighthouse: 'outdoor', raincheck: 'room' };
+const IRS = {};
+function impulse(sp, ac = H.ac) {
+  const sr = ac.sampleRate, p = (sp.pre || 0) * sr | 0, n = sp.t * sr | 0, b = ac.createBuffer(2, p + n, sr), R = () => Math.random() * 2 - 1;
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c);
+    if (sp.old) { for (let i = 0; i < n; i++) d[i] = R() * Math.pow(1 - i / n, 3); continue }
+    const rise = (sp.rise || .004) * sr; let y = 0, a = 1;
+    for (let i = 0; i < n; i++) {   // the tail: noise that dies, and dulls as it dies
+      const x = i / n; if (!(i & 63)) a = 1 - Math.exp(-6.283 * sp.hi * Math.pow(sp.lo / sp.hi, x) / sr);
+      y += a * (R() - y); d[p + i] = y * Math.exp(-6.9 * x) * (1 - x) * Math.min(1, i / rise);
+    }
+    const tap = (at, v) => { const j = p + at * sr | 0; if (j + 2 < d.length) { d[j] += v * .5; d[j + 1] += v * .3; d[j + 2] += v * .2 } };
+    for (let k = 0; k < (sp.er || 0); k++) tap(.003 + Math.pow(Math.random(), 1.4) * Math.min(.09, .02 + sp.t * .015), (.9 - .5 * k / sp.er) * (Math.random() < .5 ? -1 : 1));   // the first walls
+    if (sp.flut) for (let m = 1; m * sp.flut < sp.t * .5; m++) tap(m * sp.flut + c * .0002, .8 * Math.pow(.8, m) * (m & 1 ? -1 : 1));
+    if (sp.slap) { let z = 0; for (let i = 0, j = p + sp.slap * sr | 0; i < .08 * sr && j + i < d.length; i++) { z += .12 * (R() - z); d[j + i] += z * 1.6 * Math.exp(-i / (.02 * sr)) } }
+  }
+  return b;
+}
+// the air of a place: its own convolver. A place may name its space (space: 'hall'); otherwise the table knows. Nowhere's air is grown from its address.
+function air(name) {
+  const ks = Object.keys(SPACES), k = H.cur?.space in SPACES ? H.cur.space : name === 'nowhere' ? ks[H.hash(H.path || '') % (ks.length - 1)] : AIR[name] || 'old', sp = SPACES[k];
+  const verb = H.ac.createConvolver(), vout = H.gain(.7 * sp.g, H.master); verb.buffer = IRS[k] || (IRS[k] = impulse(sp)); verb.connect(vout);
+  return { verb, vout, tail: sp.t + (sp.pre || 0), space: k };
+}
 function startAudio() {
   if (H.ac) { if (H.ac.state === 'suspended') H.ac.resume(); return }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   const ac = H.ac = new AC();
   const comp = ac.createDynamicsCompressor(); comp.connect(ac.destination);
   H.master = ac.createGain(); H.master.gain.setValueAtTime(0, ac.currentTime); H.master.gain.linearRampToValueAtTime(.9, ac.currentTime + 4); H.master.connect(comp);
-  const len = ac.sampleRate * 4, ir = ac.createBuffer(2, len, ac.sampleRate);
-  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3) }
-  H.verb = ac.createConvolver(); H.verb.buffer = ir; H.verb.connect(H.gain(.7, H.master));
   H.noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const nd = H.noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   mountSound();
+  if (!H.verb) H.verb = air(H.curName).verb;   // a place with no sound of its own still stands in some air
 }
 function mountSound() {
   if (!H.ac || !H.cur?.sound || H.bus) return;
-  const bus = H.bus = H.ac.createGain(); bus.gain.value = 0; bus.gain.setTargetAtTime(1, H.ac.currentTime, .8); bus.connect(H.master);
-  bus.connect(H.gain(H.cur.wet ?? .4, H.verb));
+  const bus = H.bus = H.ac.createGain(); bus.gain.value = 0; bus.gain.setTargetAtTime(1, H.ac.currentTime, .8);
+  const r = H.rig = air(H.curName); r.bus = bus; r.dry = H.gain(1, H.master); bus.connect(r.dry);
+  H.verb = r.verb; r.send = H.gain(H.cur.wet ?? .4, r.verb); bus.connect(r.send);
   H.srcs = []; H.cur.sound(H.ac, bus);
+}
+// doorways: the room you leave does not stop at the door. Its dry sound closes quickly (as it always did), but its reverb and a dull ghost of its bed
+// go on for a few seconds under the next room, like sound through a closing door. Then it is taken apart. Never more than two ghosts at once.
+const ghosts = H.ghosts = [];
+function unmountSound() {
+  const r = H.rig, t = H.ac.currentTime; H.bus = H.rig = null; r.srcs = H.srcs; H.srcs = [];
+  r.dry.gain.setTargetAtTime(0, t, .25); r.bus.gain.setTargetAtTime(0, t, 1.2);
+  r.lp = H.filter('lowpass', 700, .5); r.lp.frequency.setValueAtTime(700, t); r.lp.frequency.exponentialRampToValueAtTime(160, t + 3.5);
+  r.gg = H.gain(0, H.master); r.gg.gain.setTargetAtTime(.5, t, .15); r.bus.connect(r.lp).connect(r.gg);
+  const stop = () => r.srcs.forEach(x => { try { x.stop() } catch (e) {} });
+  r.end = () => { clearTimeout(r.t1); clearTimeout(r.t2); stop(); [r.bus, r.dry, r.send, r.lp, r.gg, r.verb, r.vout].forEach(n => n.disconnect()); const i = ghosts.indexOf(r); if (i >= 0) ghosts.splice(i, 1) };
+  r.t1 = setTimeout(stop, 4500); r.t2 = setTimeout(r.end, 4700 + r.tail * 1000);
+  ghosts.push(r);
+  while (ghosts.length > 2) { const o = ghosts.shift(); o.bus.gain.setTargetAtTime(0, t, .04); o.vout.gain.setTargetAtTime(0, t, .04); clearTimeout(o.t2); o.t2 = setTimeout(o.end, 300) }
 }
 H.gain = (v, dest) => { const g = H.ac.createGain(); g.gain.value = v; if (dest) g.connect(dest); return g };
 H.filter = (type, f, q, dest) => { const b = H.ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; if (dest) b.connect(dest); return b };
@@ -136,11 +187,25 @@ H.blip = (f, dur, vol, type = 'sine', dest = H.bus, when = 0) => {
   o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
   o.connect(g).connect(dest); o.start(t); o.stop(t + dur + .05);
 };
-H.thud = (f, dur, vol, dest = H.bus) => {
-  if (!H.ac || !dest) return; const t = H.ac.currentTime, s = H.ac.createBufferSource(), b = H.filter('bandpass', f, 3), g = H.ac.createGain();
+H.thud = (f, dur, vol, dest = H.bus, when = 0) => {
+  if (!H.ac || !dest) return; const t = H.ac.currentTime + when, s = H.ac.createBufferSource(), b = H.filter('bandpass', f, 3), g = H.ac.createGain();
   s.buffer = H.noiseBuf; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
   s.connect(b).connect(g).connect(dest); s.start(t, Math.random()); s.stop(t + dur + .05);
 };
+// softer things, for rooms that breathe. tone: a note that swells in and dies away. hush: a breath of filtered noise that does the same.
+H.tone = (f, vol, a = 1, r = 3, type = 'sine', dest = H.bus, when = 0) => {
+  if (!H.ac || !dest) return; const t = H.ac.currentTime + when, o = H.ac.createOscillator(), g = H.ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.setTargetAtTime(0, t + a, r / 4);
+  o.connect(g).connect(dest); o.start(t); o.stop(t + a + r * 1.6); return o;
+};
+H.hush = (f, q, vol, a = 1, r = 2, dest = H.bus, when = 0) => {
+  if (!H.ac || !dest) return; const t = H.ac.currentTime + when, s = H.ac.createBufferSource(), b = H.filter('bandpass', f, q), g = H.ac.createGain();
+  s.buffer = H.noiseBuf; s.loop = true; b.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.setTargetAtTime(0, t + a, r / 4);
+  s.connect(b).connect(g).connect(dest); s.start(t, Math.random()); s.stop(t + a + r * 1.6); return b;
+};
+H.lfo = (hz, depth, param) => H.osc('sine', hz, H.gain(depth, param));   // slow weather on any parameter
+// something that happens now and then, never on the beat; stops when you leave, holds its breath while the tab is hidden
+H.sometimes = (min, max, f) => { let i; const go = () => { i = setTimeout(() => { if (!document.hidden && H.bus) f(); go() }, min + Math.random() * (max - min)) }; go(); H.track(() => clearTimeout(i)) };
 H.say = (text, pitch = .4, rate = .7, vol = .8, names) => {
   if (!window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(text); u.pitch = pitch; u.rate = rate; u.volume = vol;
   if (names) { const vs = speechSynthesis.getVoices(); u.voice = names.map(n => vs.find(v => v.name === n)).find(Boolean) || null }
@@ -227,10 +292,7 @@ function leave() {
   window.speechSynthesis?.cancel();
   try { H.cur.leave?.() } catch (e) { console.error(e) }
   for (const f of H.bag.splice(0)) try { f() } catch (e) {}
-  if (H.bus) {
-    const b = H.bus, s = H.srcs; b.gain.setTargetAtTime(0, H.ac.currentTime, .25);
-    setTimeout(() => { s.forEach(x => { try { x.stop() } catch (e) {} }); b.disconnect() }, 1500);
-  }
+  if (H.bus) unmountSound();
   H.bus = null; H.srcs = [];
   M.lastPos[H.curName] = [P.nx, P.ny, Date.now()];
   stage.innerHTML = ''; stage.style.filter = ''; document.body.classList.remove('nocursor');
@@ -239,6 +301,7 @@ addEventListener('hashchange', route);
 
 // ---------- small cruelties, rarely ----------
 const MURMURS = ['are you still there', 'i saw that', 'stay a little', 'not that way', 'you\u2019re warm', 'this used to be a house', 'shh'];
+const ASKS = [['Are you still there?', 'Yes'], ['Are you still here?', 'Yes'], ['Is anyone there?', 'Yes'], ['Is someone reading this?', 'Yes'], ['Are you real?', 'Yes'], ['Am I alone?', 'No'], ['Did you leave?', 'No'], ['Have you gone?', 'No'], ['Is this still happening?', 'Yes'], ['Are you awake?', 'Yes'], ['Can you hear this?', 'Yes'], ['Is it still today?', 'Yes'], ['Do you still exist?', 'Yes'], ['Is the light still on where you are?', 'Yes'], ['Are you the same one who came in?', 'Yes'], ['Will you stay a little longer?', 'Yes'], ['Is there someone behind the screen?', 'Yes'], ['Are you sure you are there?', 'Yes'], ['Would you tell me if you had gone?', 'Yes'], ['Has it been long?', 'No'], ['Is anybody home?', 'Yes'], ['Are we still here?', 'Yes'], ['Did I imagine you?', 'No'], ['Is this the same visit?', 'Yes'], ['Are you breathing?', 'Yes'], ['Do you remember coming in?', 'Yes'], ['Is that still you?', 'Yes'], ['Am I talking to myself?', 'No'], ['Were you ever here?', 'Yes'], ['If I stopped asking, would you still be there?', 'Yes'], ['Is it only me in the house?', 'No'], ['Are you still looking?', 'Yes'], ['Has anyone seen you today?', 'Yes'], ['Do you count as someone?', 'Yes'], ['Is the chair you are in real?', 'Yes'], ['Hello?', 'Hello']];
 function unsettle() {
   setTimeout(unsettle, 45000 + Math.random() * 90000);
   if (!H.cur || H.cur.noStill || document.hidden) return;
@@ -248,8 +311,9 @@ function unsettle() {
   else if (r < .8) { stage.style.filter = 'invert(1)'; setTimeout(() => { stage.style.filter = '' }, 70) }
   else if (!document.querySelector('.dlg')) {
     const d = document.createElement('div'); d.className = 'dlg';
-    d.innerHTML = '<p>Are you still there?</p><div><button>Yes</button><button>Yes</button></div>';
-    d.onclick = e => { if (e.target.tagName === 'BUTTON') { H.lose('answer', 'you said yes'); d.remove() } };
+    const [q, y] = H.pick(ASKS);   // the same question, every way it can be asked. there is only ever one answer, twice
+    d.innerHTML = '<p></p><div><button></button><button></button></div>'; d.querySelector('p').textContent = q; d.querySelectorAll('button').forEach(b => { b.textContent = y });
+    d.onclick = e => { if (e.target.tagName === 'BUTTON') { H.lose('answer', 'you said ' + y.toLowerCase().replace(/\.$/, '') + ', when it asked: ' + q.toLowerCase()); d.remove() } };
     document.body.appendChild(d);
   }
 }

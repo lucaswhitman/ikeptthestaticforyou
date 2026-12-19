@@ -153,7 +153,7 @@ void main(){
       const foot = H.el('div', 'position:absolute;inset:auto 0 3.5vh 0;text-align:center;font:italic 12px Georgia;color:rgba(235,220,190,.38);letter-spacing:.06em;pointer-events:auto');
       const lv = document.createElement('span'); lv.textContent = 'stand up'; lv.style.cssText = 'cursor:pointer;border-bottom:1px solid rgba(235,220,190,.2)'; 
       const count = document.createElement('span');
-      const dot = document.createTextNode(' \u00b7 '); foot.append(count, dot, lv);
+      const dot = document.createTextNode(' \u00b7 '); foot.append(H.motif.clock.text + ' \u00b7 ', count, dot, lv);   // the hour it has been in here since you first came
       lv.onclick = e => { e.stopPropagation(); leave() };
       const leave = () => { if (!st.gone) { st.gone = true; m.jiseiAt = at; H.save(); H.go(H.fresh(st.snow ? ['snow', 'garden', 'stillness', 'cathedral'] : ['garden', 'stillness', 'cathedral', 'sea'])) } };
 

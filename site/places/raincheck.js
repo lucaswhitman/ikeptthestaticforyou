@@ -30,7 +30,7 @@ vec2 layer(vec2 uv,float t){
   return vec2(drop+dl*r*front,tr);
 }
 float stat(vec2 uv,float t){uv*=40.;vec2 id=floor(uv);uv=fract(uv)-.5;vec3 n=N13(id.x*107.45+id.y*3543.654);return smoothstep(.3,0.,length(uv-(n.xy-.5)*.7))*fract(n.z*10.)*saw(.025,fract(t+n.z));}
-vec2 drops(vec2 uv,float t){vec2 m1=layer(uv,t),m2=layer(uv*1.85,t)*.75;return vec2(smoothstep(.3,1.,stat(uv,t)*.7+m1.x+m2.x),max(m1.y,m2.y));}
+vec2 drops(vec2 uv,float t){vec2 m1=layer(uv,t),m2=layer(uv*1.85,t)*.75;return vec2(smoothstep(.3,1.,stat(uv,t)*1.3+stat(uv*.62+5.3,t*.6+.4)*1.1+m1.x+m2.x),max(m1.y,m2.y));}   // runners, and small still beads between them
 // a light seen through wet glass: a disc the size of how out of focus it is
 vec3 bok(vec2 q,vec2 c,float r,vec3 col,float b){float R0=r+b*.04,d=length(q-c);
   return col*(smoothstep(R0,R0*.82-.001,d)*(.75+.25*smoothstep(R0*.3,R0,d))*pow(r/R0,1.1)+.0018*r/(d*d+.0003)*(1.-b*.5));}
@@ -38,22 +38,39 @@ vec3 bok(vec2 q,vec2 c,float r,vec3 col,float b){float R0=r+b*.04,d=length(q-c);
 vec3 street(vec2 q,float b){
   float s=.002+b*.03;
   vec3 c=mix(vec3(.02,.024,.045),vec3(.06,.045,.055),smoothstep(.45,.1,q.y));
-  c=mix(c,mix(vec3(.6,.62,.66),vec3(.46,.48,.53),q.y*2.),DAY);
+  if(DAY>.01)c=mix(c,mix(vec3(.62,.63,.66),vec3(.4,.43,.5),q.y*2.)*(.86+.3*fbm(q*vec2(2.5,6.)+vec2(T*.006,0.))),DAY);   // a low sky, moving
   float bi=floor((q.x+5.)/.34),roof=.25+.14*h2(vec2(bi,7.));
   float fac=smoothstep(s,-s,q.y-roof);
-  vec3 fc=mix(vec3(.02,.017,.02),vec3(.27,.26,.26)*(.8+.3*h2(vec2(bi,3.))),DAY);
+  float bf=fract((q.x+5.)/.34);
+  vec3 fc=mix(vec3(.02,.017,.02),vec3(.25,.24,.24)*(.62+.6*h2(vec2(bi,3.)))*mix(vec3(1.08,.93,.84),vec3(.86,.95,1.06),h2(vec2(bi,17.)))*(1.-.3*smoothstep(.04+b*.1,.0,min(bf,1.-bf))),DAY);   // by day each front is its own brick, its own stone
   vec2 wg=vec2((q.x+5.)/.04,(q.y-.04)/.05),wi=floor(wg),wf=fract(wg)-.5;
   float wr=length(max(abs(wf)-vec2(.2,.26)*(1.-b*.85),0.)),sg=.03+b*.32,win=exp(-wr*wr/(sg*sg))*(1.-b*.45)*smoothstep(.05,.08,q.y)*smoothstep(roof-.01,roof-.04,q.y);
   float lit=step(.62+F*.25,h2(wi+bi*3.1));
   vec3 wc=mix(vec3(1.,.64,.34),vec3(.55,.72,1.),step(.82,h2(wi*1.7)))*(.35+.3*h2(wi.yx))*lit*(1.-DAY*.75);
   fc=mix(fc,fc*.6+wc+vec3(.04,.045,.05)*DAY,win);
+  if(DAY>.01){float sb=.003+b*.02,bx=(bf-.5)*.34,k=h2(vec2(bi,11.));   // by day: shop windows lit against the grey, an awning over each
+    fc=mix(fc,vec3(.85,.66,.42)*(.45+.4*h2(vec2(bi,13.))),fill(b2(vec2(bx,q.y-.046),vec2(.07+.06*h2(vec2(bi,19.)),.03)),sb)*DAY*.8*step(.2,h2(vec2(bi,23.))));
+    vec3 awc=k<.35?vec3(.5,.14,.11):k<.7?vec3(.13,.3,.24):vec3(.62,.5,.24);
+    fc=mix(fc,awc*(.75+.25*step(.5,fract(q.x*70.))),fill(b2(vec2(bx,q.y-.09),vec2(.09+.06*h2(vec2(bi,19.)),.011)),sb)*DAY*.9*step(.45,h2(vec2(bi,29.))));}
   c=mix(c,fc,fac);
   c+=vec3(1.,.55,.25)*.07*exp(-pow((q.y-.035)/(.02+b*.03),2.))*(1.-DAY*.6)*(1.-F*.5);
   float road=smoothstep(s,-s,q.y);
-  c=mix(c,mix(vec3(.012,.012,.02),vec3(.3,.31,.33),DAY),road);
+  c=mix(c,mix(vec3(.012,.012,.02),vec3(.27,.28,.31),DAY),road);
+  if(DAY>.01){float sb=.003+b*.02;
+    c+=road*DAY*(vec3(.2,.21,.23)*n2(vec2(q.x*26.,q.y*5.))-.06);   // the wet road holds the sky in long smears
+    for(int k=0;k<2;k++){float fk=float(k),ph=fract(T*(.05+.025*fk)+fk*.5),x=(ph*3.-1.5)*(fk<.5?1.:-1.);   // the cars have bodies by day
+      float cb=min(b2(q-vec2(x,.004),vec2(.07,.014))-.006,b2(q-vec2(x-.008*(fk<.5?1.:-1.),.03),vec2(.036,.008))-.008);
+      c=mix(c,(fk<.5?vec3(.1,.12,.16):vec3(.2,.07,.06)),fill(cb,sb)*DAY*.9);}
+    for(int k=0;k<3;k++){float fk=float(k),dir=fk==1.?-1.:1.,ph=fract(T*(.009+.004*fk)+fk*.41+.2),x=(ph*3.8-1.9)*dir;   // people going past under umbrellas, none of them her
+      vec2 u=q-vec2(x,-.014+.0015*sin(T*(5.+fk)+fk));
+      float um=max(length(u-vec2(0.,.047))-.026,.051-u.y),bd=b2(u-vec2(0.,.025),vec2(.0065,.027));
+      vec3 uc=fk<.5?vec3(.56,.1,.08):fk<1.5?vec3(.07,.08,.1):vec3(.72,.6,.22);
+      c=mix(c,vec3(.07,.07,.08),fill(bd,sb)*DAY*.85);c=mix(c,uc,fill(um,sb)*DAY*.92);
+      c=mix(c,c*.55+uc*.2,road*exp(-abs(u.x)*110.)*DAY*.6);}}
   vec3 L=vec3(0.);
   for(int k=0;k<5;k++){float x=-1.2+float(k)*.62+.05*sin(float(k)*4.);vec3 lc=vec3(1.,.56,.22)*(1.-DAY*.85);
-    L+=bok(q,vec2(x,.215),.009,lc*5.,b);L+=lc*road*exp(-abs(q.x-x)*(70.-b*55.))*exp(q.y*12.)*.35;}
+    L+=bok(q,vec2(x,.215),.009,lc*5.,b);L+=lc*road*exp(-abs(q.x-x)*(70.-b*55.))*exp(q.y*12.)*.35;
+    if(DAY>.01)c=mix(c,vec3(.06,.07,.07),DAY*.85*max(fill(abs(q.x-x)-.0022,.002+b*.012)*step(-.005,q.y)*step(q.y,.215),fill(b2(q-vec2(x+.012,.217),vec2(.014,.004)),.002+b*.012)));}   // the lamp posts, unlit
   float fl=step(.08,fract(sin(floor(T*7.)*91.7)*43.1));
   float nd=b2(q-vec2(.3,.085),vec2(.06,.006));vec3 nc=vec3(1.,.22,.5)*fl*(1.-DAY*.5);
   L+=nc*(fill(nd,.002+b*.03)*.9+.0008/(max(nd,0.)*max(nd,0.)+.0006)*.12);
@@ -163,8 +180,11 @@ void main(){
     vec2 n=vec2(drops(gp+e,t).x-c.x,drops(gp+e.yx,t).x-c.x);
     vec2 fu=vec2((p.x-WIN.x)/(xr-WIN.x),(p.y-WIN.z)/(WIN.w-WIN.z));
     float fog=inWin?texture2D(FG,fu).r:mix(.7,.15,OPEN)*smoothstep(WIN.w,-.1,p.y);
-    float bl=mix(.18,1.,fog);bl=mix(bl,.03,max(c.x,c.y*.8));
-    vec3 sc=street(p+par+n*1.3,bl);
+    float bl=mix(.18,1.,fog)*(1.-.55*DAY),bead=c.x;bl=mix(bl,.06,c.y*.85);   // where a drop has run, the glass is clear
+    vec3 sc=street(p+par+n*1.3*(1.-bead),bl);
+    vec2 gr=n/.0012;float gl=length(gr)+1e-4;vec2 gd=gr/gl;
+    // each bead is a lens: the whole blurred street again, upside down and small and sharp
+    if(bead>.02){vec3 mini=street(p+par+gd*min(gl*.0045,.3),min(bl+.25,.8));sc=mix(sc,mini*1.7+sc*.25+vec3(.012,.012,.016),smoothstep(.04,.3,bead));}
     // the room behind you, reflected: lamps going out one by one, people leaving
     vec3 rf=vec3(0.);
     for(int i=0;i<6;i++){float fi=float(i),on=i==0?1.:1.-smoothstep(.08+fi*.13,.12+fi*.13,F);
@@ -179,8 +199,11 @@ void main(){
     sc+=rf*LT*(1.-DK*.85)*(.65-.45*DAY);
     vec3 fogc=vec3(.12,.085,.06)*LT*(1.-DK*.8)+vec3(.42,.44,.47)*DAY+sc*.3;
     float haze=fog*(1.-c.x)*(1.-c.y*.9);
-    sc=mix(sc,fogc,haze*.6)+vec3(.5,.45,.4)*haze*step(.985,h2(floor(p*500.)))*.08;
-    sc+=vec3(1.,.8,.6)*c.x*pow(max(n.y*30.+n.x*10.,0.),2.)*.05*LT;
+    sc=mix(sc,fogc,haze*(.6-.28*DAY))+vec3(.5,.45,.4)*haze*step(.985,h2(floor(p*500.)))*.08;
+    sc*=1.-.6*smoothstep(.0,.1,bead)*smoothstep(.5,.14,bead);   // a thin dark rim
+    vec3 glc=vec3(1.,.82,.6)*LT*(1.-DK*.8)+vec3(.85,.9,1.)*DAY;
+    sc+=glc*(pow(max(dot(gd,vec2(.6,-.8)),0.),9.)*smoothstep(.2,.5,bead)*smoothstep(1.,.7,bead)*1.1   // the lamp, caught on its shoulder
+      +pow(max(dot(gd,vec2(-.6,.8)),0.),3.)*smoothstep(.1,.35,bead)*smoothstep(.85,.4,bead)*.16);   // and a crescent of it pooled on the far side
     sc=mix(sc,sc*vec3(.82,.92,1.15)+vec3(.0,.01,.03),OPEN*.5);
     col=sc;
   }
