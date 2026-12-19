@@ -74,28 +74,36 @@ vec3 lightAt(vec2 p){vec2 d=p-LPp;return vec3(1.,.78,.55)*LT*(.48+1.2/(1.+dot(d,
 float heart(vec2 p){p.x=abs(p.x);if(p.y+p.x>1.)return length(p-vec2(.25,.75))-.3536;vec2 k=.5*vec2(max(p.x+p.y,0.));return sqrt(min(dot(p-vec2(0.,1.),p-vec2(0.,1.)),dot(p-k,p-k)))*sign(p.x-p.y);}
 // a cup on a saucer: yours, or theirs
 void cup(inout vec3 col,vec2 p,vec3 C,float mine,float hov){
-  vec2 q=(p-C.xy)/C.z;float px=.006/C.z;vec3 li=lightAt(p);
-  col*=1.-.35*fill(ell(q-vec2(.1,-.38),vec2(1.55,.55)),.3);
+  vec2 q=(p-C.xy)/C.z;float px=.006/C.z;vec3 li=lightAt(p);const float HB=.95,SY=-.93;   // body height; the saucer's centre
+  col*=1.-.5*fill(ell(q-vec2(.16,SY-.12),vec2(1.75,.68)),.45);col*=1.-.4*fill(ell(q-vec2(.05,SY-.06),vec2(1.5,.56)),.08);   // shadow on the marble
   vec3 por=vec3(1.,.97,.9)*1.7*(1.+hov*.15);vec3 ink=vec3(.1,.07,.05)*li;
-  float sa=ell(q-vec2(0.,-.3),vec2(1.45,.5));
+  float se=ell(q-vec2(0.,SY-.07),vec2(1.45,.55));   // the saucer's edge, its thickness
+  col=mix(col,por*li*.42,fill(se,px));
+  float sa=ell(q-vec2(0.,SY),vec2(1.48,.58));
   col=mix(col,ink,fill(sa-px,px)*.55);
-  if(sa<px){vec3 sc=por*(.8+.2*smoothstep(-.5,.1,q.y+.3));sc*=1.-.18*fill(ell(q-vec2(0.,-.3),vec2(1.,.33)),.06);
-    sc+=.25*smoothstep(.05,.0,abs(ell(q-vec2(0.,-.29),vec2(1.38,.45))))*step(-.3,q.y);
+  if(sa<px){vec3 sc=por*(.72+.28*smoothstep(-.6,.2,q.y-SY));float wl=ell(q-vec2(0.,SY+.01),vec2(.98,.37));
+    sc*=1.-.22*fill(wl,.08)*smoothstep(-.4,.2,q.y-SY);   // the well, shaded on its far side
+    sc*=1.-.35*fill(ell(q-vec2(.1,SY-.02),vec2(.8,.3)),.2);   // the cup's own shadow in it
+    sc+=.3*smoothstep(.06,.0,abs(ell(q-vec2(0.,SY+.015),vec2(1.4,.52))))*step(SY,q.y);
     col=mix(col,sc*li,fill(sa,px));}
-  if(mine>.5){float sp=min(sgd(q,vec2(.8,-.52),vec2(1.35,-.38))-.035,ell(q-vec2(.66,-.56),vec2(.15,.07)));
-    col=mix(col,vec3(.55,.55,.58)*li*(.7+.6*smoothstep(.03,-.03,sgd(q,vec2(.8,-.5),vec2(1.35,-.36))-.01)),fill(sp,px));
-    if(MONEY>0.){for(int i=0;i<3;i++){float fi=float(i);vec2 cq=q-vec2(-1.55+fi*.28,-.66-.07*fi);float cd=ell(cq,vec2(.15,.065));
+  if(mine>.5){float sp=min(sgd(q,vec2(.8,SY-.24),vec2(1.35,SY-.1))-.035,ell(q-vec2(.66,SY-.28),vec2(.15,.07)));
+    col=mix(col,vec3(.55,.55,.58)*li*(.7+.6*smoothstep(.03,-.03,sgd(q,vec2(.8,SY-.22),vec2(1.35,SY-.08))-.01)),fill(sp,px));
+    if(MONEY>0.){for(int i=0;i<3;i++){float fi=float(i);vec2 cq=q-vec2(-1.6+fi*.28,SY-.4-.07*fi);float cd=ell(cq,vec2(.15,.065));
       col=mix(col,mix(vec3(.75,.6,.3),vec3(.7,.7,.72),step(1.,fi))*li*(.7+.5*smoothstep(.0,.06,cq.y)),fill(cd,px)*MONEY);}
-      float bd=b2(vec2(q.x+1.25,q.y+.98)+vec2(.0,q.x*.08),vec2(.45,.13));col=mix(col,vec3(.5,.56,.46)*li*(.85+.15*n2(q*30.)),fill(bd,px)*MONEY);}
+      float bd=b2(vec2(q.x+1.3,q.y-SY+.72)+vec2(.0,q.x*.08),vec2(.45,.13));col=mix(col,vec3(.5,.56,.46)*li*(.85+.15*n2(q*30.)),fill(bd,px)*MONEY);}
   }
   // the handle, then the body
-  float hd=abs(ell(q-vec2(1.02,-.22),vec2(.3,.22)))-.075;if(q.x<.85)hd=1.;
-  col=mix(col,ink,fill(hd-px,px)*.55);col=mix(col,por*li*.85,fill(hd,px));
-  float t=clamp(-q.y/.6,0.,1.),w=mix(1.,.68,t*t);
-  float bd=max(abs(q.x)-w,max(q.y,-q.y-.6));bd=min(bd,ell(q-vec2(0.,-.6),vec2(.68,.12)));
+  vec2 hq=q-vec2(.98,-.4);float hd=abs(ell(hq,vec2(.34,.3)))-.085;if(q.x<.82)hd=1.;
+  col=mix(col,ink,fill(hd-px,px)*.55);col=mix(col,por*li*(.55+.4*smoothstep(-.2,.25,hq.y)),fill(hd,px));
+  float t=clamp(-q.y/HB,0.,1.),w=mix(1.,.64,pow(t,1.7));
+  float bd=max(abs(q.x)-w,max(q.y,-q.y-HB));bd=min(bd,ell(q-vec2(0.,-HB),vec2(.64,.26)));
   col=mix(col,ink,fill(bd-px,px)*.55);
-  if(bd<px){float cyl=sqrt(max(1.-pow(q.x/w,2.),0.));vec3 bc=por*(.45+.55*cyl)*(1.-.25*t);
-    bc+=.35*smoothstep(.08,.0,abs(q.x/w-.5))*(1.-t*.5);bc=bc*li+vec3(.05,.06,.09)*(1.-DAY)*smoothstep(.0,-.8,q.x/w);
+  if(bd<px){float u=clamp(q.x/w,-1.,1.),cyl=sqrt(max(1.-u*u,0.));
+    vec3 bc=por*(.28+.62*pow(cyl,.8))*(1.-.3*t);   // round, lit from the lamp above
+    bc*=.8+.2*smoothstep(-.6,.6,u);
+    bc+=.5*smoothstep(.07,.0,abs(u-.42))*(1.-t*.6)+.18*smoothstep(.12,.0,abs(u+.75))*(1.-DAY)*vec3(.6,.7,1.);   // the lamp; the window behind
+    bc*=1.-.45*smoothstep(.72,1.,t);   // where it meets the saucer
+    bc=bc*li+vec3(.05,.06,.09)*(1.-DAY)*smoothstep(.0,-.8,u);
     col=mix(col,bc,fill(bd,px));}
   // the rim, and what is inside
   float ro=ell(q,vec2(1.,.42));
@@ -132,11 +140,23 @@ void main(){
   vec3 col;
   vec2 par=(M-.5)*vec2(.025,.012);
   float xr=DX-.035,xm=(WIN.x+xr)*.5;
-  bool inWin=pw.x>WIN.x&&pw.x<xr&&pw.y>WIN.z&&pw.y<WIN.w,inDoor=pw.x>DX&&pw.x<WIN.y&&pw.y>-.16&&pw.y<WIN.w;
+  bool inWin=pw.x>WIN.x&&pw.x<xr&&pw.y>WIN.z&&pw.y<WIN.w,inDoor=pw.x>DX&&pw.x<WIN.y&&pw.y>-.145&&pw.y<WIN.w;
   // the wall, warm plaster above, dark wood below
   vec3 wall=vec3(.3,.19,.12)*(.85+.25*fbm(pw*vec2(9.,5.)))*(1.-.15*fbm(pw*40.));
   if(pw.y<WIN.z-.014){wall=vec3(.1,.055,.032)*(.8+.3*fbm(vec2(pw.x*4.,pw.y*60.)));wall*=1.-.4*smoothstep(.43,.47,abs(fract(pw.x*7.)-.5));}
   col=wall*lightAt(pw);
+  const float FLY=-.165;
+  if(pw.y<FLY){float z=1./(.06-pw.y);vec2 fq=vec2(pw.x*z*1.6,z*2.);   // the floor: old boards, going away from you
+    float bdx=fract(fq.x*2.);vec3 fl=vec3(.11,.06,.035)*(.7+.35*fbm(vec2(fq.x*2.,fq.y*14.)+floor(fq.x*2.)*7.))*(1.-.5*smoothstep(.45,.5,abs(bdx-.5)));
+    fl*=lightAt(pw);fl+=vec3(1.,.72,.45)*LT*(1.-DK)*.05*exp(-pow((pw.x-LPp.x)*3.,2.));
+    fl+=(vec3(.08,.09,.13)*(1.-DAY)+vec3(.16,.17,.19)*DAY)*smoothstep(.3,.0,FLY-pw.y)*step(WIN.x,pw.x)*step(pw.x,WIN.y)*.5;   // the window on the varnish
+    fl+=vec3(.25,.3,.4)*OPEN*.35*smoothstep(.12,.0,abs(pw.x-(DX+WIN.y)*.5)-(WIN.y-DX)*.3)*smoothstep(.25,.0,FLY-pw.y);   // the street, under the door
+    fl*=1.-.6*fill(ell(pw-vec2(NT.x+.015,-.205),vec2(.15,.022)),.03);   // under the next table
+    fl*=1.-.5*fill(ell(pw-vec2(CH.x+.01,-.2),vec2(.2,.03)),.05);   // under their chair
+    col=fl;}
+  bool inDr=pw.x>DX&&pw.x<WIN.y;
+  float bb=b2(pw-vec2(0.,FLY+.011),vec2(9.,.011));   // the skirting board
+  if(!inDr){col=mix(col,vec3(.07,.04,.025)*lightAt(pw)*(.8+.5*smoothstep(.006,.011,pw.y-FLY)),fill(bb,.0012));col*=1.-.35*smoothstep(.01,.0,pw.y-FLY-.022)*step(FLY+.022,pw.y)*smoothstep(.03,.0,pw.y-FLY-.022);}
   if(inWin||inDoor){
     float t=T*.18;vec2 gp=p*.85;
     vec2 c=drops(gp,t);vec2 e=vec2(.0012,0.);
@@ -199,7 +219,7 @@ void main(){
     col=mix(col,face*lightAt(pw)*(1.+HOV*step(4.5,HOV)*.25),fill(cd-cr*1.07,.0015));}
   // the next table, where a chair goes up when you are not looking
   vec2 nq=(pw-vec2(NT.x,NT.y))/1.6;   // a table is wider than a chair
-  float nt=min(ell(nq,vec2(.1,.018)),b2(nq-vec2(0.,-.08),vec2(.008,.08)));
+  float nt=min(min(ell(nq,vec2(.1,.018)),b2(nq-vec2(0.,-.04),vec2(.008,.04))),ell(nq-vec2(0.,-.08),vec2(.045,.01)));   // top, stem, foot on the boards
   vec3 dark=vec3(.035,.022,.018)*lightAt(pw)*2.;
   col=mix(col,dark+vec3(.42,.4,.36)*lightAt(pw)*smoothstep(-.012,.0,nq.y)*fill(ell(nq,vec2(.1,.018)),.002),fill(nt,.0015));
   if(CUP>0.){vec2 uq=nq-vec2(0.,.018);float ch=ell(uq,vec2(.075,.012));
@@ -213,7 +233,9 @@ void main(){
   float posts=min(b2(vec2(abs(c.x)-.1,c.y-(CH.y+.12-.115)*.5),vec2(.008,(CH.y+.12-.115)*.5)),b2(vec2(abs(c.x)-.066,c.y-(CH.y+.12-.13+.03)*.5),vec2(.006,(CH.y+.12-.13-.03)*.5)));
   float rail=b2(c-vec2(0.,.03),vec2(.1,.005));
   float chd=min(min(hoop,ihp),min(posts,rail));
-  float seat=ell(c-vec2(0.,.005),vec2(.13,.022));
+  float seat=ell(c-vec2(0.,-.03),vec2(.13,.022));
+  chd=min(chd,b2(vec2(abs(c.x)-.1,c.y+.06),vec2(.008,.06)));   // the back legs, down behind the table
+  col*=1.-.35*fill(min(chd,seat)-.012,.03)*step(.0,pw.y-FLY);   // its shadow on the wall
   vec3 wood=vec3(.14,.07,.035)*lightAt(pw)*(.7+.4*n2(pw*vec2(20.,200.)));
   col=mix(col,wood*.7,fill(seat,.0015));
   col=mix(col,wood+vec3(.25,.15,.08)*LT*(1.-DK)*fill(abs(chd+.005)-.0015,.0015)*smoothstep(-.1,.2,c.y),fill(chd,.0015));
@@ -261,7 +283,6 @@ void main(){
   col+=(h2(fc+fract(T*13.)*91.)-.5)*.05;
   gl_FragColor=vec4(max(col,0.),1.);
 }`;
-  const NAMES = ['sam', 'alex', 'jo', 'em', 'kit', 'noor', 'ray', 'lou'];
   const VM = ['hey, it\u2019s me, can\u2019t talk right now, leave a\u2014', 'hi! sorry, i\u2019m slammed this week. leave me a message and i\u2019ll call you back, promise.', 'hey, you\u2019ve reached me. i\u2019m probably running around somewhere. leave a message?', 'hey, it\u2019s me. i\u2019ll call you back. i always call you back.'];
   const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
   const fmt = m => { m = ((Math.floor(m) % 1440) + 1440) % 1440; const h = m / 60 | 0; return (h % 12 || 12) + ':' + String(m % 60).padStart(2, '0') + (h < 12 ? ' am' : ' pm') };
@@ -278,7 +299,7 @@ void main(){
       const vis = { at: Date.now(), w: 0 }; M.rcVisits.push(vis); if (M.rcVisits.length > 40) M.rcVisits.shift(); H.save();
       const hr = new Date().getHours(), DAY0 = hr >= 8 && hr < 17 ? 1 : 0;
       const BASE = DAY0 ? 15 * 60 : 19 * 60 + 30, START = BASE + 14;   // when you were meant to meet; when you sat down
-      const who = (() => { for (const l of (M.letters || []).slice().reverse()) { const m = l.t.match(/^\s*dear\s+([a-z][a-z' -]{0,16}?)\s*[,\n.]/i); if (m) return m[1].toLowerCase() } return H.pick(NAMES, H.rng(H.hash('rc' + (M.first || 0)))) })();
+      const who = 'her';   // always her
       const g = H.shader(FRAG, { scale: .6 });
       // the fog on the glass, which you can write in, and which comes back
       const fc = document.createElement('canvas'), base = document.createElement('canvas'); fc.width = base.width = 160; fc.height = base.height = 100;
@@ -431,7 +452,7 @@ void main(){
       // ---- what is where ----
       const hit = (px, py) => {
         if (!L) return null; const x = ux(px), y = uy(py);
-        const inC = c => Math.hypot((x - c[0]) / (c[2] * 1.65), (y - c[1] + .18 * c[2]) / (c[2] * .95)) < 1;
+        const inC = c => Math.hypot((x - c[0]) / (c[2] * 1.65), (y - c[1] + .5 * c[2]) / (c[2] * 1.25)) < 1;
         if (inC(L.CA)) return 'cup'; if (inC(L.CB)) return 'theirs';
         if (Math.hypot(x - L.CK[0], y - L.CK[1]) < L.CK[2] * 1.5) return 'clock';
         if (x > L.DX && x < L.WIN[1] && y > -.14 && y < L.WIN[3]) return 'door';
