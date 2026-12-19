@@ -329,7 +329,7 @@ void main(){
 .rc-ph.up{opacity:1;pointer-events:auto;transform:translate(-50%,0) scale(1)}
 .rc-hd{display:flex;align-items:center;padding:16px 14px 10px;border-bottom:1px solid #1d1d20;gap:10px}
 .rc-av{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#6b5a4a,#3a3036);display:flex;align-items:center;justify-content:center;font-size:13px;color:#f3e7d6}
-.rc-nm{flex:1;font-weight:600;font-size:15px}.rc-nm small{display:block;font-weight:400;font-size:11px;color:#8a8580}
+.rc-nm{flex:1;font-weight:600;font-size:15px;line-height:30px;position:relative}.rc-nm small{position:absolute;left:0;top:24px;line-height:1.2;white-space:nowrap;font-weight:400;font-size:11px;color:#8a8580}
 .rc-bt{background:none;border:0;color:#7fa7d8;font:13px -apple-system,Helvetica,sans-serif;padding:8px 6px;cursor:pointer}
 .rc-th{flex:1;overflow-y:auto;padding:10px 12px;touch-action:pan-y;-webkit-overflow-scrolling:touch}
 .rc-st{text-align:center;font-size:11px;color:#77726c;margin:14px 0 6px}

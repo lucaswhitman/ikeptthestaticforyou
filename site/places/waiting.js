@@ -86,7 +86,7 @@ void main(){
       const cv = H.canvas2d(), x = cv.x;
       let hv = null, hm = 0, hva = 0, fl = null;
       H.track(() => { stage.style.cursor = '' });
-      const led = H.el('div', 'position:absolute;inset:auto;transform:translate(-50%,-50%);font-family:"Courier New",monospace;color:#ff3a1a;text-shadow:0 0 6px #f20,0 0 14px #f20;letter-spacing:.08em;pointer-events:none');
+      const led = H.el('div', 'position:absolute;inset:auto;transform:translate(-50%,-50%);font-family:"Courier New",monospace;color:#ff3a1a;text-shadow:0 0 6px #f20,0 0 14px #f20;letter-spacing:.08em;text-indent:.08em;pointer-events:none');
       const ticket = H.el('div', 'position:absolute;inset:auto 5vw 5vh auto;padding:10px 14px;background:#f2efe4;color:#333;font:12px "Courier New",monospace;transform:rotate(-4deg);box-shadow:0 6px 20px rgba(0,0,0,.6);pointer-events:none;line-height:1.5');
       ticket.innerHTML = 'PLEASE WAIT<br>YOUR NUMBER<br><b style="font-size:20px">0000001</b>';
       // take another number: it is always the same number
@@ -123,7 +123,7 @@ void main(){
         if (st.flT > 0) { st.flT -= dt; st.fl = Math.random() < .5 ? .08 : .6 }
         else { st.fl = Math.min(1, st.fl + dt * 6); if (Math.random() < dt * .4) st.flT = .03 + Math.random() * .3 }
         const [lx, ly] = proj(0, 2.4, 10);
-        led.style.left = lx + 'px'; led.style.top = ly + 'px'; led.style.fontSize = (.3 * foc() / 10 * innerHeight) + 'px';
+        led.style.left = lx + 'px'; led.style.top = ly + 'px'; led.style.fontSize = (.235 * foc() / 10 * innerHeight) + 'px';   // seven digits, inside the 1.3-wide sign
         led.textContent = st.called ? '0000001' : '0000000';
         g?.draw({ FL: st.fl, CALL: st.called ? 1 : 0, FOC: foc() });
         const k = H.touch ? null : hit(P.x, P.y), km = k === 'mags' ? mag(P.x) : 0;
