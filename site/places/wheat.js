@@ -168,7 +168,7 @@ void main(){
         // the farmhouse: a window lit, as if someone is still up
         { const h = house(), hs = h.s, X = h.x * d, Y = h.y * d, u = hs * d, hz2 = hz * d;
           const wl = (NI ? .95 : .7) + hov.house * .5 + .06 * Math.sin(t * 2.3) * Math.sin(t * 5.1);
-          const gr = x.createRadialGradient(X - u * .3, Y - u * .38, 0, X - u * .3, Y - u * .38, u * (1.2 + hov.house * .8)); gr.addColorStop(0, `rgba(255,170,80,${.3 * wl})`); gr.addColorStop(1, 'rgba(255,170,80,0)'); x.fillStyle = gr; x.fillRect(X - u * 2, Y - u * 2, u * 4, u * 3);
+          const gr = x.createRadialGradient(X - u * .3, Y - u * .38, 0, X - u * .3, Y - u * .38, u * (1.2 + hov.house * .8)); gr.addColorStop(0, `rgba(255,170,80,${.3 * wl})`); gr.addColorStop(.45, `rgba(255,170,80,${.09 * wl})`); gr.addColorStop(1, 'rgba(255,170,80,0)'); x.fillStyle = gr; const gR = u * (1.2 + hov.house * .8); x.beginPath(); x.arc(X - u * .3, Y - u * .38, gR, 0, 7); x.fill();   // the whole round glow, never cut square
           x.fillStyle = NI ? 'rgb(16,19,30)' : 'rgb(92,66,66)';
           x.beginPath(); x.moveTo(X - u * .9, Y); x.lineTo(X - u * .9, Y - u * .55); x.lineTo(X - u * .25, Y - u); x.lineTo(X + u * .4, Y - u * .55); x.lineTo(X + u * .4, Y); x.fill();
           x.fillRect(X - u * .6, Y - u * 1.05, u * .1, u * .3);
